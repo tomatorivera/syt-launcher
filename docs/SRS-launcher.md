@@ -1,9 +1,11 @@
 # SRS — Launcher personal anti-scroll
 
-**Versión:** 1.1 (agrega registro de errores y diagnóstico, sección 3.13)
+**Versión:** 2.0 (primero el control, razones sin permiso temporal, sin regla "Al despertar" ni bloqueo de Ajustes, publicación desde `main`)
 **Fecha:** 14/12/2026
 **Plataforma:** Android 13 (API 33), Motorola
 **Uso:** personal, instalación directa (sideload), sin publicación en Play Store
+
+Los requisitos eliminados conservan su número y quedan marcados. Los términos están definidos en [CONTEXT.md](../CONTEXT.md) y las decisiones técnicas en [docs/adr/](adr/).
 
 ---
 
@@ -15,23 +17,14 @@ Este documento define los requisitos de un launcher Android personalizado. Su ob
 ### 1.2 Alcance
 La app tiene dos componentes en un mismo APK:
 
-1. **Launcher (interfaz):** reemplaza la pantalla de inicio de Android. Muestra estadísticas de uso, las apps elegidas, el resto de las apps con fricción y una bandeja de notificaciones filtradas.
+1. **Launcher (interfaz):** reemplaza la pantalla de inicio de Android. Muestra estadísticas de uso, las apps elegidas, el resto de las apps y una bandeja de notificaciones filtradas.
 2. **Servicio de control (cumplimiento):** aplica bloqueos y pedidos de razón sin importar desde dónde se abra la app (launcher, recientes, notificaciones, links, otras apps).
 
 > **Principio de diseño:** el launcher es solo una puerta de entrada. El bloqueo real lo hace el servicio de control, porque Android permite abrir apps por muchas otras vías.
 
 ### 1.3 Definiciones
 
-| Término | Significado |
-|---|---|
-| **App controlada** | App sobre la que aplica al menos una regla de bloqueo o de razón |
-| **Regla** | Disparador + duración/franjas + conjunto de apps o dominios afectados |
-| **Franja** | Rango horario diario (ej. 13:00–14:00) |
-| **Bloqueo activo** | Estado en el que una app controlada no puede usarse |
-| **Pantalla de bloqueo** | Pantalla propia que se muestra al intentar abrir una app bloqueada |
-| **Permiso temporal** | Ventana de uso habilitada tras dar una razón válida |
-| **Cambio que afloja** | Cualquier cambio de configuración que reduce restricciones |
-| **DND** | Modo No molestar de Android |
+Los términos del proyecto (objetivo, regla, franja, razón, ingreso, cambio que afloja, etc.) están definidos en [CONTEXT.md](../CONTEXT.md). En este documento, **DND** es el modo No molestar de Android.
 
 ---
 
@@ -43,7 +36,7 @@ La app tiene dos componentes en un mismo APK:
 - Acceso a YouTube a través de Chrome.
 
 ### 2.2 Usuario
-Único usuario: el dueño del dispositivo. No hay vía de escape para emergencias. Las urgencias reales (llamadas, contactos prioritarios, WhatsApp Business) ya están cubiertas por la configuración de No molestar de Android y no dependen de esta app.
+Único usuario: el dueño del dispositivo. La app no ofrece ninguna forma de saltear un bloqueo desde el celular. Si la app falla, existe un rescate desde la PC (RF-84). Las urgencias reales (llamadas, contactos prioritarios, WhatsApp Business) ya están cubiertas por la configuración de No molestar de Android y no dependen de esta app.
 
 ### 2.3 Restricciones
 - Android 13 como versión mínima y objetivo de pruebas.
@@ -53,6 +46,7 @@ La app tiene dos componentes en un mismo APK:
 
 ### 2.4 Supuestos
 - El usuario acepta que la app no puede impedir su propia desinstalación. El objetivo es que desactivarla cueste más que el impulso.
+- La app no protege los Ajustes de Android ni detecta cambios en la hora del celular: llegar hasta ahí ya es suficiente fricción ([ADR 0001](adr/0001-no-proteger-ajustes-de-android.md)).
 - El usuario silencia manualmente, desde los ajustes de Android, las notificaciones de las apps de nivel "Filtrada" o "Ignorada", para evitar sonido o aparición momentánea antes de que la app las intercepte.
 
 ---
@@ -66,7 +60,7 @@ La app tiene dos componentes en un mismo APK:
 | RF-01 | La app se registra como launcher (pantalla de inicio) de Android. |
 | RF-02 | El launcher tiene tres pantallas navegables por deslizamiento horizontal: **Principal → Todas las apps → Notificaciones filtradas**. |
 | RF-03 | El botón de inicio de Android siempre vuelve a la pantalla Principal. |
-| RF-04 | Existe una pantalla de **Configuración**, accesible desde la pantalla Principal mediante un gesto deliberado (ej. pulsación larga sobre la hora). |
+| RF-04 | Existe una pantalla de **Configuración**, accesible desde la pantalla Principal mediante un gesto deliberado (ej. pulsación larga sobre la hora). Mientras no exista el launcher (fase 1), se abre desde el ícono de la app. |
 
 ### 3.2 Fondo de pantalla
 
@@ -93,7 +87,9 @@ La app tiene dos componentes en un mismo APK:
 | RF-13 | Orden alfabético fijo. **No** se ordena por uso reciente ni frecuencia. |
 | RF-14 | **No** hay búsqueda ni filtro. |
 | RF-15 | Solo texto, sin íconos. |
-| RF-16 | Opcional y configurable: retraso de unos segundos antes de abrir una app desde esta pantalla. |
+| RF-16 | _Eliminado en la versión 2.0._ Era un retraso antes de abrir una app; las razones ya cumplen esa función. |
+| RF-76 | Las apps con un bloqueo activo se muestran en su lugar de siempre con el texto atenuado, tanto en esta pantalla como en la Principal. |
+| RF-77 | La pulsación larga sobre una app, en esta pantalla o en la Principal, abre un menú con "Agregar a favoritas" (o "Quitar") e "Información de la app", que abre la pantalla de Android desde donde se desinstala. El orden de las favoritas se cambia en Configuración. |
 
 ### 3.5 Notificaciones
 
@@ -107,7 +103,7 @@ La app tiene dos componentes en un mismo APK:
 
 | ID | Requisito |
 |---|---|
-| RF-17 | El usuario asigna un nivel a cada app desde Configuración. Por defecto, todas son "Normal". |
+| RF-17 | El usuario asigna un nivel a cada app desde Configuración. Por defecto, todas son "Normal". El nivel es fijo: no cambia según los bloqueos. |
 | RF-18 | Las notificaciones de apps "Filtradas" se eliminan del panel de Android y se guardan en la base local. |
 | RF-19 | Las notificaciones de apps "Ignoradas" se eliminan del panel de Android y **no** se guardan. |
 | RF-20 | Las notificaciones persistentes que el sistema no permite cancelar se dejan intactas. |
@@ -118,7 +114,7 @@ La app tiene dos componentes en un mismo APK:
 |---|---|
 | RF-21 | Muestra las notificaciones filtradas guardadas, de la más reciente a la más antigua, con app, título, texto y hora. |
 | RF-22 | Permite descartar una notificación o todas. |
-| RF-23 | Tocar una notificación intenta abrir la app de origen. Esta apertura **pasa por las reglas de bloqueo y de razón** como cualquier otra. |
+| RF-23 | Tocar una notificación abre su contenido exacto si el enlace sigue disponible; si no (ej. después de reiniciar el celular), abre la app de origen. En ambos casos **se aplican los bloqueos y el pedido de razón**. |
 | RF-24 | Las notificaciones guardadas se eliminan solas después de un plazo configurable (por defecto, 7 días). |
 
 ### 3.6 Motor de reglas de bloqueo
@@ -127,57 +123,55 @@ La app tiene dos componentes en un mismo APK:
 
 | Tipo | Descripción | Ejemplo |
 |---|---|---|
-| **Permitir solo en** | Bloqueado todo el día salvo en las franjas definidas | Instagram solo 13–14 y 19–20 |
-| **Bloquear en** | Libre todo el día salvo en las franjas definidas | X bloqueada 23–09 |
-| **Al despertar** (dinámica) | Bloquea durante N minutos desde el primer desbloqueo tras un período de inactividad nocturno | Redes bloqueadas 45 min al despertar |
-| **Bloqueo manual** | Bloquea desde ahora hasta una hora elegida | Bloquear redes hasta las 18:00 |
-| **No molestar** | Bloquea mientras DND esté activo | Siempre activa sobre apps marcadas |
+| **Permitir solo en** | Bloqueado siempre, salvo en las franjas definidas | Instagram solo 13–14 y 19–20 |
+| **Bloquear en** | Libre siempre, salvo en las franjas definidas | X bloqueada 23–09 |
+| **No molestar** | Bloquea mientras DND esté activo | Redes bloqueadas al activar DND para trabajar |
+
+El **bloqueo manual** no es una regla: bloquea una sola vez, desde ahora hasta una hora elegida (RF-78).
 
 | ID | Requisito |
 |---|---|
-| RF-25 | Cada regla define: nombre, tipo, apps y/o dominios afectados, franjas o duración, y estado (activa/inactiva). |
-| RF-26 | Pueden coexistir varias reglas. Una app puede estar en varias reglas. |
+| RF-25 | Cada regla define: nombre, tipo, objetivos (apps y/o dominios), franjas si el tipo las usa, y estado (activa/inactiva). |
+| RF-26 | Pueden coexistir varias reglas, y un objetivo puede estar en varias. Si está en varias reglas "Permitir solo en", sus franjas se suman: alcanza con que una lo permita. Los demás bloqueos siempre ganan. |
 | RF-27 | Las franjas pueden cruzar la medianoche (ej. 23:00–09:00). |
-| RF-28 | Las franjas pueden variar por día de la semana (opcional; por defecto, todos los días). |
+| RF-28 | Las franjas pueden variar por día de la semana (por defecto, todos los días). En una regla "Permitir solo en", los días sin franja quedan bloqueados enteros. |
+| RF-78 | **Bloqueo manual:** el usuario elige objetivos y una hora de fin, a un máximo de 24 h. Puede extenderlo, pero no cancelarlo una vez pasado el margen para deshacer (RF-82). Desaparece al terminar. |
+| RF-79 | Las **apps esenciales** (Teléfono, Mensajes, Ajustes y el launcher) nunca pueden ser objetivo de un bloqueo ni de un pedido de razón. |
 
 #### 3.6.2 Regla "Al despertar"
 
-| ID | Requisito |
-|---|---|
-| RF-29 | Se considera "despertar" el primer desbloqueo que ocurre después de **≥ X horas sin desbloqueos** (por defecto, 3 h), dentro de una ventana horaria configurable (por defecto, 04:00–11:00). |
-| RF-30 | Al detectarse, se inicia un bloqueo de N minutos (por defecto, 45) sobre las apps de la regla. |
-| RF-31 | Se dispara como máximo una vez por día. |
+_Eliminada en la versión 2.0 (RF-29, RF-30 y RF-31)._ Una regla "Permitir solo en" cubre el momento de despertarse.
 
 #### 3.6.3 Regla de No molestar
 
 | ID | Requisito |
 |---|---|
-| RF-32 | Mientras DND esté activo (manual o por horario de Android), las apps marcadas como controladas por DND quedan bloqueadas. |
+| RF-32 | Mientras DND esté activo (manual o por horario de Android), los objetivos de las reglas "No molestar" quedan bloqueados. Al desactivarse, ese bloqueo termina en el acto y siguen valiendo los demás. |
 | RF-33 | DND tiene prioridad sobre las franjas permitidas de cualquier regla "Permitir solo en". |
 
 #### 3.6.4 Evaluación
 
-Una app o dominio está **bloqueado** si se cumple cualquiera de estas condiciones:
+Solo cuentan las reglas activas. Un objetivo está **bloqueado** si se cumple cualquiera de estas condiciones:
 
 ```
-bloqueada = DND_activo
+bloqueado = regla "No molestar" con DND activo
          O regla "Bloquear en" dentro de franja
-         O regla "Permitir solo en" fuera de franja
-         O regla "Al despertar" en curso
+         O tiene reglas "Permitir solo en" y ninguna está dentro de franja
          O bloqueo manual en curso
 ```
 
 | ID | Requisito |
 |---|---|
-| RF-34 | La evaluación se hace cada vez que una app controlada pasa a primer plano y periódicamente mientras siga en primer plano. Si una franja de bloqueo empieza durante el uso, la app se cierra. |
+| RF-34 | La evaluación se hace cada vez que un objetivo pasa a primer plano y cada vez que cambia una condición (inicio o fin de franja, DND, bloqueo manual) mientras siga en primer plano. Si un bloqueo empieza durante el uso, aparece la pantalla de bloqueo. |
 
 ### 3.7 Pantalla de bloqueo
 
 | ID | Requisito |
 |---|---|
-| RF-35 | Al intentar abrir una app o dominio bloqueado, se muestra una pantalla propia con el nombre de la app, el motivo (qué regla la bloquea) y cuándo se libera. |
-| RF-36 | La pantalla de bloqueo solo permite volver al inicio. No hay botón para saltear el bloqueo. |
-| RF-37 | Si varias reglas bloquean a la vez, se muestra la liberación más lejana. |
+| RF-35 | Al intentar usar un objetivo bloqueado, se muestra una pantalla propia con el nombre del objetivo, la causa (qué regla o bloqueo manual) y cuándo se libera. Si la causa es DND, indica que se libera al desactivarlo. |
+| RF-36 | La pantalla de bloqueo no tiene ningún botón para saltear el bloqueo. Para apps, solo permite volver al inicio. |
+| RF-37 | Si hay varios bloqueos a la vez, se muestra la liberación más lejana. Las reglas "Permitir solo en" cuentan juntas: se liberan en la próxima franja permitida de cualquiera de ellas. |
+| RF-80 | Para dominios, la pantalla de bloqueo y la de razón ofrecen además **"Abrir pestaña nueva"**, para poder seguir usando Chrome aunque la pestaña anterior haya quedado en ese sitio. |
 
 ### 3.8 Bloqueo de sitios web
 
@@ -191,29 +185,33 @@ bloqueada = DND_activo
 
 | ID | Requisito |
 |---|---|
-| RF-41 | El usuario marca qué apps exigen una razón antes de abrirse. |
-| RF-42 | Al abrir una de esas apps se muestra una pantalla que exige escribir una razón de **mínimo 50 caracteres**. No hay forma de saltearla. |
+| RF-41 | El usuario marca qué objetivos (apps o dominios) exigen una razón. Es una marca fija, sin horarios. Una app y su sitio se marcan por separado. |
+| RF-42 | En cada ingreso a uno de esos objetivos, si está permitido, se muestra una pantalla que exige escribir una razón de **mínimo 50 caracteres** (configurable). No hay forma de saltearla. |
+| RF-81 | Hay un **ingreso** nuevo cuando el usuario vuelve a un objetivo después de más de 5 minutos fuera de él. El tiempo con la pantalla apagada cuenta como estar fuera. Una vez adentro no hay límite de tiempo, salvo que empiece un bloqueo. |
 | RF-43 | Validación básica: se rechazan textos con caracteres repetidos en exceso (ej. `aaaa…`), sin espacios, o idénticos a una razón ya usada en el día. |
-| RF-44 | Tras la razón, el usuario elige la duración del permiso temporal (ej. 5, 10 o 15 minutos). |
-| RF-45 | Al terminar el permiso temporal, la app se cierra y volver a entrar exige una nueva razón. |
-| RF-46 | Cada razón se guarda con fecha, hora, app y duración elegida. |
-| RF-47 | Si la app está bloqueada por una regla, se muestra la pantalla de bloqueo; **no** se ofrece la opción de dar una razón. El bloqueo tiene prioridad. |
+| RF-44 | _Eliminado en la versión 2.0._ Era la elección de duración del permiso temporal. |
+| RF-45 | _Eliminado en la versión 2.0._ Era el cierre automático al terminar el permiso temporal. |
+| RF-46 | Cada razón se guarda con fecha, hora y objetivo. Se conserva sin límite de tiempo. |
+| RF-47 | Si el objetivo está bloqueado, se muestra la pantalla de bloqueo; **no** se ofrece la opción de dar una razón. Una razón nunca levanta un bloqueo. |
 
 ### 3.10 Historial y revisión
 
 | ID | Requisito |
 |---|---|
-| RF-48 | Pantalla (dentro de Configuración) con el historial de razones, filtrable por app y por semana. |
-| RF-49 | Muestra la cantidad de intentos de abrir apps bloqueadas por día. |
+| RF-48 | Pantalla (dentro de Configuración) con el historial de razones, filtrable por objetivo y por semana. |
+| RF-49 | Muestra la cantidad de intentos de usar objetivos bloqueados por día. Los intentos se registran desde la fase 1 y se conservan sin límite de tiempo. |
 
 ### 3.11 Protección contra autoboicot
 
 | ID | Requisito |
 |---|---|
-| RF-50 | **Cambios que aflojan con retraso:** todo cambio que reduce restricciones queda pendiente durante 24 h antes de aplicarse. Ejemplos: borrar o desactivar una regla, sacar apps, achicar franjas de bloqueo, ampliar franjas permitidas, bajar el mínimo de caracteres, cambiar una app de "Filtrada" a "Normal". |
-| RF-51 | Los cambios que endurecen restricciones se aplican al instante. |
+| RF-50 | **Cambios que aflojan con retraso:** todo cambio que reduce alguna restricción queda pendiente durante 24 h antes de aplicarse. Ejemplos: borrar o desactivar una regla, sacar objetivos, achicar franjas de bloqueo, ampliar franjas permitidas, crear otra regla "Permitir solo en" que sume horario a un objetivo, quitar el pedido de razón, bajar el mínimo de caracteres o pasar una app a un nivel de notificación más visible. |
+| RF-51 | Los cambios que endurecen restricciones se aplican al instante. Los cambios estéticos y la escala de grises también: no se consideran restricciones. |
 | RF-52 | Los cambios pendientes se ven en una lista con cuenta regresiva y pueden cancelarse en cualquier momento. |
-| RF-53 | Mientras haya cualquier bloqueo activo, el servicio impide acceder, en la medida de lo posible, a las pantallas de Ajustes de Android que permitirían desactivarlo: accesibilidad de esta app, launcher predeterminado e info de la app (forzar detención o desinstalar). Este requisito es de "mejor esfuerzo": depende de la detección de pantallas de Ajustes y puede requerir ajustes según la versión del sistema. |
+| RF-53 | _Eliminado en la versión 2.0._ Era el bloqueo de las pantallas de Ajustes de Android. Ver [ADR 0001](adr/0001-no-proteger-ajustes-de-android.md). |
+| RF-82 | **Margen para deshacer:** durante los 10 minutos posteriores a un cambio que endurece, incluido un bloqueo manual, se puede volver al estado anterior sin esperar 24 h. |
+| RF-83 | **Cambios mixtos:** si una edición afloja algo y endurece otra cosa (ej. mover una franja permitida de 13–14 a 14–15), se aplica completa a las 24 h. Mientras tanto rige la versión anterior. |
+| RF-84 | **Rescate desde la PC:** el script `rescue.sh` desactiva por `adb` solo el servicio de accesibilidad de esta app, sin tocar los de otras, y restaura el launcher de Motorola. No depende de que la app funcione y no borra datos. Se documenta en el README. |
 
 ### 3.12 Escala de grises
 
@@ -234,11 +232,11 @@ Objetivo: que el usuario, sin conocimientos de Android, pueda reportar cualquier
 | RF-57 | La app mantiene un log propio en archivos locales, con niveles `ERROR`, `WARN`, `INFO` y `DEBUG`. |
 | RF-58 | Cada entrada incluye: fecha y hora con milisegundos, nivel, componente (`Launcher`, `Reglas`, `Accesibilidad`, `Notificaciones`, `Alarmas`, `BD`, etc.), mensaje y, si hay excepción, el stack trace completo. |
 | RF-59 | **Cierres inesperados (crashes):** un manejador global captura toda excepción no controlada, en cualquier componente (interfaz o servicios), y la guarda completa en el log antes de que la app se cierre. |
-| RF-60 | Al volver a abrir la app después de un crash, la pantalla Principal muestra un aviso: "La app se cerró inesperadamente — ver reporte". |
-| RF-61 | Se registran los eventos clave del funcionamiento: evaluación de reglas (qué app, qué reglas aplicaron, resultado), bloqueos mostrados, detección de despertar, cambios de DND, notificaciones interceptadas (solo app y nivel), alarmas programadas y disparadas, otorgamiento o revocación de permisos, arranque y detención de servicios. |
+| RF-60 | Al volver a abrir la app después de un crash, la pantalla Principal (o Configuración, mientras no exista el launcher) muestra un aviso: "La app se cerró inesperadamente — ver reporte". |
+| RF-61 | Se registran los eventos clave del funcionamiento: evaluación de reglas (qué app, qué reglas aplicaron, resultado), bloqueos mostrados, cambios de DND, notificaciones interceptadas (solo app y nivel), alarmas programadas y disparadas, otorgamiento o revocación de permisos, arranque y detención de servicios. |
 | RF-62 | **Modo detallado:** un interruptor en Configuración activa el nivel `DEBUG`. Por defecto se registra desde `INFO`. |
 | RF-63 | **Rotación:** máximo 5 archivos de 1 MB cada uno. Al llenarse, se descarta el más antiguo. Los crashes se guardan aparte y se conservan los últimos 10. |
-| RF-64 | **Privacidad en el log:** no se registran el contenido de las notificaciones (título ni texto) ni el texto de las razones. Solo app, nivel, longitud y resultado. |
+| RF-64 | **Privacidad en el log:** no se registran el contenido de las notificaciones (título ni texto) ni el texto de las razones. Solo app, nivel, longitud y resultado. De los sitios visitados en Chrome solo se registran los dominios que coinciden con un objetivo; el resto no se guarda en ningún lado, ni siquiera en modo detallado. |
 
 #### 3.13.2 Pantalla de diagnóstico
 
@@ -263,8 +261,19 @@ Objetivo: que el usuario, sin conocimientos de Android, pueda reportar cualquier
 | ID | Requisito |
 |---|---|
 | RF-73 | El proyecto incluye un script `logs.sh` que, con el celular conectado, muestra en la terminal solo los mensajes de esta app desde `adb logcat`, y opcionalmente los guarda en un archivo. |
-| RF-74 | El proyecto incluye un script `build.sh` que compila e instala la app en el celular y, si falla, guarda la salida completa en `build-error.txt`, listo para pegar en el chat. |
+| RF-74 | El proyecto incluye un script `build.sh` que compila e instala la versión de prueba en el celular y, si falla, guarda la salida completa en `build-error.txt`, listo para pegar en el chat. |
 | RF-75 | Todos los mensajes del log propio se envían también a `logcat` con un tag común, para que RF-73 los muestre en tiempo real. |
+
+### 3.14 Versiones e instalación
+
+Ver [ADR 0005](adr/0005-main-publica-la-version-diaria.md).
+
+| ID | Requisito |
+|---|---|
+| RF-85 | Existen dos versiones que pueden estar instaladas a la vez, con datos separados: la **diaria** ("syt") y la de **prueba** ("syt dev"). En la de prueba, el retraso de 24 h (RF-50) dura 1 minuto. |
+| RF-86 | Cada merge a `main` corre los tests, compila la versión diaria firmada y la publica como Release en GitHub con número de versión. Si los tests fallan, no se publica nada. |
+| RF-87 | El script `install.sh` baja el último Release y lo instala en el celular por USB. |
+| RF-88 | Sin cable, la versión diaria se puede instalar o actualizar bajando el APK del Release desde el navegador del celular. |
 
 ---
 
@@ -276,9 +285,9 @@ Objetivo: que el usuario, sin conocimientos de Android, pueda reportar cualquier
 | RNF-02 | **Latencia de bloqueo:** la pantalla de bloqueo debe aparecer en menos de 500 ms desde que la app bloqueada pasa a primer plano. |
 | RNF-03 | **Batería:** el servicio de control no debe hacer sondeo continuo. Debe reaccionar a eventos de accesibilidad y usar alarmas para los cambios de franja. |
 | RNF-04 | **Persistencia:** el servicio debe sobrevivir a reinicios del dispositivo y reactivarse al arrancar. |
-| RNF-05 | **Privacidad:** todos los datos (notificaciones, razones, estadísticas) se guardan solo en el dispositivo. La app no solicita permiso de Internet. |
-| RNF-06 | **Fiabilidad:** si algún permiso necesario está revocado, la pantalla Principal muestra un aviso visible. |
-| RNF-07 | **Mantenibilidad:** código en Kotlin, con separación clara entre interfaz, motor de reglas y servicios. |
+| RNF-05 | **Privacidad:** todos los datos (notificaciones, razones, estadísticas) se guardan solo en el dispositivo. La app no solicita permiso de Internet y desactiva la copia de seguridad automática de Android ([ADR 0004](adr/0004-sin-copia-de-seguridad-de-android.md)). |
+| RNF-06 | **Fiabilidad:** si algún permiso necesario está revocado, la pantalla Principal (o Configuración, mientras no exista el launcher) muestra un aviso visible. |
+| RNF-07 | **Mantenibilidad:** código en Kotlin y en inglés, con los nombres de [CONTEXT.md](../CONTEXT.md). El motor de reglas vive en un módulo sin dependencias de Android ([ADR 0003](adr/0003-motor-de-reglas-en-modulo-kotlin-puro.md)). |
 | RNF-08 | **Observabilidad:** ningún error se descarta en silencio. Todo `catch` registra la excepción en el log con su componente. |
 | RNF-09 | **Robustez del log:** una falla del propio sistema de log nunca debe cerrar la app. |
 
@@ -290,14 +299,16 @@ Objetivo: que el usuario, sin conocimientos de Android, pueda reportar cualquier
 |---|---|---|
 | Categoría `HOME` en el manifest | Ser launcher | Elegir la app como inicio predeterminado |
 | `QUERY_ALL_PACKAGES` | Listar apps instaladas | Automático (sideload) |
-| `PACKAGE_USAGE_STATS` | Desbloqueos, tiempo de uso, detección de despertar | Manual: Ajustes → Acceso a uso |
-| `AccessibilityService` | Detectar la app en primer plano, leer la URL de Chrome, bloquear Ajustes | Manual: habilitar configuración restringida + Accesibilidad |
-| `NotificationListenerService` | Filtrar notificaciones y detectar cambios de DND | Manual: Ajustes → Acceso a notificaciones |
+| `PACKAGE_USAGE_STATS` | Desbloqueos y tiempo de uso | Manual: Ajustes → Acceso a uso |
+| `AccessibilityService` | Detectar la app en primer plano, leer la URL de Chrome | Manual: habilitar configuración restringida + Accesibilidad |
+| `NotificationListenerService` | Filtrar notificaciones (fase 3) | Manual: Ajustes → Acceso a notificaciones |
 | `RECEIVE_BOOT_COMPLETED` | Reprogramar alarmas al reiniciar | Automático |
 | `SCHEDULE_EXACT_ALARM` | Cambios de franja puntuales | Manual en Android 13 |
 | `WRITE_SECURE_SETTINGS` | Escala de grises | Una vez vía `adb shell pm grant` |
 
-El primer arranque incluye un asistente que guía el otorgamiento de cada permiso.
+El estado de DND se lee sin ningún permiso especial, a confirmar en el dispositivo durante la fase 1.
+
+El primer arranque incluye un asistente que guía el otorgamiento de cada permiso que necesita la fase en curso.
 
 ---
 
@@ -305,16 +316,16 @@ El primer arranque incluye un asistente que guía el otorgamiento de cada permis
 
 | Entidad | Campos principales |
 |---|---|
-| `AppConfig` | packageName, esFavorita, ordenFavorita, nivelNotificacion, requiereRazon, controladaPorDND |
-| `Regla` | id, nombre, tipo, activa, parámetros (JSON: franjas, días, duración, umbral de inactividad, ventana horaria) |
-| `ReglaObjetivo` | reglaId, tipoObjetivo (app/dominio), valor |
-| `BloqueoManual` | id, objetivos, hasta |
-| `PermisoTemporal` | packageName, hasta |
-| `Razon` | id, packageName, texto, timestamp, duracionMin |
-| `NotificacionFiltrada` | id, packageName, titulo, texto, timestamp |
-| `CambioPendiente` | id, descripcion, payload, aplicaEn |
-| `IntentoBloqueado` | id, objetivo, timestamp, reglaId |
-| `EstadoDespertar` | fecha, disparado |
+| `AppConfig` | packageName, isFavorite, favoriteOrder, notificationLevel |
+| `Rule` | id, name, type, isActive, parámetros (JSON: franjas y días) |
+| `RuleTarget` | ruleId, targetType (app/dominio), targetValue |
+| `ManualBlock` | id, targets, startedAt, endsAt |
+| `ReasonPrompt` | targetType, targetValue |
+| `Reason` | id, targetType, targetValue, text, timestamp |
+| `FilteredNotification` | id, packageName, title, text, timestamp |
+| `PendingChange` | id, description, payload, appliesAt |
+| `UndoableChange` | id, previousState, expiresAt |
+| `BlockedAttempt` | id, targetType, targetValue, timestamp, causa (regla o bloqueo manual) |
 
 ---
 
@@ -324,7 +335,8 @@ El primer arranque incluye un asistente que guía el otorgamiento de cada permis
 - **Interfaz:** Jetpack Compose
 - **Persistencia:** Room
 - **Tareas en segundo plano:** AlarmManager + WorkManager
-- **Build:** Gradle (wrapper), `minSdk 33`
+- **Build:** Gradle (wrapper), `minSdk 33`, dos módulos (motor de reglas y app)
+- **Publicación:** GitHub Actions y GitHub Releases
 - **Entorno:** VS Code + extensión Kotlin (JetBrains), SDK por línea de comandos, `adb`
 
 ---
@@ -333,10 +345,12 @@ El primer arranque incluye un asistente que guía el otorgamiento de cada permis
 
 | Fase | Contenido | Requisitos |
 |---|---|---|
-| **1. Launcher** | Sistema de log, crashes, reporte y scripts de desarrollo; navegación, fondo, pantalla Principal con estadísticas, favoritas, Todas las apps, Configuración básica | RF-01 a RF-16, RF-57 a RF-75 |
-| **2. Control** | Servicio de accesibilidad, motor de reglas, pantalla de bloqueo, Chrome, razón antes de entrar, DND | RF-25 a RF-47 |
+| **1. Control** | Publicación desde `main`, scripts, log, crashes y reporte; Configuración básica, servicio de accesibilidad, motor de reglas, pantalla de bloqueo, Chrome, razones, DND y, al final de la fase, cambios con retraso | RF-04, RF-25 a RF-28, RF-32 a RF-43, RF-46, RF-47, RF-50 a RF-52, RF-57 a RF-64, RF-69 a RF-75, RF-78 a RF-88 |
+| **2. Launcher** | Navegación, fondo, pantalla Principal con estadísticas, favoritas, Todas las apps | RF-01 a RF-15, RF-76, RF-77 |
 | **3. Notificaciones** | Listener, niveles por app, pantalla de filtradas | RF-17 a RF-24 |
-| **4. Protección y extras** | Cambios con retraso, bloqueo de Ajustes, historial, escala de grises | RF-48 a RF-56 |
+| **4. Extras** | Historial, pantalla de diagnóstico completa, escala de grises | RF-48, RF-49, RF-54 a RF-56, RF-65 a RF-68 |
+
+Durante la fase 1 se sigue usando el launcher actual: el servicio de control funciona con cualquiera. Hasta que exista la pantalla de diagnóstico, "Generar reporte" está en Configuración.
 
 ---
 
@@ -347,6 +361,10 @@ El primer arranque incluye un asistente que guía el otorgamiento de cada permis
 - Bloqueo en navegadores distintos de Chrome (se bloquean como apps).
 - Sincronización o respaldo en la nube.
 - Widgets de Android dentro del launcher.
+- Pantalla de desbloqueo de Android (PIN, huella, notificaciones con el celular bloqueado): la app no la reemplaza ni la modifica. El launcher aparece después de desbloquear.
+- Videos y links que se abren dentro de otras apps (ej. el navegador interno de Instagram): se bloquea la app que los contiene, no su contenido.
+- Exportar o importar reglas e historial.
+- Actualización automática de la app.
 
 ---
 
@@ -356,6 +374,8 @@ El primer arranque incluye un asistente que guía el otorgamiento de cada permis
 |---|---|
 | La notificación suena o aparece un instante antes de ser cancelada | Silenciar manualmente esas apps en Ajustes de Android (supuesto 2.4) |
 | Cambios de Chrome rompen la lectura de la URL | Identificar la barra por varios métodos y registrar fallos |
-| La detección de pantallas de Ajustes es frágil | RF-53 es de mejor esfuerzo; RF-50 (retraso de 24 h) es la defensa principal |
+| La pantalla de bloqueo tarda más de 500 ms en aparecer | Medirlo al principio de la fase 1 en el moto g52; si no se cumple, revisar el [ADR 0002](adr/0002-pantalla-de-bloqueo-como-activity.md) |
+| Se pierde la clave de firma y no se puede actualizar la app | Guardar una copia fuera del repo |
+| StayFree, que también usa accesibilidad, bloquea las mismas apps y confunde las pruebas | No ponerle límites sobre las apps que se prueban |
 | Android detiene el servicio por batería | Excluir la app de la optimización de batería en el asistente inicial |
 | El tiempo de uso no coincide con Bienestar digital | Aceptado; se documenta como aproximación |

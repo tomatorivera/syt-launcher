@@ -1,0 +1,87 @@
+# syt-launcher
+
+Launcher personal para Android que reduce el uso impulsivo del celular: bloquea apps y sitios según reglas, o pide una razón antes de entrar.
+
+## Language
+
+El código se escribe en inglés. El nombre entre paréntesis es el que se usa en el código para cada término.
+
+### Qué se controla
+
+**Objetivo** (`Target`):
+Una app o un dominio web sobre el que se puede aplicar un bloqueo o un pedido de razón. Una app y su sitio (Instagram e `instagram.com`) son dos objetivos distintos.
+_Avoid_: Sitio o app controlada
+
+**App esencial** (`EssentialApp`):
+App que nunca puede ser objetivo de un bloqueo ni de un pedido de razón: Teléfono, Mensajes, Ajustes y el launcher.
+_Avoid_: Excepción, whitelist
+
+### Bloqueo
+
+**Regla** (`Rule`):
+Condición configurada por el usuario que bloquea un conjunto de objetivos mientras se cumple. Solo bloquea: pedir una razón no es una regla.
+_Avoid_: Filtro, restricción
+
+**Permitir solo en** (`AllowOnlyRule`):
+Tipo de regla que bloquea sus objetivos salvo en sus franjas; los días sin franja quedan bloqueados enteros. Si un objetivo está en varias, alcanza con que una lo permita.
+
+**Bloquear en** (`BlockDuringRule`):
+Tipo de regla que bloquea sus objetivos durante sus franjas, aunque una regla "Permitir solo en" los permita.
+
+**No molestar** (`DoNotDisturbRule`):
+Tipo de regla que bloquea sus objetivos mientras el modo No molestar de Android está activo, aunque una regla "Permitir solo en" los permita.
+
+**Bloqueo manual** (`ManualBlock`):
+Bloqueo de una sola vez sobre un conjunto de objetivos, desde ahora hasta una hora elegida. No es una regla, y no puede cancelarse pasado el margen para deshacer.
+_Avoid_: Regla manual
+
+**Franja** (`TimeSlot`):
+Rango horario diario, que puede cruzar la medianoche.
+_Avoid_: Horario, intervalo
+
+**Bloqueo activo** (`ActiveBlock`):
+Situación en la que un objetivo no puede usarse. Siempre tiene prioridad sobre el pedido de razón.
+
+**Pantalla de bloqueo** (`BlockScreen`):
+Pantalla propia que aparece al intentar usar un objetivo con un bloqueo activo. No es la pantalla de bloqueo de Android.
+_Avoid_: Lock screen
+
+### Razón
+
+**Pedido de razón** (`ReasonPrompt`):
+Marca fija de un objetivo, sin horarios, que exige escribir una razón en cada ingreso. Solo aparece cuando el objetivo está permitido: nunca levanta un bloqueo.
+_Avoid_: Regla de razón
+
+**Razón** (`Reason`):
+Texto que el usuario escribe para justificar un ingreso.
+_Avoid_: Motivo (es la causa de un bloqueo)
+
+**Ingreso** (`Entry`):
+Llegada a un objetivo después de más de 5 minutos fuera de él. Volver antes continúa el mismo ingreso. Con la pantalla apagada se considera que el usuario está fuera.
+_Avoid_: Apertura, sesión
+
+### Notificaciones
+
+**Nivel de notificación** (`NotificationLevel`):
+Destino fijo de las notificaciones de una app, independiente de sus bloqueos. De más a menos visible: **Normal** (`Normal`) queda en el panel de Android, **Filtrada** (`Filtered`) solo aparece en la pantalla de filtradas e **Ignorada** (`Ignored`) se descarta.
+_Avoid_: Prioridad, importancia
+
+### Launcher
+
+**Favorita** (`Favorite`):
+App que el usuario eligió mostrar en la pantalla Principal, en el orden que él define.
+_Avoid_: App fijada, acceso directo
+
+### Cambios de configuración
+
+**Cambio que afloja** (`LooseningChange`):
+Cambio de configuración que reduce alguna restricción, aunque también sume otras. Se aplica completo 24 horas después de pedirlo.
+
+**Cambio que endurece** (`TighteningChange`):
+Cambio de configuración que suma restricciones sin reducir ninguna. Se aplica al instante.
+
+**Cambio pendiente** (`PendingChange`):
+Cambio que afloja y que todavía espera sus 24 horas. Puede cancelarse.
+
+**Margen para deshacer** (`UndoWindow`):
+Los 10 minutos posteriores a un cambio que endurece, en los que se puede volver al estado anterior sin esperar 24 horas.
