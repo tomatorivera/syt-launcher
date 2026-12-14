@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">syt</string>
+    <string name="settings_title">Configuración</string>
+    <string name="settings_version">Versión %1$s</string>
+</resources>

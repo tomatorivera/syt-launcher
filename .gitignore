@@ -126,3 +126,7 @@ gradle-app.setting
 # Java heap dump
 
 # End of https://www.toptal.com/developers/gitignore/api/visualstudiocode,kotlin,android,gradle,java
+
+### syt-launcher ###
+.kotlin/
+build-error.txt
