@@ -113,6 +113,23 @@ class DiagnosticLog(
     val hasUnseenCrash: Boolean
         get() = preferences.getBoolean(KEY_CRASH_UNSEEN, false)
 
+    /** Marks every saved crash as seen, so Settings stops warning about it. */
+    fun markCrashesSeen() {
+        preferences.edit().putBoolean(KEY_CRASH_UNSEEN, false).apply()
+    }
+
+    /** Deletes the whole log and every saved crash. */
+    fun clear() {
+        flush()
+        try {
+            logFilesOldestFirst().forEach { it.delete() }
+            crashFilesOldestFirst().forEach { it.delete() }
+        } catch (e: Exception) {
+            Log.e(tag, "Could not clear the log", e)
+        }
+        markCrashesSeen()
+    }
+
     /** Blocks until every entry logged so far has reached the disk. */
     fun flush() {
         try {
@@ -131,7 +148,8 @@ class DiagnosticLog(
     /** The whole log, oldest line first. */
     fun readAll(): String = readAllLines().joinToString("\n")
 
-    private fun readAllLines(): List<String> {
+    /** The whole log as lines, oldest first. */
+    fun readAllLines(): List<String> {
         flush()
         return try {
             logFilesOldestFirst().flatMap { it.readLines() }

@@ -1,3 +1,11 @@
+// Build date for the diagnostic report: the time of the HEAD commit, so it is the same for every build of a commit
+// and never invalidates the configuration cache between commits. Reads the commit through a provider (cache-safe).
+fun headCommitDate(format: String): String =
+    providers.exec {
+        commandLine("git", "log", "-1", "--format=$format")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().ifEmpty { "desconocida" }
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -36,12 +44,16 @@ android {
         release {
             signingConfig = releaseSigning
             buildConfigField("String", "LOG_TAG", "\"syt\"")
+            // Exact commit time, with its time zone offset (%cI is ISO 8601).
+            buildConfigField("String", "BUILD_DATE", "\"${headCommitDate("%cI")}\"")
         }
         // Versión de prueba: se instala aparte de la diaria, con datos separados (ver docs/adr/0005).
         debug {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             buildConfigField("String", "LOG_TAG", "\"syt-dev\"")
+            // Commit day only, so the test build doesn't change its inputs on every commit of the same day.
+            buildConfigField("String", "BUILD_DATE", "\"${headCommitDate("%cs")}\"")
         }
     }
 
