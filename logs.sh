@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Muestra en vivo los mensajes de la app que salen por logcat, con el celular conectado por USB.
-# Además de los de la app, muestra los errores de AndroidRuntime (crashes de Android).
+# Además de los de la app, muestra los errores de AndroidRuntime: los crashes de cualquier app del celular,
+# no solo de esta. Sirven para ver un cierre que ocurra antes de que arranque el log propio.
+# Si hay más de un dispositivo conectado, elegí uno con ANDROID_SERIAL=<serial> ./logs.sh
 # Uso: ./logs.sh [--daily] [-o archivo]
 set -uo pipefail
 
@@ -14,6 +16,7 @@ Uso: ./logs.sh [--daily] [-o archivo]
 USAGE
 }
 
+# Los tags son el LOG_TAG de cada versión en app/build.gradle.kts.
 tag="syt-dev"
 output=""
 while [ $# -gt 0 ]; do
@@ -51,15 +54,32 @@ if ! command -v adb >/dev/null 2>&1; then
     exit 1
 fi
 
-if ! adb devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit !found }'; then
-    echo "No hay ningún celular conectado. Conectalo por USB, aceptá el aviso de depuración y revisá con: adb devices" >&2
-    exit 1
+# Una sola conexión: con más de un dispositivo hay que elegir uno con ANDROID_SERIAL (adb lo respeta).
+devices="$(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }')"
+if [ -n "${ANDROID_SERIAL:-}" ]; then
+    if ! grep -qx -- "$ANDROID_SERIAL" <<<"$devices"; then
+        echo "El dispositivo $ANDROID_SERIAL (ANDROID_SERIAL) no está conectado. Revisá con: adb devices" >&2
+        exit 1
+    fi
+else
+    count="$(grep -c . <<<"$devices")"
+    if [ "$count" -eq 0 ]; then
+        echo "No hay ningún celular conectado. Conectalo por USB, aceptá el aviso de depuración y revisá con: adb devices" >&2
+        exit 1
+    elif [ "$count" -gt 1 ]; then
+        echo "Hay más de un dispositivo conectado:" >&2
+        sed 's/^/  /' <<<"$devices" >&2
+        echo "Elegí uno con: ANDROID_SERIAL=<serial> ./logs.sh" >&2
+        exit 1
+    fi
 fi
 
-echo "Mostrando los mensajes con tag \"$tag\" y los errores de AndroidRuntime. Ctrl+C para salir."
+logcat=(adb logcat -v time -s "$tag:V" "AndroidRuntime:E")
+
+echo "Mostrando los mensajes con tag \"$tag\" y los errores de AndroidRuntime de cualquier app. Ctrl+C para salir."
 if [ -n "$output" ]; then
     echo "También se guardan en $output"
-    adb logcat -v time -s "$tag:V" "AndroidRuntime:E" | tee "$output"
+    "${logcat[@]}" | tee "$output"
 else
-    adb logcat -v time -s "$tag:V" "AndroidRuntime:E"
+    "${logcat[@]}"
 fi
