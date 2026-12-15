@@ -30,8 +30,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +52,7 @@ import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
+import tomatorivera.syt.launcher.rules.Rule
 
 class SettingsActivity : ComponentActivity() {
     private val viewModel: SettingsViewModel by viewModels {
@@ -66,6 +67,12 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    private val rulesViewModel: RulesViewModel by viewModels {
+        viewModelFactory {
+            initializer { RulesViewModel((application as SytApplication).ruleRepository, DiagnosticLog.current) }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -73,10 +80,20 @@ class SettingsActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.shareRequests.collect(::startShare) }
         }
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                SettingsScreen(viewModel, onCopy = ::copyReport, onShare = viewModel::shareReport)
+            SytTheme {
+                SettingsScreen(
+                    viewModel,
+                    rulesViewModel,
+                    onCopy = ::copyReport,
+                    onShare = viewModel::shareReport,
+                    onEditRule = ::editRule,
+                )
             }
         }
+    }
+
+    private fun editRule(id: Long) {
+        startActivity(Intent(this, RuleEditorActivity::class.java).putExtra(RuleEditorActivity.EXTRA_RULE_ID, id))
     }
 
     private fun currentAppInfo() = AppInfo(
@@ -120,7 +137,13 @@ class SettingsActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SettingsScreen(viewModel: SettingsViewModel, onCopy: (String) -> Unit, onShare: (String) -> Unit) {
+private fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    rulesViewModel: RulesViewModel,
+    onCopy: (String) -> Unit,
+    onShare: (String) -> Unit,
+    onEditRule: (Long) -> Unit,
+) {
     var confirmingClear by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -142,6 +165,7 @@ private fun SettingsScreen(viewModel: SettingsViewModel, onCopy: (String) -> Uni
                 text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            RulesSection(rulesViewModel, onEditRule)
             Text(
                 text = stringResource(R.string.settings_diagnostics),
                 style = MaterialTheme.typography.titleMedium,
@@ -219,3 +243,44 @@ private fun ReportPreview(report: String, onCopy: (String) -> Unit, onShare: (St
 }
 
 private const val PREVIEW_CHARACTERS = 4000
+
+@Composable
+private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) {
+    val rules by viewModel.rules.collectAsState()
+    var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
+    Text(
+        text = stringResource(R.string.settings_rules),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(top = 12.dp),
+    )
+    val loaded = rules.orEmpty()
+    if (rules != null && loaded.isEmpty()) Text(stringResource(R.string.settings_rules_empty))
+    loaded.forEach { rule ->
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable { onEditRule(rule.id) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(rule.name)
+                Text(stringResource(R.string.rule_type_block_during), style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = { deleting = rule.id }) { Text(stringResource(R.string.settings_delete_rule)) }
+            Switch(checked = rule.isActive, onCheckedChange = { viewModel.setActive(rule, it) })
+        }
+    }
+    OutlinedButton(onClick = { onEditRule(Rule.NEW_ID) }) { Text(stringResource(R.string.settings_new_rule)) }
+    loaded.firstOrNull { it.id == deleting }?.let { rule ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.settings_delete_rule_title)) },
+            text = { Text(stringResource(R.string.settings_delete_rule_message, rule.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleting = null
+                    viewModel.delete(rule)
+                }) { Text(stringResource(R.string.settings_clear_log_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.settings_cancel)) } },
+        )
+    }
+}

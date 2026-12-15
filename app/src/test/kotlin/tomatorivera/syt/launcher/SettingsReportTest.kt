@@ -167,7 +167,7 @@ class SettingsReportTest {
             compose.onNodeWithText("¿Borrar el log?").assertDoesNotExist()
             assertTrue(log.readAll().contains("keep me"))
             assertNotNull(log.readLastCrash())
-            compose.onNodeWithText(notice).assertIsDisplayed()
+            compose.onNodeWithText(notice).performScrollTo().assertIsDisplayed()
         }
     }
 

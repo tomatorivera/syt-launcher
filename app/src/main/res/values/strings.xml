@@ -19,4 +19,27 @@
     <string name="settings_report_copy_too_big">El reporte es demasiado grande para copiarlo. Usá Compartir.</string>
     <string name="settings_report_copy_failed">No se pudo copiar el reporte. Usá Compartir.</string>
     <string name="settings_report_share_failed">No se pudo compartir el reporte.</string>
+    <string name="settings_rules">Reglas</string>
+    <string name="settings_rules_empty">Todavía no hay reglas.</string>
+    <string name="settings_new_rule">Nueva regla</string>
+    <string name="settings_delete_rule">Borrar</string>
+    <string name="settings_delete_rule_title">¿Borrar la regla?</string>
+    <string name="settings_delete_rule_message">Se borra la regla \"%1$s\". Las apps dejan de estar bloqueadas por ella.</string>
+    <string name="rule_type_block_during">Bloquear en</string>
+    <string name="editor_title">Regla</string>
+    <string name="editor_name">Nombre</string>
+    <string name="editor_type">Tipo: %1$s</string>
+    <string name="editor_apps">Apps</string>
+    <string name="editor_choose_apps">Elegir apps</string>
+    <string name="editor_slots">Franjas (todos los días)</string>
+    <string name="editor_add_slot">Agregar franja</string>
+    <string name="editor_remove_slot">Quitar</string>
+    <string name="editor_save">Guardar</string>
+    <string name="editor_time_ok">Aceptar</string>
+    <string name="error_missing_name">Falta el nombre.</string>
+    <string name="error_no_targets">Falta elegir al menos una app.</string>
+    <string name="error_no_slots">Falta agregar al menos una franja.</string>
+    <string name="error_slot_end">En la franja %1$d, el fin tiene que ser posterior al inicio.</string>
+    <string name="picker_title">Elegir apps</string>
+    <string name="picker_done">Listo</string>
 </resources>

@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Para listar las apps con ícono de inicio sin pedir QUERY_ALL_PACKAGES. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <!-- Sin permiso de Internet ni copia de seguridad: los datos no salen del celular (ver docs/adr/0004). -->
     <application
         android:name=".SytApplication"
@@ -19,6 +27,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity android:name=".RuleEditorActivity" android:exported="false" />
+        <activity android:name=".AppPickerActivity" android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

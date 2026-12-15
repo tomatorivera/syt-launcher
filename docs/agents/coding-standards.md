@@ -8,7 +8,7 @@ Dependencies point inward: the domain knows nothing about Android, and everythin
 
 | Layer | What lives there | May depend on |
 |---|---|---|
-| **Domain** (`rules` module, pure Kotlin) | The concepts of `CONTEXT.md` (`Rule`, `TimeSlot`, `Reason`, `PendingChange`…), the decisions about them (is this target blocked? does this change loosen?), and the interfaces the domain needs from outside (e.g. a repository of rules, a clock) | Nothing outside the Kotlin standard library |
+| **Domain** (`rules` module, pure Kotlin) | The concepts of `CONTEXT.md` (`Rule`, `TimeSlot`, `Reason`, `PendingChange`…), the decisions about them (is this target blocked? does this change loosen?), and the interfaces the domain needs from outside (e.g. a repository of rules, a clock) | Nothing outside the Kotlin standard library and `java.time` (part of the JDK, not of Android, and available on Android 13 without desugaring) |
 | **Data** (`app` module) | Implementations of the domain's interfaces: Room, preferences, files | Domain |
 | **Platform** (`app` module) | Android entry points that talk to the system: accessibility service, receivers, alarms, notification listener. They translate system events into domain calls and domain results into system actions | Domain, Data |
 | **UI** (`app` module) | Compose screens and their state holders. Screens render state and forward user intent; they hold no business rules | Domain |

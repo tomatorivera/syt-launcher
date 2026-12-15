@@ -9,6 +9,13 @@ fun headCommitDate(format: String): String =
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
+}
+
+// The schema of every version is exported to the repo: each change needs a migration with its test (docs/adr/0006).
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 android {
@@ -85,6 +92,8 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.room.runtime)
+    ksp(libs.room.compiler)
 
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)

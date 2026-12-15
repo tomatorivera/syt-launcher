@@ -1,0 +1,187 @@
+package tomatorivera.syt.launcher
+
+import android.app.Activity
+import android.content.Intent
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import java.time.DayOfWeek
+import java.time.LocalTime
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import tomatorivera.syt.launcher.rules.BlockDuringRule
+import tomatorivera.syt.launcher.rules.Rule as DomainRule
+import tomatorivera.syt.launcher.rules.ScheduledSlot
+import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.TimeSlot
+
+private val repository get() = ApplicationProvider.getApplicationContext<SytApplication>().ruleRepository
+
+private fun storedRules() = runBlocking { repository.rules.first() }
+
+private fun nightRule() = BlockDuringRule(
+    id = DomainRule.NEW_ID,
+    name = "Night",
+    isActive = true,
+    targets = setOf(Target.App("com.instagram.android")),
+    slots = listOf(ScheduledSlot(TimeSlot(LocalTime.of(23, 0), LocalTime.of(23, 30)), DayOfWeek.entries.toSet())),
+)
+
+private const val WAIT_MS = 10_000L
+
+private val aSwitch = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestSytApplication::class)
+class RuleEditorTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<RuleEditorActivity>()
+
+    @Test
+    fun creatingARuleSavesItWithTheChosenAppsAndSlots() {
+        compose.onNodeWithText("Nombre").performTextInput("Night")
+        compose.onNodeWithText("Elegir apps").performScrollTo().performClick()
+        val activity = compose.activity
+        val pickerIntent = shadowOf(activity).nextStartedActivityForResult.intent
+        assertEquals(AppPickerActivity::class.java.name, pickerIntent.component?.className)
+        shadowOf(activity).receiveResult(
+            pickerIntent,
+            Activity.RESULT_OK,
+            Intent().putExtra(AppPickerActivity.EXTRA_PACKAGES, arrayOf("com.instagram.android")),
+        )
+        compose.waitForIdle()
+        compose.onNodeWithText("Instagram").assertIsDisplayed()
+
+        compose.onNodeWithText("Guardar").performScrollTo().performClick()
+        compose.waitUntil(WAIT_MS) { storedRules().isNotEmpty() }
+
+        val rule = storedRules().single() as BlockDuringRule
+        assertEquals("Night", rule.name)
+        assertEquals(true, rule.isActive)
+        assertEquals(setOf<Target>(Target.App("com.instagram.android")), rule.targets)
+        assertEquals(listOf(TimeSlot(LocalTime.of(22, 0), LocalTime.of(23, 59))), rule.slots.map { it.slot })
+        assertEquals(DayOfWeek.entries.toSet(), rule.slots.single().days)
+    }
+
+    @Test
+    fun savingAnIncompleteRuleShowsWhatIsMissingAndStoresNothing() {
+        compose.onNodeWithText("Quitar").performScrollTo().performClick()
+        compose.onNodeWithText("Guardar").performScrollTo().performClick()
+
+        compose.onNodeWithText("Falta el nombre.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Falta elegir al menos una app.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Falta agregar al menos una franja.").performScrollTo().assertIsDisplayed()
+        assertEquals(emptyList<DomainRule>(), storedRules())
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestSytApplication::class)
+class EditRuleTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    @Test
+    fun editingARuleChangesWhatIsStored() {
+        val id = runBlocking { repository.save(nightRule()) }
+        val context = ApplicationProvider.getApplicationContext<SytApplication>()
+        ActivityScenario.launch<RuleEditorActivity>(
+            Intent(context, RuleEditorActivity::class.java).putExtra(RuleEditorActivity.EXTRA_RULE_ID, id),
+        )
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Night")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Instagram").assertIsDisplayed()
+
+        compose.onNode(hasText("Night")).performTextReplacement("Evening")
+        compose.onNodeWithText("Guardar").performScrollTo().performClick()
+        compose.waitUntil(WAIT_MS) { (storedRules().singleOrNull() as? BlockDuringRule)?.name == "Evening" }
+
+        val rule = storedRules().single() as BlockDuringRule
+        assertEquals(id, rule.id)
+        assertEquals(setOf<Target>(Target.App("com.instagram.android")), rule.targets)
+        assertEquals(1, rule.slots.size)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestSytApplication::class)
+class AppPickerTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<AppPickerActivity>()
+
+    @Test
+    fun listsInstalledAppsAlphabeticallyWithoutSyt() {
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Instagram")).fetchSemanticsNodes().isNotEmpty() }
+        val shown = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().mapNotNull { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
+        }
+        assertEquals(listOf("chrome", "Instagram", "X"), shown.filter { it != "Listo" })
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestSytApplication::class)
+class RulesSectionTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<SettingsActivity>()
+
+    @Test
+    fun showsAStoredRuleWithItsTypeAndSwitchAndTurnsItOffAndOn() {
+        runBlocking { repository.save(nightRule()) }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Night")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Bloquear en").assertIsDisplayed()
+        compose.onAllNodes(aSwitch)[0].assertIsOn().performClick()
+
+        compose.waitUntil(WAIT_MS) { !storedRules().single().isActive }
+        // Both the rule's switch and the verbose mode's are off once the list shows the change.
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(aSwitch and isOff()).fetchSemanticsNodes().size == 2 }
+    }
+
+    @Test
+    fun deletingARuleAsksForConfirmationFirst() {
+        runBlocking { repository.save(nightRule()) }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Night")).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithText("Borrar").performScrollTo().performClick()
+        compose.onNodeWithText("¿Borrar la regla?").assertIsDisplayed()
+        assertEquals(1, storedRules().size)
+
+        compose.onNodeWithText("Cancelar").performClick()
+        assertEquals(1, storedRules().size)
+
+        compose.onNodeWithText("Borrar").performScrollTo().performClick()
+        val deleteButtons = compose.onAllNodes(hasText("Borrar"))
+        deleteButtons[deleteButtons.fetchSemanticsNodes().size - 1].performClick()
+        compose.waitUntil(WAIT_MS) { storedRules().isEmpty() }
+        compose.onNodeWithText("Todavía no hay reglas.").assertIsDisplayed()
+    }
+
+    @Test
+    fun newRuleOpensTheEditor() {
+        compose.onNodeWithText("Nueva regla").performScrollTo().performClick()
+        val started = shadowOf(compose.activity).nextStartedActivity
+        assertEquals(RuleEditorActivity::class.java.name, started.component?.className)
+        assertEquals(DomainRule.NEW_ID, started.getLongExtra(RuleEditorActivity.EXTRA_RULE_ID, -1))
+    }
+}
