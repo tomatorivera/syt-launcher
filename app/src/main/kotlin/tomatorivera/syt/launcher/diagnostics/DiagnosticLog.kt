@@ -9,6 +9,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 
 /**
@@ -30,18 +31,25 @@ class DiagnosticLog(
     private val maxFileBytes: Long = DEFAULT_MAX_FILE_BYTES,
     private val maxFiles: Int = DEFAULT_MAX_FILES,
 ) {
-    @Volatile
-    private var verbose: Boolean = preferences.getBoolean(KEY_VERBOSE, false)
-
     private val writer = Executors.newSingleThreadExecutor { task ->
         Thread(task, "syt-log").apply { isDaemon = true }
     }
 
-    /** Whether `DEBUG` entries are saved. Survives restarts. */
+    // The stored flag is read on the writer thread, so creating the log never waits for the disk.
+    private val storedVerbose: Future<Boolean> = writer.submit<Boolean> { preferences.getBoolean(KEY_VERBOSE, false) }
+
+    @Volatile
+    private var chosenVerbose: Boolean? = null
+
+    // DEBUG entries logged before the stored flag is loaded (a few milliseconds after start-up) are dropped.
+    private val verboseNow: Boolean
+        get() = chosenVerbose ?: (storedVerbose.isDone && storedVerbose.get())
+
+    /** Whether `DEBUG` entries are saved. Survives restarts. The getter may wait for the stored value. */
     var isVerbose: Boolean
-        get() = verbose
+        get() = chosenVerbose ?: storedVerbose.get(FLUSH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         set(value) {
-            verbose = value
+            chosenVerbose = value
             preferences.edit().putBoolean(KEY_VERBOSE, value).apply()
         }
 
@@ -58,7 +66,7 @@ class DiagnosticLog(
         log(LogLevel.DEBUG, component, message, throwable)
 
     fun log(level: LogLevel, component: LogComponent, message: String, throwable: Throwable? = null) {
-        if (level == LogLevel.DEBUG && !verbose) return
+        if (level == LogLevel.DEBUG && !verboseNow) return
         val instant = clock.instant()
         mirrorToLogcat(level, component, message, throwable)
         try {
@@ -129,7 +137,14 @@ class DiagnosticLog(
         try {
             directory.mkdirs()
             val active = activeFile()
-            if (active.length() >= maxFileBytes) rotate()
+            if (active.length() >= maxFileBytes) {
+                rotate()
+                // A failed rename must not let the active file grow without bound: discard it instead.
+                if (active.length() >= maxFileBytes && !active.delete()) {
+                    Log.e(tag, "Could not rotate or discard ${active.name}; dropping an entry")
+                    return
+                }
+            }
             active.appendText(text)
         } catch (e: Exception) {
             Log.e(tag, "Could not write to the log", e)
@@ -140,7 +155,9 @@ class DiagnosticLog(
         File(directory, fileName(maxFiles - 1)).delete()
         for (index in maxFiles - 2 downTo 0) {
             val from = File(directory, fileName(index))
-            if (from.exists() && !from.renameTo(File(directory, fileName(index + 1)))) {
+            val to = File(directory, fileName(index + 1))
+            if (from.exists() && to.exists()) to.delete()
+            if (from.exists() && !from.renameTo(to)) {
                 Log.e(tag, "Could not rotate ${from.name}")
             }
         }

@@ -103,12 +103,27 @@ class DiagnosticLogTest {
         repeat(200) { log.info(LogComponent.App, "entry %03d".format(it)) }
         log.flush()
 
-        assertEquals(5, directory.listFiles()!!.size)
+        assertEquals(5, directory.listFiles().orEmpty().size)
         val messages = log.readAll().lines().map { it.substringAfterLast(' ') }.map { it.toInt() }
         assertEquals(199, messages.last())
         assertFalse(0 in messages)
         assertEquals(messages.sorted(), messages)
         assertEquals((messages.first()..messages.last()).toList(), messages)
+    }
+
+    @Test
+    fun aFailedRotationNeverLetsTheActiveFileGrowWithoutBound() {
+        val directory = temp.newFolder("log")
+        // A directory with content cannot be replaced by a rename, so rotating into it fails.
+        File(directory, "syt.1.log").mkdir()
+        File(directory, "syt.1.log/keep").writeText("x")
+        val log = newLog(directory, maxFileBytes = 300, maxFiles = 5)
+
+        repeat(200) { log.info(LogComponent.App, "entry $it") }
+        log.flush()
+
+        assertTrue(File(directory, "syt.log").length() < 300 + 100)
+        assertTrue(directory.listFiles().orEmpty().size <= 5)
     }
 
     @Test
