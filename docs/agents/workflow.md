@@ -2,7 +2,7 @@
 
 How work moves from an idea to the app on the phone. Every agent follows this flow.
 
-The user sets the product context (`docs/SRS-launcher.md`, `docs/plan.md`) and this way of working. Agents make the technical decisions (architecture, test seams, ticket breakdown) on their own, favoring a light and fast app (the RNFs of the SRS), and state them without asking for approval. The user only acts on the steps marked as theirs: starting the code review, installing on the phone, and merging.
+The user sets the product context (`docs/SRS-launcher.md`, `docs/plan.md`) and this way of working. Agents make the technical decisions (architecture, test seams, ticket breakdown) on their own, favoring a light and fast app (the RNFs of the SRS), and state them without asking for approval. The user only acts on the steps marked as theirs: asking for the code review, installing on the phone, and merging.
 
 ```
 spec (issue) → tickets (issues) → implementation (one branch + PR per spec, to dev) → code review (on the PR) → dev → main (release)
@@ -23,21 +23,26 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 
 ## 3. Implementation
 
-- One spec, one branch, one PR: all of the spec's tickets are implemented on the same branch, created from the up-to-date `dev`: `<type>/<spec-issue-number>-<short-slug>`, e.g. `feat/14-block-during-rule`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`.
-- Work the tickets in the order their blocking edges allow, with at least one commit per ticket, so the history shows each ticket's slice.
-- Run `/implement` with the spec and its tickets. Use `/tdd` at the seams agreed in the spec.
+- The main session is the **orchestrator**. It doesn't write the feature code: it launches the implementers, runs the code review and decides what gets fixed.
+- Implementers are Sonnet subagents. Each one receives where the project context lives (`CLAUDE.md`, `CONTEXT.md`, `docs/`), the spec and its tickets, and these rules.
+- One spec, one branch, one PR: the spec branch is created from the up-to-date `dev`: `<type>/<spec-issue-number>-<short-slug>`, e.g. `feat/14-block-during-rule`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`.
+- Tickets that don't block each other are implemented in parallel, one implementer per ticket, each in its own git worktree on a ticket branch created from the spec branch (`<spec-branch>-t<ticket-number>`). Blocked tickets wait until the tickets blocking them are integrated.
+- When a ticket is done, the orchestrator merges its ticket branch into the spec branch with a normal merge. Ticket branches are never pushed as PRs.
+- Every ticket has at least one commit, so the history shows each ticket's slice. Pushed branches are not rewritten: fixes are new commits, and changes from `dev` come in with a merge.
+- Implementers run `/implement` with their ticket. Use `/tdd` at the seams agreed in the spec.
 - Commits follow Conventional Commits, in English (`feat: ...`, `fix: ...`).
-- Before opening the PR, the full suite must pass locally: `./gradlew test`. For changes that touch the device (services, screens, permissions), also install with `./build.sh` and check it on the phone.
+- Before opening the PR, the full suite must pass locally on the spec branch: `./gradlew test`. For changes that touch the device (services, screens, permissions), also install with `./build.sh` and check it on the phone.
 - Open the PR against `dev` with `gh pr create`. The description includes `Closes #<spec>` and a `Closes #<ticket>` line for each ticket (so the code review finds the spec and every ticket is closed on merge), what changed, and how it was verified.
-- The implementing agent stops after opening the PR. It doesn't run the code review.
 
 ## 4. Code review
 
-- The user starts the code review manually, in a separate session, to keep each session's context small. Agents don't start it on their own.
-- That session runs `/code-review` on the PR branch, with the PR's base branch as the fixed point (e.g. `origin/dev`).
-- Post the findings as a PR comment (`gh pr comment`), fix what's needed, and push the fixes to the same branch.
+- The user starts the code review by asking the orchestrator. Agents don't start it on their own.
+- The orchestrator runs `/code-review` on the PR branch, with the PR's base branch as the fixed point (e.g. `origin/dev`). Both review subagents (Standards and Spec) are Opus at low effort.
+- The orchestrator posts the findings as a PR comment (`gh pr comment`), with its own triage: what must be fixed before merge and what is accepted as is, with the reason. The orchestrator sets that criterion, not the implementer.
+- The orchestrator sends the must-fix items to the implementer that wrote the code (never a new agent). The implementer fixes them on the same branch, pushes, and replies to the review comment with what it fixed.
+- The orchestrator checks the implementer's report before telling the user the PR is ready.
 - CI must be green: every PR runs `.github/workflows/ci.yml`, with the unit tests, the integration tests (see [Tests](#tests)) and lint.
-- Agents never merge. The user reviews and merges the PR.
+- Agents never merge PRs. The user reviews and merges the PR.
 
 ## 5. dev → main
 
