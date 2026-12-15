@@ -7,3 +7,7 @@ Issues and specs live in GitHub Issues, managed with the `gh` CLI. See `docs/age
 ### Domain docs
 
 Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. Technical decisions are documented as ADRs. See `docs/agents/domain.md`.
+
+### Workflow
+
+Spec → tickets → one branch and PR per ticket against `dev` → code review on the PR → `dev` → `main` for complete iterations. Agents never merge. See `docs/agents/workflow.md`.
