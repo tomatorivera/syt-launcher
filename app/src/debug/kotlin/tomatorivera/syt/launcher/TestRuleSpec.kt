@@ -1,8 +1,9 @@
 package tomatorivera.syt.launcher
 
-import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
+import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.BlockDuringRule
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
@@ -25,10 +26,11 @@ fun parseTestRule(spec: String): BlockDuringRule? {
             targets = packages.split(',').map(String::trim).filter(String::isNotEmpty).map { Target.App(it) }.toSet(),
             slots = slotTexts.split(',').filter(String::isNotBlank).map { text ->
                 val (start, end) = text.trim().split('-').also { if (it.size != 2) return null }
-                ScheduledSlot(TimeSlot(LocalTime.parse(start), LocalTime.parse(end)), DayOfWeek.entries.toSet())
+                ScheduledSlot.everyDay(TimeSlot(LocalTime.parse(start), LocalTime.parse(end)))
             },
         )
     } catch (e: DateTimeParseException) {
+        DiagnosticLog.current.error(LogComponent.Rules, "Could not read a time of the test rule", e)
         null
     }
 }

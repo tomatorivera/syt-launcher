@@ -19,4 +19,10 @@ data class TimeSlot(val start: LocalTime, val end: LocalTime) {
 }
 
 /** A [TimeSlot] together with the days of the week it applies on. */
-data class ScheduledSlot(val slot: TimeSlot, val days: Set<DayOfWeek>)
+data class ScheduledSlot(val slot: TimeSlot, val days: Set<DayOfWeek>) {
+    companion object {
+        val EVERY_DAY: Set<DayOfWeek> = DayOfWeek.entries.toSet()
+
+        fun everyDay(slot: TimeSlot) = ScheduledSlot(slot, EVERY_DAY)
+    }
+}

@@ -23,6 +23,7 @@
     <string name="settings_rules_empty">Todavía no hay reglas.</string>
     <string name="settings_new_rule">Nueva regla</string>
     <string name="settings_delete_rule">Borrar</string>
+    <string name="settings_delete_rule_confirm">Borrar</string>
     <string name="settings_delete_rule_title">¿Borrar la regla?</string>
     <string name="settings_delete_rule_message">Se borra la regla \"%1$s\". Las apps dejan de estar bloqueadas por ella.</string>
     <string name="rule_type_block_during">Bloquear en</string>

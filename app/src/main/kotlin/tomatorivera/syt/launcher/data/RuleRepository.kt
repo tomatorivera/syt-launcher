@@ -25,7 +25,7 @@ class RuleRepository(private val dao: RuleDao) {
         when (rule) {
             is BlockDuringRule -> dao.save(
                 RuleEntity(rule.id, rule.name, TYPE_BLOCK_DURING, rule.isActive),
-                rule.targets.map { target -> when (target) { is Target.App -> target.packageName } },
+                rule.targets.map { it.id },
                 rule.slots.map {
                     RuleSlotEntity(
                         id = 0,

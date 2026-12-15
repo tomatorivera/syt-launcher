@@ -51,7 +51,7 @@ class RuleEditorActivity : ComponentActivity() {
     private val viewModel: RuleEditorViewModel by viewModels {
         viewModelFactory {
             initializer {
-                val app = application as SytApplication
+                val app = sytApplication
                 RuleEditorViewModel(
                     ruleId = intent.getLongExtra(EXTRA_RULE_ID, Rule.NEW_ID),
                     repository = app.ruleRepository,

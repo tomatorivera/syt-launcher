@@ -1,6 +1,7 @@
 package tomatorivera.syt.launcher
 
 import android.app.Application
+import android.content.Context
 import java.io.File
 import java.time.Clock
 import tomatorivera.syt.launcher.data.BlockedAttemptRepository
@@ -11,6 +12,9 @@ import tomatorivera.syt.launcher.data.SytDatabase
 import tomatorivera.syt.launcher.diagnostics.CrashHandler
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
+
+/** The app's single typed access point, for anything that has a [Context]. */
+val Context.sytApplication: SytApplication get() = applicationContext as SytApplication
 
 /** The only place where the app's pieces are wired together. */
 open class SytApplication : Application() {

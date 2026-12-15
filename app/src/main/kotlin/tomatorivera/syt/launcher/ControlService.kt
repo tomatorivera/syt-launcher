@@ -16,7 +16,6 @@ import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.Access
-import tomatorivera.syt.launcher.rules.BlockCause
 import tomatorivera.syt.launcher.rules.BlockedAttempt
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
@@ -37,7 +36,7 @@ class ControlService : AccessibilityService() {
     private val isActivityCache = HashMap<ComponentName, Boolean>()
 
     private val log get() = DiagnosticLog.current
-    private val app get() = application as SytApplication
+    private val app get() = sytApplication
 
     // Public so that tests can simulate the system connecting the service.
     public override fun onServiceConnected() {
@@ -71,11 +70,7 @@ class ControlService : AccessibilityService() {
     private fun block(target: Target.App, now: LocalDateTime, access: Access.Blocked, eventUptimeMillis: Long) {
         val request = BlockRequest(
             packageName = target.packageName,
-            ruleNames = access.causes.map { cause ->
-                when (cause) {
-                    is BlockCause.ByRule -> cause.ruleName
-                }
-            },
+            ruleNames = access.causes.map { it.name },
             releasesAt = access.releasesAt,
             eventUptimeMillis = eventUptimeMillis,
         )

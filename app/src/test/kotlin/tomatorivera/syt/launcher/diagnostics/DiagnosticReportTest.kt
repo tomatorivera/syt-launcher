@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tomatorivera.syt.launcher.rules.BlockDuringRule
+import tomatorivera.syt.launcher.rules.RuleType
 import tomatorivera.syt.launcher.rules.Target
 
 class DiagnosticReportTest {
@@ -27,7 +28,7 @@ class DiagnosticReportTest {
         lines: List<String> = listOf("line 1", "line 2"),
         fullLog: Boolean = false,
         serviceActive: Boolean = false,
-        rules: RulesSummary = RulesSummary(emptyMap(), 0),
+        rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
     ) = buildReport(
         ReportData(
             info,
@@ -84,7 +85,7 @@ class DiagnosticReportTest {
         }
         val text = report(rules = summarize(listOf(rule(1, "Secret night", true), rule(2, "Secret work", false))))
 
-        assertTrue(text.contains("Reglas: 2 (1 activas)\n  Bloquear en: 2\n"))
+        assertTrue(text.contains("Reglas: 2 (1 activas)\n  BlockDuring: 2\n"))
         assertFalse(text.contains("Secret"))
         assertFalse(text.contains("com.secret.app"))
     }

@@ -47,7 +47,7 @@ class BlockScreenActivity : ComponentActivity() {
             override fun handleOnBackPressed() = goHome()
         })
         show(intent)
-        val now = (application as SytApplication).clock
+        val now = sytApplication.clock
         setContent {
             SytTheme {
                 request?.let { BlockScreen(appLabel, it, LocalDateTime.now(now), onHome = ::goHome) }

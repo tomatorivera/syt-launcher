@@ -1,7 +1,7 @@
 package tomatorivera.syt.launcher.diagnostics
 
-import tomatorivera.syt.launcher.rules.BlockDuringRule
 import tomatorivera.syt.launcher.rules.Rule
+import tomatorivera.syt.launcher.rules.RuleType
 
 /** What the app and the phone are, for the report. */
 data class AppInfo(
@@ -17,16 +17,12 @@ data class AppInfo(
 )
 
 /** How many rules there are, by type, and how many are active. It never holds names of rules or of apps. */
-data class RulesSummary(val countsByType: Map<String, Int>, val active: Int) {
+data class RulesSummary(val countsByType: Map<RuleType, Int>, val active: Int) {
     val total: Int get() = countsByType.values.sum()
 }
 
 fun summarize(rules: List<Rule>) = RulesSummary(
-    countsByType = rules.groupingBy { rule ->
-        when (rule) {
-            is BlockDuringRule -> "Bloquear en"
-        }
-    }.eachCount(),
+    countsByType = rules.groupingBy { it.type }.eachCount(),
     active = rules.count { it.isActive },
 )
 
@@ -67,7 +63,7 @@ fun buildReport(data: ReportData): String {
         appendLine("== Configuración ==")
         appendLine("Modo detallado: ${if (data.verbose) "sí" else "no"}")
         appendLine("Reglas: ${data.rules.total} (${data.rules.active} activas)")
-        data.rules.countsByType.toSortedMap().forEach { (type, count) -> appendLine("  $type: $count") }
+        data.rules.countsByType.toSortedMap().forEach { (type, count) -> appendLine("  ${type.name}: $count") }
         appendLine()
         appendLine("== Último crash ==")
         appendLine(data.lastCrash?.trimEnd() ?: "ninguno")

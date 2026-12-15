@@ -8,14 +8,11 @@ import tomatorivera.syt.launcher.rules.Target
 /** Stores the attempts that ran into a block. */
 class BlockedAttemptRepository(private val dao: BlockedAttemptDao) {
     suspend fun record(attempt: BlockedAttempt) {
-        val packageName = when (val target = attempt.target) {
-            is Target.App -> target.packageName
-        }
         dao.save(
-            BlockedAttemptEntity(0, packageName, attempt.at.toString()),
+            BlockedAttemptEntity(0, attempt.target.id, attempt.at.toString()),
             attempt.causes.map { cause ->
                 when (cause) {
-                    is BlockCause.ByRule -> BlockedAttemptCauseEntity(0, cause.ruleId, cause.ruleName)
+                    is BlockCause.ByRule -> BlockedAttemptCauseEntity(0, cause.ruleId, cause.name)
                 }
             },
         )

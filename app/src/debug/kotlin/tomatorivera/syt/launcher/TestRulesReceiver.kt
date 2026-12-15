@@ -18,7 +18,7 @@ import tomatorivera.syt.launcher.rules.validate
  */
 class TestRulesReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val repository = (context.applicationContext as SytApplication).ruleRepository
+        val repository = context.sytApplication.ruleRepository
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             val log = DiagnosticLog.current

@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import java.time.DayOfWeek
 import java.time.LocalTime
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -98,7 +97,7 @@ class RuleEditorViewModel(
             name = name.trim(),
             isActive = isActive,
             targets = packages.map { Target.App(it) }.toSet(),
-            slots = slots.map { ScheduledSlot(it, DayOfWeek.entries.toSet()) },
+            slots = slots.map(ScheduledSlot::everyDay),
         )
         errors = validate(rule)
         if (errors.isNotEmpty()) return

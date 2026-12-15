@@ -64,7 +64,7 @@ class SettingsActivity : ComponentActivity() {
                     log = DiagnosticLog.current,
                     appInfo = currentAppInfo(),
                     reportFiles = ReportFiles(File(cacheDir, ReportFiles.DIRECTORY_NAME), Clock.systemDefaultZone()),
-                    rules = (application as SytApplication).ruleRepository,
+                    rules = sytApplication.ruleRepository,
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                 )
             }
@@ -73,7 +73,7 @@ class SettingsActivity : ComponentActivity() {
 
     private val rulesViewModel: RulesViewModel by viewModels {
         viewModelFactory {
-            initializer { RulesViewModel((application as SytApplication).ruleRepository, DiagnosticLog.current) }
+            initializer { RulesViewModel(sytApplication.ruleRepository, DiagnosticLog.current) }
         }
     }
 
@@ -292,7 +292,7 @@ private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) 
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(rule.name)
-                Text(stringResource(R.string.rule_type_block_during), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(rule.type.label), style = MaterialTheme.typography.bodySmall)
             }
             TextButton(onClick = { deleting = rule.id }) { Text(stringResource(R.string.settings_delete_rule)) }
             Switch(checked = rule.isActive, onCheckedChange = { viewModel.setActive(rule, it) })
@@ -308,7 +308,7 @@ private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) 
                 TextButton(onClick = {
                     deleting = null
                     viewModel.delete(rule)
-                }) { Text(stringResource(R.string.settings_clear_log_confirm)) }
+                }) { Text(stringResource(R.string.settings_delete_rule_confirm)) }
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.settings_cancel)) } },
         )

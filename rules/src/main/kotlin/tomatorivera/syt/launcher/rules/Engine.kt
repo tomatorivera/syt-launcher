@@ -4,7 +4,10 @@ import java.time.LocalDateTime
 
 /** Why a target is blocked. */
 sealed interface BlockCause {
-    data class ByRule(val ruleId: Long, val ruleName: String) : BlockCause
+    /** What is blocking, to show to the user: for a rule, its name. */
+    val name: String
+
+    data class ByRule(val ruleId: Long, override val name: String) : BlockCause
 }
 
 /** Whether a target can be used. */
