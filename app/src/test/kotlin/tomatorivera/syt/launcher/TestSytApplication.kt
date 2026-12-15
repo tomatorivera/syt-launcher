@@ -1,6 +1,7 @@
 package tomatorivera.syt.launcher
 
 import java.time.Instant
+import java.util.TimeZone
 import org.robolectric.shadows.ShadowAlarmManager
 import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.data.InstalledApps
@@ -13,6 +14,8 @@ class TestSytApplication : SytApplication() {
     // tests run. The tests fire alarms explicitly, at the time of the test clock.
     override fun onCreate() {
         ShadowAlarmManager.setAutoSchedule(false)
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         super.onCreate()
     }
 

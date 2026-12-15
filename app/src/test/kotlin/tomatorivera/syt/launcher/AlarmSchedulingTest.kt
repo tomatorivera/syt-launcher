@@ -99,6 +99,16 @@ class AlarmSchedulingTest {
     }
 
     @Test
+    fun withoutPermissionForExactAlarmsAnInexactOneIsSetAndTheWarningIsLogged() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+
+        save(blockDuring(13, 14))
+
+        assertEquals(at("13:00"), alarms.peekNextScheduledAlarm()?.triggerAtTime)
+        assertEquals(true, DiagnosticLog.current.readAll().contains("Exact alarms are not allowed: inexact alarm set for 2026-12-15T13:00"))
+    }
+
+    @Test
     fun itReportsWhetherAndroidAllowsExactAlarms() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         assertEquals(true, app.alarmScheduler.canScheduleExactAlarms)

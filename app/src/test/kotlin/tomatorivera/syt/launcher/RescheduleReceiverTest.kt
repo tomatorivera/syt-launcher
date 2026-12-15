@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import java.time.Instant
 import java.time.LocalTime
+import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -45,7 +46,7 @@ class RescheduleReceiverTest {
     private fun broadcast(action: String) {
         app.sendBroadcast(Intent(action))
         shadowOf(Looper.getMainLooper()).idle()
-        awaitUntil { alarms.peekNextScheduledAlarm() != null }
+        awaitUntil("the alarm to be set again") { alarms.peekNextScheduledAlarm() != null }
     }
 
     private fun logged(text: String) = DiagnosticLog.current.readAll().contains(text)
@@ -77,10 +78,13 @@ class RescheduleReceiverTest {
     }
 
     @Test
-    fun changingTheTimeZoneSetsTheAlarmAgain() {
+    fun changingTheTimeZoneSetsTheAlarmForTheNewLocalTime() {
+        // 10:00 UTC is 19:00 in Tokyo (UTC+9), past today's slot: the next edge is 13:00 there tomorrow, 04:00 UTC.
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
+
         broadcast(Intent.ACTION_TIMEZONE_CHANGED)
 
-        assertEquals(at("13:00"), alarms.peekNextScheduledAlarm()?.triggerAtTime)
-        assertEquals(true, logged("because the time zone changed"))
+        assertEquals(Instant.parse("2026-12-16T04:00:00Z").toEpochMilli(), alarms.peekNextScheduledAlarm()?.triggerAtTime)
+        assertEquals(true, logged("Alarm set for 2026-12-16T13:00 because the time zone changed"))
     }
 }

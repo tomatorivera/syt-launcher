@@ -3,10 +3,6 @@ package tomatorivera.syt.launcher
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.database.sqlite.SQLiteException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 
@@ -28,15 +24,6 @@ class RescheduleReceiver : BroadcastReceiver() {
             }
         }
         val scheduler = context.sytApplication.alarmScheduler
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.Default).launch {
-            try {
-                scheduler.reschedule(reason)
-            } catch (e: SQLiteException) {
-                DiagnosticLog.current.error(LogComponent.Database, "Could not read the rules to set the alarm", e)
-            } finally {
-                pending.finish()
-            }
-        }
+        goAsyncWork { scheduler.reschedule(reason) }
     }
 }

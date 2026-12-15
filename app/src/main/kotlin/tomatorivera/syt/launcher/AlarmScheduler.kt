@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import java.time.Clock
 import java.time.LocalDateTime
 import kotlinx.coroutines.sync.Mutex
@@ -45,9 +46,17 @@ class AlarmScheduler(
     // Reading what is stored and setting the alarm happen together, so a slow call can't overwrite a newer alarm.
     private val lock = Mutex()
 
-    /** Sets the alarm for the next change in the stored rules, replacing the previous one, or cancels it if there is none. */
-    suspend fun reschedule(reason: RescheduleReason) =
-        lock.withLock { schedule(currentRestrictions(), reason) }
+    /**
+     * Sets the alarm for the next change in the stored rules, replacing the previous one, or cancels it if there is
+     * none. If the rules can't be read it logs the failure and leaves the alarm as it was.
+     */
+    suspend fun reschedule(reason: RescheduleReason) {
+        try {
+            lock.withLock { schedule(currentRestrictions(), reason) }
+        } catch (e: SQLiteException) {
+            log.error(LogComponent.Database, "Could not read the rules to set the alarm because ${reason.text}", e)
+        }
+    }
 
     private fun schedule(restrictions: Restrictions, reason: RescheduleReason) {
         val next = nextReevaluation(restrictions)
@@ -56,15 +65,13 @@ class AlarmScheduler(
             log.info(LogComponent.Alarms, "No alarm set because ${reason.text}: no active rule has a slot")
             return
         }
-        try {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                next.atZone(clock.zone).toInstant().toEpochMilli(),
-                pendingIntent(),
-            )
+        val triggerAt = next.atZone(clock.zone).toInstant().toEpochMilli()
+        if (alarmManager.canScheduleExactAlarms()) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent())
             log.info(LogComponent.Alarms, "Alarm set for $next because ${reason.text}")
-        } catch (e: SecurityException) {
-            log.error(LogComponent.Alarms, "Could not set the alarm for $next because ${reason.text}", e)
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent())
+            log.warn(LogComponent.Alarms, "Exact alarms are not allowed: inexact alarm set for $next because ${reason.text}")
         }
     }
 

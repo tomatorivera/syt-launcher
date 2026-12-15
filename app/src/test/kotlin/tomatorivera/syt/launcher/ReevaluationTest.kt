@@ -7,6 +7,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ApplicationProvider
 import java.time.Instant
 import java.time.LocalTime
@@ -38,21 +39,17 @@ class ReevaluationTest {
     private lateinit var service: ControlService
 
     @Before
-    fun startServiceWithAProbeRule() {
-        for (pkg in listOf(INSTAGRAM, PROBE, app.packageName)) {
+    fun startServiceWithTheRulesLoaded() {
+        for (pkg in listOf(INSTAGRAM, app.packageName)) {
             shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(pkg, ACTIVITY))
         }
-        // Instagram may be used from 10:00 to 13:00, in two adjacent slots so that 12:00 is an edge that changes nothing. The probe app is blocked all day, and shows that the service has
-        // already loaded the rules, which it does in the background.
+        // Instagram may be used from 10:00 to 13:00, in two adjacent slots so that 12:00 is an edge that changes nothing.
         save(AllowOnlyRule(Rule.NEW_ID, "Morning", true, setOf(Target.App(INSTAGRAM)), listOf(slot(10, 12), slot(12, 13))))
-        save(BlockDuringRule(Rule.NEW_ID, "Probe", true, setOf(Target.App(PROBE)), listOf(slot(0, 23))))
         service = Robolectric.setupService(ControlService::class.java)
         service.onServiceConnected()
-        awaitUntil { logged("because the control service connected") }
-        awaitUntil {
-            windowChanged(PROBE)
-            shadowOf(app).nextStartedActivity != null
-        }
+        // The service reads the rules and sets its alarm in the background.
+        awaitUntil("the service to load the rules") { service.loadedRestrictions.rules.isNotEmpty() }
+        awaitUntil("the alarm of the connected service") { logged("because the control service connected") }
     }
 
     private fun slot(start: Int, end: Int) = ScheduledSlot.everyDay(TimeSlot(LocalTime.of(start, 0), LocalTime.of(end, 0)))
@@ -82,7 +79,7 @@ class ReevaluationTest {
         requireNotNull(alarm.operation) { "The alarm has no intent" }.send()
         shadowOf(Looper.getMainLooper()).idle()
         val fired = timesLogged("Alarm fired")
-        awaitUntil { timesLogged("because the alarm fired") >= fired }
+        awaitUntil("the alarm to be set after firing") { timesLogged("because the alarm fired") >= fired }
         return at
     }
 
@@ -154,10 +151,38 @@ class ReevaluationTest {
         fireNextAlarm()
         assertNotNull(shadowOf(app).nextStartedActivity)
 
-        assertEquals(Instant.parse("2026-12-15T23:00:00Z"), fireNextAlarm())
+        assertEquals(Instant.parse("2026-12-16T10:00:00Z"), fireNextAlarm())
 
         assertNull(shadowOf(app).nextStartedActivity)
         assertEquals(true, logged("Reevaluation: $INSTAGRAM already has its block screen up"))
+    }
+
+    @Test
+    fun afterAProcessRestartTheForegroundAppIsFoundFromTheActiveWindow() {
+        // A fresh service instance, as after the process was killed: it has seen no window event.
+        val restarted = Robolectric.buildService(ControlService::class.java).create().get()
+        restarted.onServiceConnected()
+        awaitUntil("the restarted service to load the rules") { restarted.loadedRestrictions.rules.isNotEmpty() }
+        shadowOf(restarted).setRootInActiveWindow(AccessibilityNodeInfo().apply { packageName = INSTAGRAM })
+        clock.set(Instant.parse("2026-12-15T13:00:00Z"))
+
+        restarted.reevaluateForeground()
+
+        assertEquals(INSTAGRAM, startedBlockScreen()?.packageName)
+    }
+
+    @Test
+    fun afterAProcessRestartSytOrNoActiveWindowOpensNothing() {
+        val restarted = Robolectric.buildService(ControlService::class.java).create().get()
+        restarted.onServiceConnected()
+        awaitUntil("the restarted service to load the rules") { restarted.loadedRestrictions.rules.isNotEmpty() }
+        clock.set(Instant.parse("2026-12-15T13:00:00Z"))
+
+        restarted.reevaluateForeground()
+        shadowOf(restarted).setRootInActiveWindow(AccessibilityNodeInfo().apply { packageName = app.packageName })
+        restarted.reevaluateForeground()
+
+        assertNull(shadowOf(app).nextStartedActivity)
     }
 
     @Test
@@ -172,7 +197,6 @@ class ReevaluationTest {
 
     private companion object {
         const val INSTAGRAM = "com.instagram.android"
-        const val PROBE = "com.twitter.android"
         const val ACTIVITY = "com.example.MainActivity"
     }
 }

@@ -36,7 +36,8 @@ open class SytApplication : Application() {
 
     val blockedAttempts: BlockedAttemptRepository by lazy { BlockedAttemptRepository(database.blockedAttemptDao()) }
 
-    open val clock: Clock = Clock.systemDefaultZone()
+    /** Follows the phone's time zone as it changes: the slots are in local time. */
+    open val clock: Clock = SystemZoneClock
 
     open val installedApps: InstalledApps by lazy { LauncherInstalledApps(this) }
 

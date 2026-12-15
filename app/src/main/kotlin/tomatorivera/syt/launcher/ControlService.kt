@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteException
 import android.os.PowerManager
 import android.os.SystemClock
+import android.view.inputmethod.InputMethodManager
 import android.view.accessibility.AccessibilityEvent
 import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
@@ -44,22 +45,20 @@ class ControlService : AccessibilityService() {
     private val log get() = DiagnosticLog.current
     private val app get() = sytApplication
 
-    // The app on screen according to the last valid window event; null when it is syt itself or none is known yet.
-    // Same thread as the above.
+    // The app on screen according to the last valid window event; null when it is syt itself. [foregroundKnown] is
+    // false until the first such event, which a restarted process hasn't seen. Same thread as the above.
     private var foregroundPackage: String? = null
+    private var foregroundKnown = false
+
+    /** What the service has loaded so far; it reads the rules in the background after connecting. */
+    internal val loadedRestrictions: Restrictions get() = restrictions
 
     // Public so that tests can simulate the system connecting the service.
     public override fun onServiceConnected() {
         super.onServiceConnected()
         app.controlService = this
         app.ruleRepository.restrictions.onEach { restrictions = it }.launchIn(scope)
-        scope.launch {
-            try {
-                app.alarmScheduler.reschedule(RescheduleReason.ServiceConnected)
-            } catch (e: SQLiteException) {
-                log.error(LogComponent.Database, "Could not read the rules to set the alarm", e)
-            }
-        }
+        scope.launch { app.alarmScheduler.reschedule(RescheduleReason.ServiceConnected) }
         log.info(LogComponent.Accessibility, "Control service started")
     }
 
@@ -67,7 +66,7 @@ class ControlService : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
         if (isOwnPackage(packageName)) {
-            foregroundPackage = null
+            setForeground(null)
             return
         }
         if (packageName == blockedPackage) return
@@ -76,8 +75,28 @@ class ControlService : AccessibilityService() {
         val className = event.className?.toString() ?: return
         if (!isActivity(ComponentName(packageName, className))) return
 
-        foregroundPackage = packageName
+        setForeground(packageName)
         evaluateTarget(packageName, event.eventTime)
+    }
+
+    private fun setForeground(packageName: String?) {
+        foregroundPackage = packageName
+        foregroundKnown = true
+    }
+
+    /**
+     * The app on screen when no window event has been seen since the process started, from the package of the active
+     * window (nothing else of the window is read). The same windows as for events are ignored: syt, the system UI
+     * and keyboards. Null when it can't be told.
+     */
+    private fun resolveForeground(): String? {
+        val packageName = rootInActiveWindow?.packageName?.toString() ?: return null
+        val keyboards = getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }
+        return when {
+            isOwnPackage(packageName) -> null.also { setForeground(null) }
+            packageName == SYSTEM_UI || packageName in keyboards -> null
+            else -> packageName.also(::setForeground)
+        }
     }
 
     /**
@@ -85,7 +104,7 @@ class ControlService : AccessibilityService() {
      * window event. Does nothing with the screen off: the first window event after turning it on resolves it.
      */
     fun reevaluateForeground() {
-        val packageName = foregroundPackage
+        val packageName = if (foregroundKnown) foregroundPackage else resolveForeground()
         when {
             packageName == null -> log.info(LogComponent.Alarms, "Reevaluation: no app in the foreground")
             !getSystemService(PowerManager::class.java).isInteractive ->
