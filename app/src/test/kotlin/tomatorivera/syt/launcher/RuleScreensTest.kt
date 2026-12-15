@@ -2,6 +2,7 @@ package tomatorivera.syt.launcher
 
 import android.app.Activity
 import android.content.Intent
+import android.telecom.TelecomManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -178,6 +179,23 @@ class AppPickerTest {
             node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
         }
         assertEquals(listOf("chrome", "Instagram", "X"), shown.filter { it != "Listo" })
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestSytApplication::class)
+class AppPickerEssentialsTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    @Test
+    fun doesNotListTheDefaultPhoneApp() {
+        val app = ApplicationProvider.getApplicationContext<SytApplication>()
+        shadowOf(app.getSystemService(TelecomManager::class.java)).setDefaultDialer("com.twitter.android")
+        ActivityScenario.launch(AppPickerActivity::class.java).use {
+            compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Instagram")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("X").assertDoesNotExist()
+        }
     }
 }
 

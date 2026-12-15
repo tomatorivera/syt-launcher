@@ -3,6 +3,7 @@ package tomatorivera.syt.launcher.data
 import android.content.Context
 import android.content.pm.LauncherApps
 import android.os.Process
+import tomatorivera.syt.launcher.rules.Target
 
 data class InstalledApp(val packageName: String, val label: String)
 
@@ -20,12 +21,8 @@ class LauncherInstalledApps(private val context: Context) : InstalledApps {
             .distinctBy { it.packageName }
 }
 
-/** The apps a rule can target: [apps] without syt itself (both the daily and the test build), by label. */
-fun selectableApps(apps: List<InstalledApp>, ownPackage: String): List<InstalledApp> {
-    val base = ownPackage.removeSuffix(TEST_BUILD_SUFFIX)
-    return apps
-        .filter { it.packageName != base && it.packageName != base + TEST_BUILD_SUFFIX }
+/** The apps a rule can target: [apps] without the [essentials], by label. */
+fun selectableApps(apps: List<InstalledApp>, essentials: Set<Target>): List<InstalledApp> =
+    apps
+        .filter { Target.App(it.packageName) !in essentials }
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
-}
-
-private const val TEST_BUILD_SUFFIX = ".dev"

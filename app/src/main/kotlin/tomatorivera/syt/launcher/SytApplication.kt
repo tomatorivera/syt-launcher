@@ -39,6 +39,8 @@ open class SytApplication : Application() {
     /** Follows the phone's time zone as it changes: the slots are in local time. */
     open val clock: Clock = SystemZoneClock
 
+    val essentialApps: EssentialApps by lazy { EssentialApps(this) }
+
     open val installedApps: InstalledApps by lazy { LauncherInstalledApps(this) }
 
     override fun onCreate() {

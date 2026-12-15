@@ -33,6 +33,7 @@ class DiagnosticReportTest {
         batteryIgnored: Boolean = true,
         nextReevaluation: LocalDateTime? = null,
         rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
+        essentialPackages: Set<String> = emptySet(),
     ) = buildReport(
         ReportData(
             info,
@@ -42,6 +43,7 @@ class DiagnosticReportTest {
             batteryOptimizationIgnored = batteryIgnored,
             nextReevaluation = nextReevaluation,
             rules = rules,
+            essentialPackages = essentialPackages,
             lastCrash = lastCrash,
             logLines = lines,
             fullLog = fullLog,
@@ -126,5 +128,12 @@ class DiagnosticReportTest {
     fun theLogHeadingIsFixedAndTheModeGoesBelowIt() {
         assertTrue(report().contains("== Log ==\nModo: últimas 2 líneas\n"))
         assertTrue(report(fullLog = true).contains("== Log ==\nModo: completo\n"))
+    }
+
+    @Test
+    fun listsTheEssentialPackagesSorted() {
+        val text = report(essentialPackages = setOf("com.b.phone", "com.a.home"))
+
+        assertTrue(text.contains("Apps esenciales: com.a.home, com.b.phone"))
     }
 }

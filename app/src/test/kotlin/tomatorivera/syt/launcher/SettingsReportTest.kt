@@ -84,6 +84,7 @@ class SettingsReportTest {
         assertTrue(text.contains(if (BuildConfig.DEBUG) "Edición: de prueba" else "Edición: diaria"))
         assertTrue(text.contains("something happened"))
         assertTrue(text.contains("ninguno"))
+        assertTrue(text.contains("Apps esenciales: tomatorivera.syt.launcher, tomatorivera.syt.launcher.dev"))
     }
 
     @Test

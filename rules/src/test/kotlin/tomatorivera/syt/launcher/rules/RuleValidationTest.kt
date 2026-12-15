@@ -72,4 +72,13 @@ class RuleValidationTest {
             validate(rule(name = "", targets = emptySet(), slots = emptyList())),
         )
     }
+
+    @Test
+    fun anEssentialTargetIsRejected() {
+        val rule = rule(targets = setOf(Target.App("a"), Target.App("phone")))
+        assertEquals(
+            listOf(RuleError.EssentialTargets(setOf(Target.App("phone")))),
+            validate(rule, essentials = setOf(Target.App("phone"))),
+        )
+    }
 }

@@ -68,6 +68,7 @@ class SettingsActivity : ComponentActivity() {
                     reportFiles = ReportFiles(File(cacheDir, ReportFiles.DIRECTORY_NAME), Clock.systemDefaultZone()),
                     rules = sytApplication.ruleRepository,
                     alarms = sytApplication.alarmScheduler,
+                    essentialApps = sytApplication.essentialApps,
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                     isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
                 )

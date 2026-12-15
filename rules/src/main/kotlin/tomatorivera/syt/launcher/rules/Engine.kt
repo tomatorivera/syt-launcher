@@ -27,9 +27,16 @@ const val LOOKAHEAD_DAYS = 8L
 
 /**
  * Decides whether [target] can be used at [now]: blocked when some active "Bloquear en" rule is inside a slot,
- * or when it has active "Permitir solo en" rules and none is inside a slot. Pure: the time comes in as a parameter.
+ * or when it has active "Permitir solo en" rules and none is inside a slot. A target in [essentials] is never
+ * blocked. Pure: the time comes in as a parameter.
  */
-fun evaluate(restrictions: Restrictions, target: Target, now: LocalDateTime): Access {
+fun evaluate(
+    restrictions: Restrictions,
+    target: Target,
+    now: LocalDateTime,
+    essentials: Set<Target> = emptySet(),
+): Access {
+    if (target in essentials) return Access.Allowed
     val causes = blockingRulesAt(restrictions, target, now)
     if (causes.isEmpty()) return Access.Allowed
     return Access.Blocked(causes.map { BlockCause.ByRule(it.id, it.name) }, releaseOf(restrictions, target, now))

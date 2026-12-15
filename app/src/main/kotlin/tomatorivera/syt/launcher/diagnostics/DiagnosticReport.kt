@@ -37,6 +37,8 @@ data class ReportData(
     /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
     val nextReevaluation: LocalDateTime?,
     val rules: RulesSummary,
+    /** The packages that can never be blocked, as detected now. They are apps, not targets of the user's rules. */
+    val essentialPackages: Set<String>,
     val lastCrash: String?,
     val logLines: List<String>,
     val fullLog: Boolean,
@@ -71,6 +73,7 @@ fun buildReport(data: ReportData): String {
         appendLine("Modo detallado: ${if (data.verbose) "sí" else "no"}")
         appendLine("Reglas: ${data.rules.total} (${data.rules.active} activas)")
         data.rules.countsByType.toSortedMap().forEach { (type, count) -> appendLine("  ${type.name}: $count") }
+        appendLine("Apps esenciales: ${data.essentialPackages.sorted().joinToString().ifEmpty { "ninguna" }}")
         appendLine("Próxima reevaluación: ${data.nextReevaluation ?: "ninguna"}")
         appendLine()
         appendLine("== Último crash ==")

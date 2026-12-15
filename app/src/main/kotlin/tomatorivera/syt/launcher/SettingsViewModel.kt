@@ -23,6 +23,7 @@ import tomatorivera.syt.launcher.diagnostics.ReportData
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
 import tomatorivera.syt.launcher.diagnostics.buildReport
 import tomatorivera.syt.launcher.diagnostics.summarize
+import tomatorivera.syt.launcher.rules.Target
 
 /** State of the Settings screen. It decides nothing: it shows the log's state and forwards the user's actions. */
 class SettingsViewModel(
@@ -31,6 +32,7 @@ class SettingsViewModel(
     private val reportFiles: ReportFiles,
     private val rules: RuleRepository,
     private val alarms: AlarmScheduler,
+    private val essentialApps: EssentialApps,
     private val isControlServiceEnabled: () -> Boolean,
     private val isIgnoringBatteryOptimizations: () -> Boolean,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -85,6 +87,7 @@ class SettingsViewModel(
             val summary = summarize(restrictions.rules)
             val nextReevaluation = alarms.nextReevaluation(restrictions)
             val serviceActive = isControlServiceEnabled()
+            val essentials = withContext(ioDispatcher) { essentialApps.refresh() }
             report = withContext(ioDispatcher) {
                 val text = buildReport(
                     ReportData(
@@ -95,6 +98,7 @@ class SettingsViewModel(
                         batteryOptimizationIgnored = isIgnoringBatteryOptimizations(),
                         nextReevaluation = nextReevaluation,
                         rules = summary,
+                        essentialPackages = essentials.filterIsInstance<Target.App>().map { it.packageName }.toSet(),
                         lastCrash = log.readLastCrash(),
                         logLines = if (full) log.readAllLines() else log.readLastLines(REPORT_LINES),
                         fullLog = full,

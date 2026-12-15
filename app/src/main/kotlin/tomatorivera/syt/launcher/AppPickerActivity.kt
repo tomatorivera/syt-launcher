@@ -38,7 +38,7 @@ class AppPickerActivity : ComponentActivity() {
                 AppPickerViewModel(
                     initiallySelected = intent.getStringArrayExtra(EXTRA_PACKAGES).orEmpty().toSet(),
                     installedApps = sytApplication.installedApps,
-                    ownPackage = packageName,
+                    essentialApps = sytApplication.essentialApps,
                 )
             }
         }

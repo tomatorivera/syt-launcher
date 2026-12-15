@@ -16,7 +16,7 @@ import tomatorivera.syt.launcher.data.selectableApps
 class AppPickerViewModel(
     initiallySelected: Set<String>,
     private val installedApps: InstalledApps,
-    private val ownPackage: String,
+    private val essentialApps: EssentialApps,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     /** `null` while loading. */
@@ -28,7 +28,9 @@ class AppPickerViewModel(
 
     init {
         viewModelScope.launch {
-            apps = withContext(ioDispatcher) { selectableApps(installedApps.list(), ownPackage) }
+            apps = withContext(ioDispatcher) {
+                selectableApps(installedApps.list(), essentialApps.refresh())
+            }
         }
     }
 

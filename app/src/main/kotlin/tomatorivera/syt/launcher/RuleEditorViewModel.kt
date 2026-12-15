@@ -34,6 +34,7 @@ class RuleEditorViewModel(
     private val ruleId: Long,
     private val repository: RuleRepository,
     private val installedApps: InstalledApps,
+    private val essentialApps: EssentialApps,
     private val log: DiagnosticLog,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
@@ -117,7 +118,7 @@ class RuleEditorViewModel(
             RuleType.AllowOnly -> AllowOnlyRule(ruleId, name.trim(), isActive, targets, slots)
             RuleType.BlockDuring -> BlockDuringRule(ruleId, name.trim(), isActive, targets, slots)
         }
-        errors = validate(rule)
+        errors = validate(rule, essentialApps.targets)
         if (errors.isNotEmpty()) return
         viewModelScope.launch {
             val id = repository.save(rule)

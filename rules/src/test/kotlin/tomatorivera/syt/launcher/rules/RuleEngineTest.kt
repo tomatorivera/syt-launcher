@@ -312,4 +312,23 @@ class RuleEngineTest {
         val restrictions = Restrictions(listOf(rule(1, slot(9, 17))))
         assertEquals(at(17), nextChange(restrictions, at(9)))
     }
+
+    @Test
+    fun anEssentialTargetIsNeverBlockedEvenInsideASlot() {
+        val restrictions = Restrictions(listOf(rule(1, slot(9, 17), targets = setOf(instagram, x))))
+        assertEquals(Access.Allowed, evaluate(restrictions, instagram, at(10), essentials = setOf(instagram)))
+        blocked(evaluate(restrictions, x, at(10), essentials = setOf(instagram)))
+    }
+
+    @Test
+    fun anEssentialTargetIsNeverBlockedByAnAllowOnlyRule() {
+        val allowOnly = AllowOnlyRule(1, "Study", true, setOf(instagram), listOf(slot(9, 17)))
+        assertEquals(Access.Allowed, evaluate(Restrictions(listOf(allowOnly)), instagram, at(20), essentials = setOf(instagram)))
+    }
+
+    @Test
+    fun rulesWithEssentialTargetsAreFound() {
+        val restrictions = Restrictions(listOf(rule(1, slot(9, 17), targets = setOf(instagram)), rule(2, slot(9, 17), targets = setOf(x))))
+        assertEquals(listOf(1L), rulesWithEssentialTargets(restrictions, setOf(instagram)).map { it.id })
+    }
 }

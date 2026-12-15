@@ -62,6 +62,7 @@ class RuleEditorActivity : ComponentActivity() {
                     ruleId = intent.getLongExtra(EXTRA_RULE_ID, Rule.NEW_ID),
                     repository = app.ruleRepository,
                     installedApps = app.installedApps,
+                    essentialApps = app.essentialApps,
                     log = DiagnosticLog.current,
                 )
             }
@@ -204,5 +205,6 @@ private fun errorText(error: RuleError): String =
         RuleError.NoTargets -> stringResource(R.string.error_no_targets)
         RuleError.NoSlots -> stringResource(R.string.error_no_slots)
         is RuleError.SlotStartEqualsEnd -> stringResource(R.string.error_slot_start_equals_end, error.index + 1)
+        is RuleError.EssentialTargets -> stringResource(R.string.error_essential_targets)
         is RuleError.SlotWithoutDays -> stringResource(R.string.error_slot_without_days, error.index + 1)
     }
