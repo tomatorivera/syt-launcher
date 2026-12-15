@@ -45,3 +45,6 @@ private fun blockingRulesAt(
         }
         slotEnd?.let { rule to it }
     }
+
+/** Each time the block screen is shown: what was blocked, when, and why. */
+data class BlockedAttempt(val target: Target, val at: LocalDateTime, val causes: List<BlockCause>)

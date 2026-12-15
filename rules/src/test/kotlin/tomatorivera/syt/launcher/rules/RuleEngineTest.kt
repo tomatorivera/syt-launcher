@@ -104,4 +104,11 @@ class RuleEngineTest {
         blocked(evaluate(restrictions, x, at(10)))
         assertEquals(Access.Allowed, evaluate(restrictions, Target.App("other"), at(10)))
     }
+
+    @Test
+    fun rulesTargetingIncludesInactiveRulesButNotOtherTargets() {
+        val inactive = rule(1, slot(9, 17), active = false)
+        val other = rule(2, slot(9, 17), targets = setOf(x))
+        assertEquals(listOf(inactive), Restrictions(listOf(inactive, other)).rulesTargeting(instagram))
+    }
 }

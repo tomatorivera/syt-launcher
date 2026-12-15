@@ -42,3 +42,24 @@ data class RuleWithDetails(
     @Relation(parentColumn = "id", entityColumn = "ruleId") val targets: List<RuleTargetEntity>,
     @Relation(parentColumn = "id", entityColumn = "ruleId") val slots: List<RuleSlotEntity>,
 )
+
+/** A shown block screen. [at] is the local date and time in ISO-8601, so it also sorts as text. */
+@Entity(tableName = "blocked_attempts")
+data class BlockedAttemptEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val packageName: String,
+    val at: String,
+)
+
+/** A rule that caused an attempt. It keeps the name, because the rule may be deleted later. */
+@Entity(
+    tableName = "blocked_attempt_causes",
+    primaryKeys = ["attemptId", "ruleId"],
+    foreignKeys = [ForeignKey(BlockedAttemptEntity::class, ["id"], ["attemptId"], onDelete = ForeignKey.CASCADE)],
+)
+data class BlockedAttemptCauseEntity(val attemptId: Long, val ruleId: Long, val ruleName: String)
+
+data class BlockedAttemptWithCauses(
+    @Embedded val attempt: BlockedAttemptEntity,
+    @Relation(parentColumn = "id", entityColumn = "attemptId") val causes: List<BlockedAttemptCauseEntity>,
+)

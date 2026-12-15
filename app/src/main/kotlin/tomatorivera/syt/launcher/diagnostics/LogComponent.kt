@@ -8,6 +8,7 @@ enum class LogComponent {
     Launcher,
     Rules,
     Accessibility,
+    BlockScreen,
     Notifications,
     Alarms,
     Database,

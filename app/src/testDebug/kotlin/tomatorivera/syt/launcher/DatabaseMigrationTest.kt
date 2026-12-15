@@ -1,0 +1,46 @@
+package tomatorivera.syt.launcher
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import tomatorivera.syt.launcher.data.SytDatabase
+
+@RunWith(RobolectricTestRunner::class)
+class DatabaseMigrationTest {
+    @get:Rule
+    val helper = MigrationTestHelper(
+        InstrumentationRegistry.getInstrumentation(),
+        SytDatabase::class.java,
+        emptyList(),
+        FrameworkSQLiteOpenHelperFactory(),
+    )
+
+    @Test
+    fun migratingFrom1To2KeepsTheRulesAndAddsTheBlockedAttempts() {
+        helper.createDatabase(DATABASE, 1).use { db ->
+            db.execSQL("INSERT INTO rules (id, name, type, isActive) VALUES (1, 'Night', 'block_during', 1)")
+            db.execSQL("INSERT INTO rule_targets (ruleId, packageName) VALUES (1, 'com.instagram.android')")
+            db.execSQL("INSERT INTO rule_slots (id, ruleId, startMinute, endMinute, daysMask) VALUES (1, 1, 1380, 1439, 127)")
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 2, true).use { db ->
+            db.query("SELECT name, isActive FROM rules").use {
+                assertEquals(1, it.count)
+                it.moveToFirst()
+                assertEquals("Night", it.getString(0))
+                assertEquals(1, it.getInt(1))
+            }
+            db.execSQL("INSERT INTO blocked_attempts (id, packageName, at) VALUES (1, 'com.instagram.android', '2026-12-15T10:00')")
+            db.execSQL("INSERT INTO blocked_attempt_causes (attemptId, ruleId, ruleName) VALUES (1, 1, 'Night')")
+        }
+    }
+
+    private companion object {
+        const val DATABASE = "migration-test"
+    }
+}

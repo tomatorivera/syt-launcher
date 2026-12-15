@@ -31,6 +31,27 @@
         <activity android:name=".RuleEditorActivity" android:exported="false" />
         <activity android:name=".AppPickerActivity" android:exported="false" />
 
+        <!-- Su propia tarea y fuera de recientes; se reutiliza si ya está abierta (ver docs/adr/0002). -->
+        <activity
+            android:name=".BlockScreenActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.blockscreen" />
+
+        <service
+            android:name=".ControlService"
+            android:exported="true"
+            android:label="@string/control_service_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/control_service" />
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

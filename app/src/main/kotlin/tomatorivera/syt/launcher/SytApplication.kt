@@ -3,6 +3,7 @@ package tomatorivera.syt.launcher
 import android.app.Application
 import java.io.File
 import java.time.Clock
+import tomatorivera.syt.launcher.data.BlockedAttemptRepository
 import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.LauncherInstalledApps
 import tomatorivera.syt.launcher.data.RuleRepository
@@ -14,7 +15,13 @@ import tomatorivera.syt.launcher.diagnostics.LogComponent
 /** The only place where the app's pieces are wired together. */
 open class SytApplication : Application() {
     /** Opened on first use, so starting the app doesn't wait for the database. */
-    val ruleRepository: RuleRepository by lazy { RuleRepository(SytDatabase.open(this).ruleDao()) }
+    private val database: SytDatabase by lazy { SytDatabase.open(this) }
+
+    val ruleRepository: RuleRepository by lazy { RuleRepository(database.ruleDao()) }
+
+    val blockedAttempts: BlockedAttemptRepository by lazy { BlockedAttemptRepository(database.blockedAttemptDao()) }
+
+    open val clock: Clock = Clock.systemDefaultZone()
 
     open val installedApps: InstalledApps by lazy { LauncherInstalledApps(this) }
 
@@ -24,7 +31,7 @@ open class SytApplication : Application() {
             directory = File(filesDir, "log"),
             crashDirectory = File(filesDir, "crashes"),
             preferences = getSharedPreferences("diagnostics", MODE_PRIVATE),
-            clock = Clock.systemDefaultZone(),
+            clock = clock,
             tag = BuildConfig.LOG_TAG,
         )
         DiagnosticLog.install(log)
