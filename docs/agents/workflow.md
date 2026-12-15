@@ -5,7 +5,7 @@ How work moves from an idea to the app on the phone. Every agent follows this fl
 The user sets the product context (`docs/SRS-launcher.md`, `docs/plan.md`) and this way of working. Agents make the technical decisions (architecture, test seams, ticket breakdown) on their own, favoring a light and fast app (the RNFs of the SRS), and state them without asking for approval. The user only acts on the steps marked as theirs: starting the code review, installing on the phone, and merging.
 
 ```
-spec (issue) → tickets (issues) → implementation (branch + PR to dev) → code review (on the PR) → dev → main (release)
+spec (issue) → tickets (issues) → implementation (one branch + PR per spec, to dev) → code review (on the PR) → dev → main (release)
 ```
 
 ## 1. Spec
@@ -23,12 +23,12 @@ spec (issue) → tickets (issues) → implementation (branch + PR to dev) → co
 
 ## 3. Implementation
 
-- One ticket, one branch, created from the up-to-date parent branch: `<type>/<issue-number>-<short-slug>`, e.g. `feat/14-block-during-rule`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`.
-- The parent branch is `dev`. Use another parent only when the ticket depends on unmerged work: branch from that ticket's branch and target its PR at it. Say so in the PR description.
-- Run `/implement` with the ticket. Use `/tdd` at the seams agreed in the spec.
+- One spec, one branch, one PR: all of the spec's tickets are implemented on the same branch, created from the up-to-date `dev`: `<type>/<spec-issue-number>-<short-slug>`, e.g. `feat/14-block-during-rule`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`.
+- Work the tickets in the order their blocking edges allow, with at least one commit per ticket, so the history shows each ticket's slice.
+- Run `/implement` with the spec and its tickets. Use `/tdd` at the seams agreed in the spec.
 - Commits follow Conventional Commits, in English (`feat: ...`, `fix: ...`).
 - Before opening the PR, the full suite must pass locally: `./gradlew test`. For changes that touch the device (services, screens, permissions), also install with `./build.sh` and check it on the phone.
-- Open the PR against the parent branch with `gh pr create`. The description includes `Closes #<ticket>` (so the code review finds the spec), what changed, and how it was verified.
+- Open the PR against `dev` with `gh pr create`. The description includes `Closes #<spec>` and a `Closes #<ticket>` line for each ticket (so the code review finds the spec and every ticket is closed on merge), what changed, and how it was verified.
 - The implementing agent stops after opening the PR. It doesn't run the code review.
 
 ## 4. Code review
@@ -41,7 +41,7 @@ spec (issue) → tickets (issues) → implementation (branch + PR to dev) → co
 
 ## 5. dev → main
 
-- `dev` collects finished tickets. `main` only receives complete iterations: the app works end to end for everything merged so far, even if the SRS isn't finished.
+- `dev` collects finished specs. `main` only receives complete iterations: the app works end to end for everything merged so far, even if the SRS isn't finished.
 - When an iteration is complete, open a PR from `dev` to `main` listing the specs and tickets it includes, and bump `versionName` and `versionCode` in that PR.
 - Before merging, the user installs the `dev` build on the phone and checks it.
 - Merging to `main` runs `.github/workflows/release.yml`, which publishes the signed daily build as a GitHub Release (`docs/adr/0005-main-publica-la-version-diaria.md`). It fails if a Release for that `versionName` already exists.
