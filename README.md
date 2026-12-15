@@ -36,11 +36,23 @@ Pasos:
 4. Abrir la app, seguir el asistente de permisos y elegirla como pantalla de inicio. Para habilitar el servicio de accesibilidad, antes hay que permitir la "configuración restringida" desde la info de la app.
    `build.sh` instala la versión de prueba, "syt dev" (ícono verde), que convive con la diaria.
 
-5. Ver los mensajes de la app en tiempo real:
+5. Ver los mensajes de la app en tiempo real (ver [Si algo falla](#si-algo-falla)):
 
    ```bash
    ./logs.sh
    ```
+
+## Si algo falla
+
+**Generar el reporte.** En la app, abrir Configuración, sección "Diagnóstico", y tocar "Generar reporte". Muestra un texto con la versión, el celular, la configuración, el último crash y las últimas 500 líneas del log (con "Incluir el log completo" se manda todo). "Copiar" lo deja en el portapapeles para pegarlo en el chat; "Compartir" lo manda como archivo `.txt`. Si la app se cerró sola, Configuración lo avisa arriba de todo. "Modo detallado" suma más detalle al log y "Borrar log" empieza de cero.
+
+**Ver el log en vivo (`./logs.sh`).** Con el celular conectado por USB, muestra en la terminal los mensajes de la app y los errores de Android de sus crashes:
+
+```bash
+./logs.sh                  # versión de prueba ("syt dev")
+./logs.sh --daily          # versión diaria ("syt")
+./logs.sh -o salida.txt    # además guarda lo que muestra en un archivo
+```
 
 ## Versión diaria
 
