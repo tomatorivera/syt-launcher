@@ -20,7 +20,22 @@ android {
         versionName = "0.1.0"
     }
 
+    // La versión diaria se firma con la clave de release, que llega por variables de entorno
+    // (en CI, desde los secretos de GitHub). Sin ellas, el release queda sin firmar.
+    val keystorePath = providers.environmentVariable("SYT_KEYSTORE_PATH").orNull
+    val releaseSigning = keystorePath?.let {
+        signingConfigs.create("release") {
+            storeFile = file(it)
+            storePassword = providers.environmentVariable("SYT_KEYSTORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("SYT_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("SYT_KEYSTORE_PASSWORD").get()
+        }
+    }
+
     buildTypes {
+        release {
+            signingConfig = releaseSigning
+        }
         // Versión de prueba: se instala aparte de la diaria, con datos separados (ver docs/adr/0005).
         debug {
             applicationIdSuffix = ".dev"

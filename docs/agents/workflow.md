@@ -32,7 +32,7 @@ spec (issue) → tickets (issues) → implementation (branch + PR to dev) → co
 
 - Run `/code-review` on the PR branch, with the PR's base branch as the fixed point (e.g. `origin/dev`).
 - Post the findings as a PR comment (`gh pr comment`), fix what's needed, and push the fixes to the same branch.
-- CI must be green: every PR runs the unit tests and the integration tests (see [Tests](#tests)).
+- CI must be green: every PR runs `.github/workflows/ci.yml`, with the unit tests, the integration tests (see [Tests](#tests)) and lint.
 - Agents never merge. The user reviews and merges the PR.
 
 ## 5. dev → main
@@ -40,14 +40,15 @@ spec (issue) → tickets (issues) → implementation (branch + PR to dev) → co
 - `dev` collects finished tickets. `main` only receives complete iterations: the app works end to end for everything merged so far, even if the SRS isn't finished.
 - When an iteration is complete, open a PR from `dev` to `main` listing the specs and tickets it includes, and bump `versionName` and `versionCode` in that PR.
 - Before merging, the user installs the `dev` build on the phone and checks it.
-- Merging to `main` publishes the daily build as a GitHub Release (`docs/adr/0005-main-publica-la-version-diaria.md`).
+- Merging to `main` runs `.github/workflows/release.yml`, which publishes the signed daily build as a GitHub Release (`docs/adr/0005-main-publica-la-version-diaria.md`). It fails if a Release for that `versionName` already exists.
+- The signing key lives outside the repo, in the user's machine and in the `SYT_KEYSTORE_*` / `SYT_KEY_ALIAS` GitHub secrets. Never commit it, print it, or replace those secrets.
 
 ## Tests
 
 | Kind | Where | Runs on |
 |---|---|---|
 | Unit | `rules` module (pure Kotlin) | PC and CI, `./gradlew test` |
-| Integration | `app` module, JVM tests that exercise Android components together (e.g. with Robolectric) | PC and CI, `./gradlew test` |
+| Integration | `app` module, JVM tests with Robolectric that exercise Android components together (see `SettingsActivityTest`) | PC and CI, `./gradlew test` |
 | On device | Manual check on the phone with `./build.sh` | Phone only; not in CI |
 
 CI runs `./gradlew test` on every PR, so both unit and integration tests must run without a phone or emulator.
