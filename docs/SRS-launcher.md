@@ -303,7 +303,7 @@ Ver [ADR 0005](adr/0005-main-publica-la-version-diaria.md).
 | `AccessibilityService` | Detectar la app en primer plano, leer la URL de Chrome | Manual: habilitar configuración restringida + Accesibilidad |
 | `NotificationListenerService` | Filtrar notificaciones (fase 3) | Manual: Ajustes → Acceso a notificaciones |
 | `RECEIVE_BOOT_COMPLETED` | Reprogramar alarmas al reiniciar | Automático |
-| `SCHEDULE_EXACT_ALARM` | Cambios de franja puntuales | Manual en Android 13 |
+| `USE_EXACT_ALARM` | Cambios de franja puntuales (ver `docs/adr/0007`) | Automático en Android 13 |
 | `WRITE_SECURE_SETTINGS` | Escala de grises | Una vez vía `adb shell pm grant` |
 
 El estado de DND se lee sin ningún permiso especial, a confirmar en el dispositivo durante la fase 1.

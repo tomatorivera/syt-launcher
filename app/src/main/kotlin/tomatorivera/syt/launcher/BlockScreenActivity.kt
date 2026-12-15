@@ -133,7 +133,8 @@ private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM")
 
 @Composable
-private fun releaseText(releasesAt: LocalDateTime, now: LocalDateTime): String {
+private fun releaseText(releasesAt: LocalDateTime?, now: LocalDateTime): String {
+    if (releasesAt == null) return stringResource(R.string.block_no_release)
     val time = releasesAt.format(TIME_FORMAT)
     return when (releasesAt.toLocalDate()) {
         now.toLocalDate() -> stringResource(R.string.block_releases_today, time)

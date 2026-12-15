@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher.diagnostics
 
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,12 +29,18 @@ class DiagnosticReportTest {
         lines: List<String> = listOf("line 1", "line 2"),
         fullLog: Boolean = false,
         serviceActive: Boolean = false,
+        exactAlarms: Boolean = true,
+        batteryIgnored: Boolean = true,
+        nextReevaluation: LocalDateTime? = null,
         rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
     ) = buildReport(
         ReportData(
             info,
             verbose = true,
             controlServiceActive = serviceActive,
+            exactAlarmsAllowed = exactAlarms,
+            batteryOptimizationIgnored = batteryIgnored,
+            nextReevaluation = nextReevaluation,
             rules = rules,
             lastCrash = lastCrash,
             logLines = lines,
@@ -69,6 +76,20 @@ class DiagnosticReportTest {
         assertTrue(text.contains("Modelo: moto g52"))
         assertTrue(text.contains("Android: 13 (API 33)"))
         assertTrue(report(appInfo.copy(isTestBuild = false)).contains("Edición: diaria"))
+    }
+
+    @Test
+    fun showsTheExactAlarmsAndTheNextReevaluation() {
+        assertTrue(report().contains("Alarmas exactas: permitidas"))
+        assertTrue(report(exactAlarms = false).contains("Alarmas exactas: no permitidas"))
+        assertTrue(report().contains("Próxima reevaluación: ninguna"))
+        assertTrue(report(nextReevaluation = LocalDateTime.of(2026, 12, 15, 17, 0)).contains("Próxima reevaluación: 2026-12-15T17:00"))
+    }
+
+    @Test
+    fun showsTheBatteryOptimizationState() {
+        assertTrue(report(batteryIgnored = true).contains("Optimización de batería: desactivada para syt"))
+        assertTrue(report(batteryIgnored = false).contains("Optimización de batería: activa para syt"))
     }
 
     @Test

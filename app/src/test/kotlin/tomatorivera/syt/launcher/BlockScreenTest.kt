@@ -42,7 +42,7 @@ class BlockScreenTest {
         })
     }
 
-    private fun intent(releasesAt: LocalDateTime) = BlockRequest(
+    private fun intent(releasesAt: LocalDateTime?) = BlockRequest(
         "com.instagram.android", listOf("Night", "Work"), releasesAt, SystemClock.uptimeMillis(),
     ).toIntent(app)
 
@@ -59,6 +59,13 @@ class BlockScreenTest {
     fun saysTomorrowWhenTheReleaseIsOnAnotherDay() {
         ActivityScenario.launch<BlockScreenActivity>(intent(LocalDateTime.of(2026, 12, 16, 9, 0))).use {
             compose.onNodeWithText("Se libera mañana a las 09:00").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun saysThereIsNoReleaseWhenItDoesNotComeWithinTheWeek() {
+        ActivityScenario.launch<BlockScreenActivity>(intent(null)).use {
+            compose.onNodeWithText("No se libera en la próxima semana").assertIsDisplayed()
         }
     }
 

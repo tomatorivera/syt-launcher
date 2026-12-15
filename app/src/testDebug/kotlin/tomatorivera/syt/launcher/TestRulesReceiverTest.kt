@@ -2,6 +2,7 @@ package tomatorivera.syt.launcher
 
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import java.time.DayOfWeek
 import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -11,7 +12,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import tomatorivera.syt.launcher.rules.AllowOnlyRule
+import tomatorivera.syt.launcher.rules.RuleError
+import tomatorivera.syt.launcher.rules.RuleType
 import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.validate
 
 @RunWith(RobolectricTestRunner::class)
 class TestRulesReceiverTest {
@@ -47,6 +52,40 @@ class TestRulesReceiverTest {
     }
 
     @Test
+    fun parsesTheTypeTheDaysAndASlotCrossingMidnight() {
+        val rule = parseTestRule("Nights;com.a;23:00-09:00@mon+tue+fri,13:00-14:00@sat;allow")
+
+        assertEquals(RuleType.AllowOnly, rule?.type)
+        assertEquals(
+            listOf(LocalTime.of(23, 0) to LocalTime.of(9, 0), LocalTime.of(13, 0) to LocalTime.of(14, 0)),
+            rule?.slots?.map { it.slot.start to it.slot.end },
+        )
+        assertEquals(
+            listOf(setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.FRIDAY), setOf(DayOfWeek.SATURDAY)),
+            rule?.slots?.map { it.days },
+        )
+    }
+
+    @Test
+    fun theTypeIsBlockDuringUnlessAllowIsGiven() {
+        assertEquals(RuleType.BlockDuring, parseTestRule("N;com.a;22:00-23:00")?.type)
+        assertEquals(RuleType.BlockDuring, parseTestRule("N;com.a;22:00-23:00;block")?.type)
+    }
+
+    @Test
+    fun rejectsAnUnknownTypeOrDay() {
+        assertNull(parseTestRule("N;com.a;22:00-23:00;maybe"))
+        assertNull(parseTestRule("N;com.a;22:00-23:00@someday"))
+        assertNull(parseTestRule("N;com.a;22:00-23:00@mon@tue"))
+    }
+
+    @Test
+    fun aSlotWithAnEmptyDayListParsesSoThatValidationReportsIt() {
+        val rule = parseTestRule("N;com.a;22:00-23:00@")
+        assertEquals(listOf(RuleError.SlotWithoutDays(0)), rule?.let(::validate))
+    }
+
+    @Test
     fun rejectsTextWithoutTheExpectedShape() {
         assertNull(parseTestRule("only a name"))
         assertNull(parseTestRule("Night;com.a;22:00"))
@@ -61,6 +100,15 @@ class TestRulesReceiverTest {
         )
         assertEquals(1, receivers.size)
         assertEquals("android.permission.DUMP", receivers.single().activityInfo.permission)
+    }
+
+    @Test
+    fun broadcastsAnAllowOnlyRuleWithDays() {
+        broadcast(TestRulesReceiver.ACTION_ADD_RULE, "Lunch;com.instagram.android;23:00-09:00@sat+sun;allow")
+
+        val rule = storedRules().single() as AllowOnlyRule
+        assertEquals(setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), rule.slots.single().days)
+        assertEquals(LocalTime.of(23, 0), rule.slots.single().slot.start)
     }
 
     @Test

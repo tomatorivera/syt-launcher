@@ -1,0 +1,85 @@
+package tomatorivera.syt.launcher
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.database.sqlite.SQLiteException
+import java.time.Clock
+import java.time.LocalDateTime
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.Restrictions
+import tomatorivera.syt.launcher.rules.nextChange
+
+/** Why the alarm is being set again, for the log. */
+enum class RescheduleReason(val text: String) {
+    RulesChanged("the rules changed"),
+    ServiceConnected("the control service connected"),
+    AlarmFired("the alarm fired"),
+    Boot("the phone restarted"),
+    PackageReplaced("syt was updated"),
+    TimeChanged("the time changed"),
+    TimezoneChanged("the time zone changed"),
+}
+
+/**
+ * Keeps a single exact alarm set for the next instant at which some rule starts or ends a slot ([nextChange]),
+ * so the control service wakes up exactly then instead of polling. [currentRestrictions] reads what is stored.
+ */
+class AlarmScheduler(
+    private val context: Context,
+    private val clock: Clock,
+    private val currentRestrictions: suspend () -> Restrictions,
+) {
+    private val log get() = DiagnosticLog.current
+    private val alarmManager: AlarmManager get() = context.getSystemService(AlarmManager::class.java)
+
+    /** Whether Android lets the app set exact alarms. */
+    val canScheduleExactAlarms: Boolean get() = alarmManager.canScheduleExactAlarms()
+
+    /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
+    fun nextReevaluation(restrictions: Restrictions): LocalDateTime? = nextChange(restrictions, LocalDateTime.now(clock))
+
+    // Reading what is stored and setting the alarm happen together, so a slow call can't overwrite a newer alarm.
+    private val lock = Mutex()
+
+    /**
+     * Sets the alarm for the next change in the stored rules, replacing the previous one, or cancels it if there is
+     * none. If the rules can't be read it logs the failure and leaves the alarm as it was.
+     */
+    suspend fun reschedule(reason: RescheduleReason) {
+        try {
+            lock.withLock { schedule(currentRestrictions(), reason) }
+        } catch (e: SQLiteException) {
+            log.error(LogComponent.Database, "Could not read the rules to set the alarm because ${reason.text}", e)
+        }
+    }
+
+    private fun schedule(restrictions: Restrictions, reason: RescheduleReason) {
+        val next = nextReevaluation(restrictions)
+        if (next == null) {
+            alarmManager.cancel(pendingIntent())
+            log.info(LogComponent.Alarms, "No alarm set because ${reason.text}: no active rule has a slot")
+            return
+        }
+        val triggerAt = next.atZone(clock.zone).toInstant().toEpochMilli()
+        if (alarmManager.canScheduleExactAlarms()) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent())
+            log.info(LogComponent.Alarms, "Alarm set for $next because ${reason.text}")
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent())
+            log.warn(LogComponent.Alarms, "Exact alarms are not allowed: inexact alarm set for $next because ${reason.text}")
+        }
+    }
+
+    private fun pendingIntent(): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, ReevaluationReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+}

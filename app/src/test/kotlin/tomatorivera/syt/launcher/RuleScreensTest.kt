@@ -31,6 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.BlockDuringRule
 import tomatorivera.syt.launcher.rules.Rule as DomainRule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
@@ -83,6 +84,46 @@ class RuleEditorTest {
         assertEquals(setOf<Target>(Target.App("com.instagram.android")), rule.targets)
         assertEquals(listOf(TimeSlot(LocalTime.of(22, 0), LocalTime.of(23, 59))), rule.slots.map { it.slot })
         assertEquals(DayOfWeek.entries.toSet(), rule.slots.single().days)
+    }
+
+    @Test
+    fun theTypeAndTheDaysOfASlotAreSavedAndSummarised() {
+        compose.onNodeWithText("Nombre").performTextInput("Nights")
+        compose.onNodeWithText("Elegir apps").performScrollTo().performClick()
+        val activity = compose.activity
+        val pickerIntent = shadowOf(activity).nextStartedActivityForResult.intent
+        shadowOf(activity).receiveResult(
+            pickerIntent,
+            Activity.RESULT_OK,
+            Intent().putExtra(AppPickerActivity.EXTRA_PACKAGES, arrayOf("com.instagram.android")),
+        )
+        compose.waitForIdle()
+        compose.onNodeWithText("22:00–23:59, todos los días").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("Permitir solo en").performScrollTo().performClick()
+        for (day in listOf("sáb", "dom")) compose.onNodeWithText(day).performScrollTo().performClick()
+        compose.onNodeWithText("22:00–23:59, lun a vie").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("Guardar").performScrollTo().performClick()
+        compose.waitUntil(WAIT_MS) { storedRules().isNotEmpty() }
+
+        val rule = storedRules().single() as AllowOnlyRule
+        assertEquals(
+            setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY),
+            rule.slots.single().days,
+        )
+    }
+
+    @Test
+    fun aSlotWithoutDaysIsRejectedWithAMessage() {
+        compose.onNodeWithText("Nombre").performTextInput("Nights")
+        for (day in DayOfWeek.entries) {
+            compose.onNodeWithText(listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")[day.ordinal]).performScrollTo().performClick()
+        }
+        compose.onNodeWithText("Guardar").performScrollTo().performClick()
+
+        compose.onNodeWithText("En la franja 1, elegí al menos un día.").performScrollTo().assertIsDisplayed()
+        assertEquals(emptyList<DomainRule>(), storedRules())
     }
 
     @Test
@@ -150,12 +191,27 @@ class RulesSectionTest {
     fun showsAStoredRuleWithItsTypeAndSwitchAndTurnsItOffAndOn() {
         runBlocking { repository.save(nightRule()) }
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Night")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Bloquear en").assertIsDisplayed()
+        compose.onNodeWithText("Bloquear en").performScrollTo().assertIsDisplayed()
         compose.onAllNodes(aSwitch)[0].assertIsOn().performClick()
 
         compose.waitUntil(WAIT_MS) { !storedRules().single().isActive }
         // Both the rule's switch and the verbose mode's are off once the list shows the change.
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(aSwitch and isOff()).fetchSemanticsNodes().size == 2 }
+    }
+
+    @Test
+    fun showsTheAllowOnlyTypeAndTheSummaryOfEachSlot() {
+        runBlocking {
+            repository.save(
+                AllowOnlyRule(
+                    DomainRule.NEW_ID, "Lunch", true, setOf(Target.App("com.instagram.android")),
+                    listOf(ScheduledSlot(TimeSlot(LocalTime.of(23, 0), LocalTime.of(9, 0)), DayOfWeek.entries.take(5).toSet())),
+                ),
+            )
+        }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Lunch")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Permitir solo en").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("23:00–09:00, lun a vie").performScrollTo().assertIsDisplayed()
     }
 
     @Test

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import java.io.File
 import java.time.Clock
+import kotlinx.coroutines.flow.first
 import tomatorivera.syt.launcher.data.BlockedAttemptRepository
 import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.LauncherInstalledApps
@@ -21,11 +22,22 @@ open class SytApplication : Application() {
     /** Opened on first use, so starting the app doesn't wait for the database. */
     private val database: SytDatabase by lazy { SytDatabase.open(this) }
 
-    val ruleRepository: RuleRepository by lazy { RuleRepository(database.ruleDao()) }
+    val ruleRepository: RuleRepository by lazy {
+        RuleRepository(database.ruleDao()) { alarmScheduler.reschedule(RescheduleReason.RulesChanged) }
+    }
+
+    val alarmScheduler: AlarmScheduler by lazy {
+        AlarmScheduler(this, clock) { ruleRepository.restrictions.first() }
+    }
+
+    /** The control service while it is connected, for whatever needs to ask it to look at the foreground app again. */
+    @Volatile
+    var controlService: ControlService? = null
 
     val blockedAttempts: BlockedAttemptRepository by lazy { BlockedAttemptRepository(database.blockedAttemptDao()) }
 
-    open val clock: Clock = Clock.systemDefaultZone()
+    /** Follows the phone's time zone as it changes: the slots are in local time. */
+    open val clock: Clock = SystemZoneClock
 
     open val installedApps: InstalledApps by lazy { LauncherInstalledApps(this) }
 

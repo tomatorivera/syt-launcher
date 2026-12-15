@@ -66,11 +66,18 @@ Desactiva el servicio de accesibilidad de la app (diaria y de prueba) sin tocar 
 
 Solo la versión de prueba ("syt dev") tiene un receptor para cargar y borrar reglas desde la PC, sin tocar la pantalla. Está protegido con el permiso `android.permission.DUMP`, que tiene `adb shell` y ninguna app común. La versión diaria no lo incluye.
 
-Cargar una regla "Bloquear en" (activa, con franjas todos los días). El formato es `nombre;paquete,paquete;HH:mm-HH:mm,HH:mm-HH:mm`:
+Cargar una regla (activa). El formato es `nombre;paquete,paquete;franja,franja[;tipo]`. Cada franja es `HH:mm-HH:mm` (cruza la medianoche si el fin es anterior al inicio), con días opcionales después de `@` separados por `+` (`mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`; sin días vale todos). El tipo es `block` ("Bloquear en", por defecto) o `allow` ("Permitir solo en"):
 
 ```bash
 adb shell am broadcast -a tomatorivera.syt.launcher.ADD_RULE -p tomatorivera.syt.launcher.dev \
     --es rule "'Noche;com.instagram.android;00:00-23:59'"
+```
+
+"Permitir solo en" Instagram de 23:00 a 09:00 los viernes y sábados, y de 13:00 a 14:00 los domingos:
+
+```bash
+adb shell am broadcast -a tomatorivera.syt.launcher.ADD_RULE -p tomatorivera.syt.launcher.dev \
+    --es rule "'Noches;com.instagram.android;23:00-09:00@fri+sat,13:00-14:00@sun;allow'"
 ```
 
 Borrar todas las reglas:
