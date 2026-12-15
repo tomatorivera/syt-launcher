@@ -50,4 +50,9 @@
     <string name="block_releases_tomorrow">Se libera mañana a las %1$s</string>
     <string name="block_releases_date">Se libera el %1$s a las %2$s</string>
     <string name="block_home">Volver al inicio</string>
+    <string name="settings_service_off">El servicio de control está desactivado: no se bloquea nada.</string>
+    <string name="settings_service_restricted_hint">Como la app no viene de la Play Store, primero permití la "configuración restringida" desde la info de la app (menú de tres puntos) y después activá el servicio.</string>
+    <string name="settings_service_restricted">Configuración restringida</string>
+    <string name="settings_service_enable">Activar el servicio</string>
+    <string name="settings_open_failed">No se pudo abrir esa pantalla de Android.</string>
 </resources>

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import org.junit.Assert.assertFalse
@@ -36,8 +37,8 @@ class SettingsActivityTest {
     fun verboseSwitchTurnsDebugLoggingOnAndOffAndLogsTheChange() {
         val log = DiagnosticLog.current
 
-        compose.onNodeWithText("Modo detallado").assertIsDisplayed()
-        compose.onNode(verboseSwitch).assertIsOff().performClick()
+        compose.onNodeWithText("Modo detallado").performScrollTo().assertIsDisplayed()
+        compose.onNode(verboseSwitch).performScrollTo().assertIsOff().performClick()
 
         compose.onNode(verboseSwitch).assertIsOn()
         assertTrue(log.isVerbose)
@@ -45,7 +46,7 @@ class SettingsActivityTest {
         assertTrue(log.readAll().contains("Verbose mode enabled"))
         assertTrue(log.readAll().contains("detail"))
 
-        compose.onNode(verboseSwitch).performClick()
+        compose.onNode(verboseSwitch).performScrollTo().performClick()
         assertFalse(log.isVerbose)
         assertTrue(log.readAll().contains("Verbose mode disabled"))
     }

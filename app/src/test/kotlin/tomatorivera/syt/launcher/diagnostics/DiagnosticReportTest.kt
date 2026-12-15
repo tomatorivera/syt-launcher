@@ -1,8 +1,11 @@
 package tomatorivera.syt.launcher.diagnostics
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tomatorivera.syt.launcher.rules.BlockDuringRule
+import tomatorivera.syt.launcher.rules.Target
 
 class DiagnosticReportTest {
 
@@ -23,7 +26,19 @@ class DiagnosticReportTest {
         lastCrash: String? = null,
         lines: List<String> = listOf("line 1", "line 2"),
         fullLog: Boolean = false,
-    ) = buildReport(ReportData(info, verbose = true, lastCrash = lastCrash, logLines = lines, fullLog = fullLog))
+        serviceActive: Boolean = false,
+        rules: RulesSummary = RulesSummary(emptyMap(), 0),
+    ) = buildReport(
+        ReportData(
+            info,
+            verbose = true,
+            controlServiceActive = serviceActive,
+            rules = rules,
+            lastCrash = lastCrash,
+            logLines = lines,
+            fullLog = fullLog,
+        ),
+    )
 
     @Test
     fun hasTheSixSectionsInOrder() {
@@ -56,11 +71,27 @@ class DiagnosticReportTest {
     }
 
     @Test
-    fun saysNoPermissionsYetAndShowsVerboseMode() {
-        val text = report()
+    fun showsTheServiceStateAndVerboseMode() {
+        assertTrue(report().contains("Servicio de control: desactivado"))
+        assertTrue(report(serviceActive = true).contains("Servicio de control: activo"))
+        assertTrue(report().contains("Modo detallado: sí"))
+    }
 
-        assertTrue(text.contains("Todavía no hay ninguno."))
-        assertTrue(text.contains("Modo detallado: sí"))
+    @Test
+    fun summarisesTheRulesByTypeAndHowManyAreActiveWithoutNames() {
+        val rule = { id: Long, name: String, active: Boolean ->
+            BlockDuringRule(id, name, active, setOf(Target.App("com.secret.app")), emptyList())
+        }
+        val text = report(rules = summarize(listOf(rule(1, "Secret night", true), rule(2, "Secret work", false))))
+
+        assertTrue(text.contains("Reglas: 2 (1 activas)\n  Bloquear en: 2\n"))
+        assertFalse(text.contains("Secret"))
+        assertFalse(text.contains("com.secret.app"))
+    }
+
+    @Test
+    fun saysThereAreNoRulesWhenThereAreNone() {
+        assertTrue(report().contains("Reglas: 0 (0 activas)\n"))
     }
 
     @Test
