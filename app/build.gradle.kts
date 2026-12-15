@@ -1,3 +1,20 @@
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
+// Build date for the diagnostic report. A value source (not a plain call) so Gradle's configuration cache
+// notices when the formatted date changes and doesn't keep serving an old one.
+abstract class BuildDate : ValueSource<String, BuildDate.Params> {
+    interface Params : ValueSourceParameters {
+        val pattern: Property<String>
+    }
+
+    override fun obtain(): String = DateTimeFormatter.ofPattern(parameters.pattern.get()).format(ZonedDateTime.now())
+}
+
+fun buildDate(pattern: String): String = providers.of(BuildDate::class) {
+    parameters.pattern.set(pattern)
+}.get()
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -36,12 +53,16 @@ android {
         release {
             signingConfig = releaseSigning
             buildConfigField("String", "LOG_TAG", "\"syt\"")
+            // Exact time: the daily build comes from CI and is built once per release.
+            buildConfigField("String", "BUILD_DATE", "\"${buildDate("yyyy-MM-dd HH:mm")}\"")
         }
         // Versión de prueba: se instala aparte de la diaria, con datos separados (ver docs/adr/0005).
         debug {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             buildConfigField("String", "LOG_TAG", "\"syt-dev\"")
+            // Day resolution, so the build cache isn't broken on every compilation.
+            buildConfigField("String", "BUILD_DATE", "\"${buildDate("yyyy-MM-dd")}\"")
         }
     }
 

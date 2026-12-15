@@ -1,33 +1,65 @@
 package tomatorivera.syt.launcher
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import java.io.File
+import java.time.Clock
+import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.diagnostics.LogComponent
 
 class SettingsActivity : ComponentActivity() {
     private val viewModel: SettingsViewModel by viewModels {
-        viewModelFactory { initializer { SettingsViewModel(DiagnosticLog.current) } }
+        viewModelFactory {
+            initializer {
+                SettingsViewModel(
+                    log = DiagnosticLog.current,
+                    appInfo = currentAppInfo(),
+                    reportDirectory = File(cacheDir, REPORT_DIRECTORY),
+                    clock = Clock.systemDefaultZone(),
+                )
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,21 +67,62 @@ class SettingsActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                SettingsScreen(viewModel)
+                SettingsScreen(viewModel, onCopy = ::copyReport, onShare = ::shareReport)
             }
         }
+    }
+
+    private fun currentAppInfo() = AppInfo(
+        appName = getString(R.string.app_name),
+        versionName = BuildConfig.VERSION_NAME,
+        versionCode = BuildConfig.VERSION_CODE,
+        isTestBuild = BuildConfig.DEBUG,
+        buildDate = BuildConfig.BUILD_DATE,
+        manufacturer = Build.MANUFACTURER,
+        model = Build.MODEL,
+        androidVersion = Build.VERSION.RELEASE,
+        apiLevel = Build.VERSION.SDK_INT,
+    )
+
+    private fun copyReport(text: String) {
+        try {
+            getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText(getString(R.string.settings_report_title), text))
+            viewModel.onReportCopied(text)
+        } catch (e: RuntimeException) {
+            DiagnosticLog.current.error(LogComponent.Settings, "Could not copy the report", e)
+        }
+    }
+
+    private fun shareReport(text: String) {
+        viewModel.shareReport(text) { file ->
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(send, getString(R.string.settings_report_share)))
+        }
+    }
+
+    private companion object {
+        const val REPORT_DIRECTORY = "reports"
     }
 }
 
 @Composable
-private fun SettingsScreen(viewModel: SettingsViewModel) {
+private fun SettingsScreen(viewModel: SettingsViewModel, onCopy: (String) -> Unit, onShare: (String) -> Unit) {
+    var confirmingClear by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.safeDrawingPadding().padding(24.dp)) {
+        Column(
+            modifier = Modifier.safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             if (viewModel.hasUnseenCrash) {
                 Text(
                     text = stringResource(R.string.settings_crash_notice),
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(bottom = 16.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = viewModel::generateReport),
                 )
             }
             Text(
@@ -60,17 +133,79 @@ private fun SettingsScreen(viewModel: SettingsViewModel) {
                 text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_verbose_mode),
-                    modifier = Modifier.weight(1f),
-                )
+            Text(
+                text = stringResource(R.string.settings_diagnostics),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            LabeledRow(stringResource(R.string.settings_verbose_mode)) {
                 Switch(checked = viewModel.verbose, onCheckedChange = viewModel::onVerboseChange)
             }
+            LabeledRow(stringResource(R.string.settings_full_log)) {
+                Checkbox(checked = viewModel.includeFullLog, onCheckedChange = viewModel::onIncludeFullLogChange)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = viewModel::generateReport, enabled = !viewModel.generatingReport) {
+                    Text(stringResource(R.string.settings_generate_report))
+                }
+                OutlinedButton(onClick = { confirmingClear = true }) {
+                    Text(stringResource(R.string.settings_clear_log))
+                }
+                if (viewModel.generatingReport) CircularProgressIndicator()
+            }
+            viewModel.report?.let { report -> ReportPreview(report, onCopy, onShare) }
             CrashTestButton()
         }
     }
+    if (confirmingClear) {
+        AlertDialog(
+            onDismissRequest = { confirmingClear = false },
+            title = { Text(stringResource(R.string.settings_clear_log_title)) },
+            text = { Text(stringResource(R.string.settings_clear_log_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmingClear = false
+                    viewModel.clearLog()
+                }) { Text(stringResource(R.string.settings_clear_log_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingClear = false }) {
+                    Text(stringResource(R.string.settings_cancel))
+                }
+            },
+        )
+    }
 }
+
+@Composable
+private fun LabeledRow(label: String, control: @Composable () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(text = label, modifier = Modifier.weight(1f))
+        control()
+    }
+}
+
+/** Shows the start of the report (a full log can be megabytes); copy and share use the whole text. */
+@Composable
+private fun ReportPreview(report: String, onCopy: (String) -> Unit, onShare: (String) -> Unit) {
+    Text(
+        text = stringResource(R.string.settings_report_title),
+        style = MaterialTheme.typography.titleSmall,
+    )
+    Text(
+        text = report.take(PREVIEW_CHARACTERS),
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (report.length > PREVIEW_CHARACTERS) {
+        Text(
+            text = stringResource(R.string.settings_report_truncated, report.length),
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(onClick = { onCopy(report) }) { Text(stringResource(R.string.settings_report_copy)) }
+        Button(onClick = { onShare(report) }) { Text(stringResource(R.string.settings_report_share)) }
+    }
+}
+
+private const val PREVIEW_CHARACTERS = 4000

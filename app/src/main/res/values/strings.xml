@@ -4,4 +4,16 @@
     <string name="settings_version">Versión %1$s</string>
     <string name="settings_verbose_mode">Modo detallado</string>
     <string name="settings_crash_notice">La app se cerró inesperadamente — ver reporte</string>
+    <string name="settings_diagnostics">Diagnóstico</string>
+    <string name="settings_full_log">Incluir el log completo</string>
+    <string name="settings_generate_report">Generar reporte</string>
+    <string name="settings_clear_log">Borrar log</string>
+    <string name="settings_clear_log_title">¿Borrar el log?</string>
+    <string name="settings_clear_log_message">Se borran el log y los crashes guardados.</string>
+    <string name="settings_clear_log_confirm">Borrar</string>
+    <string name="settings_cancel">Cancelar</string>
+    <string name="settings_report_title">Reporte</string>
+    <string name="settings_report_copy">Copiar</string>
+    <string name="settings_report_share">Compartir</string>
+    <string name="settings_report_truncated">Se muestran los primeros 4000 caracteres de %1$d. Copiar y Compartir usan el reporte completo.</string>
 </resources>
