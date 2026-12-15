@@ -30,6 +30,7 @@ class DiagnosticReportTest {
         fullLog: Boolean = false,
         serviceActive: Boolean = false,
         exactAlarms: Boolean = true,
+        batteryIgnored: Boolean = true,
         nextReevaluation: LocalDateTime? = null,
         rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
     ) = buildReport(
@@ -38,6 +39,7 @@ class DiagnosticReportTest {
             verbose = true,
             controlServiceActive = serviceActive,
             exactAlarmsAllowed = exactAlarms,
+            batteryOptimizationIgnored = batteryIgnored,
             nextReevaluation = nextReevaluation,
             rules = rules,
             lastCrash = lastCrash,
@@ -82,6 +84,12 @@ class DiagnosticReportTest {
         assertTrue(report(exactAlarms = false).contains("Alarmas exactas: no permitidas"))
         assertTrue(report().contains("Próxima reevaluación: ninguna"))
         assertTrue(report(nextReevaluation = LocalDateTime.of(2026, 12, 15, 17, 0)).contains("Próxima reevaluación: 2026-12-15T17:00"))
+    }
+
+    @Test
+    fun showsTheBatteryOptimizationState() {
+        assertTrue(report(batteryIgnored = true).contains("Optimización de batería: desactivada para syt"))
+        assertTrue(report(batteryIgnored = false).contains("Optimización de batería: activa para syt"))
     }
 
     @Test

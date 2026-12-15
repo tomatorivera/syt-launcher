@@ -33,6 +33,7 @@ data class ReportData(
     val verbose: Boolean,
     val controlServiceActive: Boolean,
     val exactAlarmsAllowed: Boolean,
+    val batteryOptimizationIgnored: Boolean,
     /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
     val nextReevaluation: LocalDateTime?,
     val rules: RulesSummary,
@@ -64,6 +65,7 @@ fun buildReport(data: ReportData): String {
         appendLine("== Permisos y servicios ==")
         appendLine("Servicio de control: ${if (data.controlServiceActive) "activo" else "desactivado"}")
         appendLine("Alarmas exactas: ${if (data.exactAlarmsAllowed) "permitidas" else "no permitidas"}")
+        appendLine("Optimización de batería: ${if (data.batteryOptimizationIgnored) "desactivada para syt" else "activa para syt"}")
         appendLine()
         appendLine("== Configuración ==")
         appendLine("Modo detallado: ${if (data.verbose) "sí" else "no"}")

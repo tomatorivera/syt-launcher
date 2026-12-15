@@ -32,14 +32,20 @@ class SettingsViewModel(
     private val rules: RuleRepository,
     private val alarms: AlarmScheduler,
     private val isControlServiceEnabled: () -> Boolean,
+    private val isIgnoringBatteryOptimizations: () -> Boolean,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     /** Whether the control service is on; read again each time Settings comes back to the foreground. */
     var controlServiceEnabled by mutableStateOf(isControlServiceEnabled())
         private set
 
-    fun refreshControlService() {
+    /** Whether syt is excluded from the battery optimization; read again together with [controlServiceEnabled]. */
+    var ignoringBatteryOptimizations by mutableStateOf(isIgnoringBatteryOptimizations())
+        private set
+
+    fun refreshPlatformState() {
         controlServiceEnabled = isControlServiceEnabled()
+        ignoringBatteryOptimizations = isIgnoringBatteryOptimizations()
     }
 
     var verbose by mutableStateOf(log.isVerbose)
@@ -86,6 +92,7 @@ class SettingsViewModel(
                         verbose = log.isVerbose,
                         controlServiceActive = serviceActive,
                         exactAlarmsAllowed = alarms.canScheduleExactAlarms,
+                        batteryOptimizationIgnored = isIgnoringBatteryOptimizations(),
                         nextReevaluation = nextReevaluation,
                         rules = summary,
                         lastCrash = log.readLastCrash(),

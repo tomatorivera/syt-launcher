@@ -37,7 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -131,7 +131,7 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
             OutlinedButton(onClick = onPickApps) { Text(stringResource(R.string.editor_choose_apps)) }
 
             Text(stringResource(R.string.editor_slots), style = MaterialTheme.typography.titleMedium)
-            val resources = LocalContext.current.resources
+            val resources = LocalResources.current
             val dayNames = stringArrayResource(R.array.day_abbreviations)
             viewModel.slots.forEachIndexed { index, scheduled ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

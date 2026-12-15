@@ -40,7 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -69,6 +69,7 @@ class SettingsActivity : ComponentActivity() {
                     rules = sytApplication.ruleRepository,
                     alarms = sytApplication.alarmScheduler,
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
+                    isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
                 )
             }
         }
@@ -96,6 +97,7 @@ class SettingsActivity : ComponentActivity() {
                     onEditRule = ::editRule,
                     onOpenAppInfo = ::openAppInfo,
                     onOpenAccessibility = ::openAccessibilitySettings,
+                    onRequestBatteryExclusion = ::requestBatteryExclusion,
                 )
             }
         }
@@ -103,7 +105,7 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        viewModel.refreshControlService()
+        viewModel.refreshPlatformState()
     }
 
     private fun openSettings(intent: Intent) {
@@ -118,6 +120,9 @@ class SettingsActivity : ComponentActivity() {
         openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
     private fun openAccessibilitySettings() = openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+
+    private fun requestBatteryExclusion() =
+        openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null)))
 
     private fun editRule(id: Long) {
         startActivity(Intent(this, RuleEditorActivity::class.java).putExtra(RuleEditorActivity.EXTRA_RULE_ID, id))
@@ -172,6 +177,7 @@ private fun SettingsScreen(
     onEditRule: (Long) -> Unit,
     onOpenAppInfo: () -> Unit,
     onOpenAccessibility: () -> Unit,
+    onRequestBatteryExclusion: () -> Unit,
 ) {
     var confirmingClear by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -181,6 +187,9 @@ private fun SettingsScreen(
         ) {
             if (!viewModel.controlServiceEnabled) {
                 ControlServiceNotice(onOpenAppInfo, onOpenAccessibility)
+            }
+            if (!viewModel.ignoringBatteryOptimizations) {
+                BatteryOptimizationNotice(onRequestBatteryExclusion)
             }
             if (viewModel.hasUnseenCrash) {
                 Text(
@@ -297,7 +306,7 @@ private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) 
                 Text(rule.name)
                 Text(stringResource(rule.type.label), style = MaterialTheme.typography.bodySmall)
                 if (rule is SlotRule) {
-                    val resources = LocalContext.current.resources
+                    val resources = LocalResources.current
                     rule.slots.forEach { Text(it.summary(resources), style = MaterialTheme.typography.bodySmall) }
                 }
             }
@@ -336,5 +345,18 @@ private fun ControlServiceNotice(onOpenAppInfo: () -> Unit, onOpenAccessibility:
             OutlinedButton(onClick = onOpenAppInfo) { Text(stringResource(R.string.settings_service_restricted)) }
             Button(onClick = onOpenAccessibility) { Text(stringResource(R.string.settings_service_enable)) }
         }
+    }
+}
+
+@Composable
+private fun BatteryOptimizationNotice(onRequest: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.settings_battery_optimized),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text(text = stringResource(R.string.settings_battery_hint), style = MaterialTheme.typography.bodySmall)
+        Button(onClick = onRequest) { Text(stringResource(R.string.settings_battery_request)) }
     }
 }

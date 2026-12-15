@@ -70,5 +70,8 @@
     <string name="settings_service_restricted_hint">Como la app no viene de la Play Store, primero permití la "configuración restringida" desde la info de la app (menú de tres puntos) y después activá el servicio.</string>
     <string name="settings_service_restricted">Configuración restringida</string>
     <string name="settings_service_enable">Activar el servicio</string>
+    <string name="settings_battery_optimized">Android puede detener el control para ahorrar batería.</string>
+    <string name="settings_battery_hint">Si syt no queda fuera de la optimización de batería, Android puede dejar de avisarle cuándo empieza un bloqueo.</string>
+    <string name="settings_battery_request">Excluir de la optimización</string>
     <string name="settings_open_failed">No se pudo abrir esa pantalla de Android.</string>
 </resources>

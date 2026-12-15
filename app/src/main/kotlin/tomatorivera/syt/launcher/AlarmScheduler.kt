@@ -18,6 +18,10 @@ enum class RescheduleReason(val text: String) {
     RulesChanged("the rules changed"),
     ServiceConnected("the control service connected"),
     AlarmFired("the alarm fired"),
+    Boot("the phone restarted"),
+    PackageReplaced("syt was updated"),
+    TimeChanged("the time changed"),
+    TimezoneChanged("the time zone changed"),
 }
 
 /**

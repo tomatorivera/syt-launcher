@@ -191,7 +191,7 @@ class RulesSectionTest {
     fun showsAStoredRuleWithItsTypeAndSwitchAndTurnsItOffAndOn() {
         runBlocking { repository.save(nightRule()) }
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Night")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Bloquear en").assertIsDisplayed()
+        compose.onNodeWithText("Bloquear en").performScrollTo().assertIsDisplayed()
         compose.onAllNodes(aSwitch)[0].assertIsOn().performClick()
 
         compose.waitUntil(WAIT_MS) { !storedRules().single().isActive }
@@ -210,8 +210,8 @@ class RulesSectionTest {
             )
         }
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Lunch")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Permitir solo en").assertIsDisplayed()
-        compose.onNodeWithText("23:00–09:00, lun a vie").assertIsDisplayed()
+        compose.onNodeWithText("Permitir solo en").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("23:00–09:00, lun a vie").performScrollTo().assertIsDisplayed()
     }
 
     @Test

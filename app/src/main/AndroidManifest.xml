@@ -12,6 +12,12 @@
     <!-- Alarmas exactas para los cambios de franja. Android 13 lo otorga solo y no se puede revocar (ver docs/adr/0007). -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
+    <!-- Reprogramar la alarma después de reiniciar el celular. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Pedir que Android no detenga el servicio de control por la optimización de batería. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- Sin permiso de Internet ni copia de seguridad: los datos no salen del celular (ver docs/adr/0004). -->
     <application
         android:name=".SytApplication"
@@ -58,6 +64,17 @@
         <receiver
             android:name=".ReevaluationReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".RescheduleReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"
