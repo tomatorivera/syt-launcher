@@ -1,6 +1,8 @@
 # Workflow
 
-How work moves from an idea to the app on the phone. Every agent follows this flow; the user approves each step that is marked as theirs.
+How work moves from an idea to the app on the phone. Every agent follows this flow.
+
+The user sets the product context (`docs/SRS-launcher.md`, `docs/plan.md`) and this way of working. Agents make the technical decisions (architecture, test seams, ticket breakdown) on their own, favoring a light and fast app (the RNFs of the SRS), and state them without asking for approval. The user only acts on the steps marked as theirs: starting the code review, installing on the phone, and merging.
 
 ```
 spec (issue) → tickets (issues) → implementation (branch + PR to dev) → code review (on the PR) → dev → main (release)
@@ -16,7 +18,7 @@ spec (issue) → tickets (issues) → implementation (branch + PR to dev) → co
 
 - Run `/to-tickets` on the spec issue. Each ticket is a GitHub issue, linked to the spec as a sub-issue, with its blocking edges and the `ready-for-agent` label.
 - Tickets are vertical slices: each one delivers a complete, verifiable behaviour, including both its UI and its technical parts (engine, services, storage, tests). Don't split a feature into a "UI ticket" and a "logic ticket".
-- The user approves the breakdown before the tickets are published.
+- The agent decides the breakdown and its blocking edges, and publishes the tickets without asking for approval.
 - If a label doesn't exist yet in the repo, create it with `gh label create` before using it.
 
 ## 3. Implementation
@@ -27,10 +29,12 @@ spec (issue) → tickets (issues) → implementation (branch + PR to dev) → co
 - Commits follow Conventional Commits, in English (`feat: ...`, `fix: ...`).
 - Before opening the PR, the full suite must pass locally: `./gradlew test`. For changes that touch the device (services, screens, permissions), also install with `./build.sh` and check it on the phone.
 - Open the PR against the parent branch with `gh pr create`. The description includes `Closes #<ticket>` (so the code review finds the spec), what changed, and how it was verified.
+- The implementing agent stops after opening the PR. It doesn't run the code review.
 
 ## 4. Code review
 
-- Run `/code-review` on the PR branch, with the PR's base branch as the fixed point (e.g. `origin/dev`).
+- The user starts the code review manually, in a separate session, to keep each session's context small. Agents don't start it on their own.
+- That session runs `/code-review` on the PR branch, with the PR's base branch as the fixed point (e.g. `origin/dev`).
 - Post the findings as a PR comment (`gh pr comment`), fix what's needed, and push the fixes to the same branch.
 - CI must be green: every PR runs `.github/workflows/ci.yml`, with the unit tests, the integration tests (see [Tests](#tests)) and lint.
 - Agents never merge. The user reviews and merges the PR.
