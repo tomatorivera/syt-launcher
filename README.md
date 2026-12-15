@@ -54,6 +54,14 @@ Pasos:
 ./logs.sh -o salida.txt    # además guarda lo que muestra en un archivo
 ```
 
+**Si la app deja el celular inutilizable (`./rescue.sh`).** Con el celular conectado por USB, desde la PC:
+
+```bash
+./rescue.sh
+```
+
+Desactiva el servicio de accesibilidad de la app (diaria y de prueba) sin tocar los de otras apps, y vuelve a poner el launcher de Motorola como pantalla de inicio. No desinstala la app ni borra datos, y se puede correr varias veces. Al final cuenta qué hizo.
+
 ## Versión diaria
 
 Cada merge a `main` publica la versión diaria, "syt", como Release en GitHub, firmada con la clave de release.
