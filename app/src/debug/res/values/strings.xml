@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">syt dev</string>
+    <string name="settings_crash_test">Provocar un crash (solo prueba)</string>
 </resources>

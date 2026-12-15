@@ -35,3 +35,13 @@ When the same mistake shows up again (in a code review, in CI, or as something a
    - A Kotlin static analysis tool such as **detekt**, with custom rules, for Kotlin code in any module, including architecture rules (e.g. "nothing in `rules` imports `android.*`").
 2. If a tool isn't set up yet, propose it as a ticket instead of adding it in the middle of unrelated work.
 3. If the problem can't be expressed as a rule, add it to this file, in the section it belongs to.
+
+## Logging
+
+The app's own log is `DiagnosticLog` (`DiagnosticLog.current`), and it is the single place to look when something fails.
+
+- Every `catch` in the `app` module logs the exception with its component (`DiagnosticLog.current.error(LogComponent.X, "what failed", e)`), as `RNF-08` requires. The only exception is `DiagnosticLog` itself, which has no other log and reports its own failures to logcat only.
+- The log doesn't filter messages: whoever logs must never pass private data (`RF-64`). Never log:
+  - the content of notifications (title, text, extras);
+  - the text of a `Reason`;
+  - web domains that aren't a `Target` of some rule (not even in verbose mode).
