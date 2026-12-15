@@ -45,6 +45,13 @@ class SettingsActivity : ComponentActivity() {
 private fun SettingsScreen(viewModel: SettingsViewModel) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.safeDrawingPadding().padding(24.dp)) {
+            if (viewModel.hasUnseenCrash) {
+                Text(
+                    text = stringResource(R.string.settings_crash_notice),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                )
+            }
             Text(
                 text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.headlineMedium,
@@ -63,6 +70,7 @@ private fun SettingsScreen(viewModel: SettingsViewModel) {
                 )
                 Switch(checked = viewModel.verbose, onCheckedChange = viewModel::onVerboseChange)
             }
+            CrashTestButton()
         }
     }
 }

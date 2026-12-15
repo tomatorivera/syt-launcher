@@ -30,9 +30,10 @@ class DiagnosticLogTest {
 
     private fun newLog(
         directory: File = File(temp.root, "log"),
+        crashDirectory: File = File(temp.root, "crashes"),
         maxFileBytes: Long = DiagnosticLog.DEFAULT_MAX_FILE_BYTES,
         maxFiles: Int = DiagnosticLog.DEFAULT_MAX_FILES,
-    ) = DiagnosticLog(directory, preferences, clock, "syt-test", maxFileBytes, maxFiles)
+    ) = DiagnosticLog(directory, crashDirectory, preferences, clock, "syt-test", maxFileBytes, maxFiles)
 
     @Test
     fun writesEntriesWithTimeLevelComponentAndMessage() {

@@ -19,12 +19,14 @@ import java.util.concurrent.TimeUnit
  * Failures of the log itself never reach the callers: they go to logcat only, because the log has
  * no other place to record them. Callers must not pass private data (see docs/agents/coding-standards.md).
  *
+ * @param crashDirectory where each crash is saved in its own file, apart from the log so rotation never removes it.
  * @param tag logcat tag every saved entry is mirrored with.
  * @param maxFileBytes size after which the active file is rotated.
  * @param maxFiles most files kept in total, the active one included; the oldest is discarded.
  */
 class DiagnosticLog(
     private val directory: File,
+    private val crashDirectory: File,
     private val preferences: SharedPreferences,
     private val clock: Clock,
     private val tag: String,
@@ -75,6 +77,39 @@ class DiagnosticLog(
             Log.e(tag, "Could not queue a log entry", e)
         }
     }
+
+    /**
+     * Saves a crash in its own file, right now and on the calling thread: the process is about to die,
+     * so the background writer can't be trusted. Keeps the newest [MAX_CRASHES] and marks the crash as unseen.
+     */
+    fun recordCrash(thread: Thread, throwable: Throwable) {
+        try {
+            crashDirectory.mkdirs()
+            val time = CRASH_NAME_FORMAT.format(clock.instant().atZone(clock.zone))
+            val file = uniqueCrashFile(time)
+            file.writeText(
+                "${TIME_FORMAT.format(clock.instant().atZone(clock.zone))} Uncaught exception on thread \"${thread.name}\"\n" +
+                    stackTrace(throwable),
+            )
+            crashFilesOldestFirst().dropLast(MAX_CRASHES).forEach { it.delete() }
+            preferences.edit().putBoolean(KEY_CRASH_UNSEEN, true).commit()
+        } catch (e: Exception) {
+            Log.e(tag, "Could not save the crash", e)
+        }
+    }
+
+    /** The most recent saved crash, or null if there is none. */
+    fun readLastCrash(): String? =
+        try {
+            crashFilesOldestFirst().lastOrNull()?.readText()
+        } catch (e: Exception) {
+            Log.e(tag, "Could not read the last crash", e)
+            null
+        }
+
+    /** Whether a crash happened that nobody has looked at yet. */
+    val hasUnseenCrash: Boolean
+        get() = preferences.getBoolean(KEY_CRASH_UNSEEN, false)
 
     /** Blocks until every entry logged so far has reached the disk. */
     fun flush() {
@@ -128,9 +163,23 @@ class DiagnosticLog(
         val time = TIME_FORMAT.format(instant.atZone(clock.zone))
         val head = "$time ${level.label.padEnd(LEVEL_WIDTH)} ${component.name.padEnd(COMPONENT_WIDTH)} $message"
         if (throwable == null) return head + "\n"
-        val trace = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString()
-        return head + "\n" + trace.trimEnd() + "\n"
+        return head + "\n" + stackTrace(throwable)
     }
+
+    private fun stackTrace(throwable: Throwable): String =
+        StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString().trimEnd() + "\n"
+
+    private fun uniqueCrashFile(time: String): File {
+        var file = File(crashDirectory, "crash-$time.txt")
+        var suffix = 1
+        while (file.exists()) file = File(crashDirectory, "crash-$time-${suffix++}.txt")
+        return file
+    }
+
+    private fun crashFilesOldestFirst(): List<File> =
+        crashDirectory.listFiles { file -> file.isFile && file.name.startsWith("crash-") }
+            .orEmpty()
+            .sortedBy { it.name.removeSuffix(".txt") }
 
     // Runs on the writer thread only.
     private fun append(text: String) {
@@ -174,11 +223,15 @@ class DiagnosticLog(
         const val DEFAULT_MAX_FILE_BYTES = 1_000_000L
         const val DEFAULT_MAX_FILES = 5
 
+        const val MAX_CRASHES = 10
+
         private const val KEY_VERBOSE = "verbose"
+        private const val KEY_CRASH_UNSEEN = "crash_unseen"
         private const val LEVEL_WIDTH = 5
         private const val COMPONENT_WIDTH = 13
         private const val FLUSH_TIMEOUT_SECONDS = 10L
         private val TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
+        private val CRASH_NAME_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
 
         @Volatile
         private var installed: DiagnosticLog? = null

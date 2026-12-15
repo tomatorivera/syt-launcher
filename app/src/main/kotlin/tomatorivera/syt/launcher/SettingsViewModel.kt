@@ -12,6 +12,8 @@ class SettingsViewModel(private val log: DiagnosticLog) : ViewModel() {
     var verbose by mutableStateOf(log.isVerbose)
         private set
 
+    val hasUnseenCrash: Boolean = log.hasUnseenCrash
+
     fun onVerboseChange(enabled: Boolean) {
         log.isVerbose = enabled
         verbose = enabled
