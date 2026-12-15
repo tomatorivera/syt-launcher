@@ -10,7 +10,7 @@ Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. Technical decisio
 
 ### Workflow
 
-Spec → tickets → one branch and PR per spec (independent tickets in parallel worktrees) against `dev` → code review on the PR (orchestrated by the main session, started by the user) → `dev` → `main` for complete iterations. Agents never merge PRs. See `docs/agents/workflow.md`.
+Spec → tickets → one branch and PR per spec (independent tickets in parallel worktrees) against `dev` → code review on the PR and on-device checks by the main session (orchestrator); the user only does the strictly manual checks → the orchestrator merges into `dev` → `main` for complete iterations. Implementer agents never merge. See `docs/agents/workflow.md`.
 
 ### Coding standards
 

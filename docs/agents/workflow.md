@@ -2,7 +2,7 @@
 
 How work moves from an idea to the app on the phone. Every agent follows this flow.
 
-The user sets the product context (`docs/SRS-launcher.md`, `docs/plan.md`) and this way of working. Agents make the technical decisions (architecture, test seams, ticket breakdown) on their own, favoring a light and fast app (the RNFs of the SRS), and state them without asking for approval. The user only acts on the steps marked as theirs: asking for the code review, installing on the phone, and merging.
+The user sets the product context (`docs/SRS-launcher.md`, `docs/plan.md`) and this way of working. Agents make the technical decisions (architecture, test seams, ticket breakdown) on their own, favoring a light and fast app (the RNFs of the SRS), and state them without asking for approval. The user only does the strictly manual checks on the phone: anything that needs touching the screen or judging what it shows. Everything that can be checked with commands (tests, `./build.sh`, `adb`, the scripts) is done by the agents. The orchestrator runs the code review and merges.
 
 ```
 spec (issue) → tickets (issues) → implementation (one branch + PR per spec, to dev) → code review (on the PR) → dev → main (release)
@@ -31,24 +31,31 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 - Every ticket has at least one commit, so the history shows each ticket's slice. Pushed branches are not rewritten: fixes are new commits, and changes from `dev` come in with a merge.
 - Implementers run `/implement` with their ticket. Use `/tdd` at the seams agreed in the spec.
 - Commits follow Conventional Commits, in English (`feat: ...`, `fix: ...`).
-- Before opening the PR, the full suite must pass locally on the spec branch: `./gradlew test`. For changes that touch the device (services, screens, permissions), also install with `./build.sh` and check it on the phone.
-- Open the PR against `dev` with `gh pr create`. The description includes `Closes #<spec>` and a `Closes #<ticket>` line for each ticket (so the code review finds the spec and every ticket is closed on merge), what changed, and how it was verified.
+- Before opening the PR, the full suite must pass locally on the spec branch: `./gradlew test`.
+- Open the PR against `dev` with `gh pr create`. The description includes `Closes #<spec>` and a `Closes #<ticket>` line for each ticket (so the code review finds the spec and its tickets), what changed, and how it was verified.
 
 ## 4. Code review
 
-- The user starts the code review by asking the orchestrator. Agents don't start it on their own.
+- The orchestrator starts the code review as soon as the implementer opens the PR.
 - The orchestrator runs `/code-review` on the PR branch, with the PR's base branch as the fixed point (e.g. `origin/dev`). Both review subagents (Standards and Spec) are Opus at low effort.
 - The orchestrator posts the findings as a PR comment (`gh pr comment`), with its own triage: what must be fixed before merge and what is accepted as is, with the reason. The orchestrator sets that criterion, not the implementer.
 - The orchestrator sends the must-fix items to the implementer that wrote the code (never a new agent). The implementer fixes them on the same branch, pushes, and replies to the review comment with what it fixed.
-- The orchestrator checks the implementer's report before telling the user the PR is ready.
+- The orchestrator checks the implementer's report.
 - CI must be green: every PR runs `.github/workflows/ci.yml`, with the unit tests, the integration tests (see [Tests](#tests)) and lint.
-- Agents never merge PRs. The user reviews and merges the PR.
+
+## 4b. Checks on the phone and merge
+
+- With the phone connected, the orchestrator installs the PR build with `./build.sh` and runs every check that works through commands: `adb logcat`, `adb shell` (`am crash`, `run-as`, `settings`, `cmd role`…), and the repo scripts. Before a check changes a phone setting (accessibility services, default launcher), it saves the current value and restores it afterwards. It posts the results on the PR.
+- The user gets only a short list of the strictly manual checks (touching the screen, judging what it shows), and reports back.
+- The orchestrator merges the PR into `dev` with a merge commit (`gh pr merge --merge`) when: the must-fix items are fixed, CI is green, the command checks passed, and the user reported that the manual checks passed. Stacked PRs are merged in order, moving each child to `dev` (`gh pr edit --base dev`) once its parent is merged.
+- `dev` isn't GitHub's default branch, so `Closes #n` doesn't close anything when merging into it: after the merge, the orchestrator closes the spec and its tickets with `gh issue close`, with a comment linking the PR.
+- The implementers never merge.
 
 ## 5. dev → main
 
 - `dev` collects finished specs. `main` only receives complete iterations: the app works end to end for everything merged so far, even if the SRS isn't finished.
-- When an iteration is complete, open a PR from `dev` to `main` listing the specs and tickets it includes, and bump `versionName` and `versionCode` in that PR.
-- Before merging, the user installs the `dev` build on the phone and checks it.
+- When an iteration is complete, the orchestrator opens a PR from `dev` to `main` listing the specs and tickets it includes, and bumps `versionName` and `versionCode` in that PR.
+- The orchestrator installs the `dev` build on the phone and runs the command checks; the user does the manual check of the iteration. Then the orchestrator merges.
 - Merging to `main` runs `.github/workflows/release.yml`, which publishes the signed daily build as a GitHub Release (`docs/adr/0005-main-publica-la-version-diaria.md`). It fails if a Release for that `versionName` already exists.
 - The signing key lives outside the repo, in the user's machine and in the `SYT_KEYSTORE_*` / `SYT_KEY_ALIAS` GitHub secrets. Never commit it, print it, or replace those secrets.
 
@@ -58,6 +65,7 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 |---|---|---|
 | Unit | `rules` module (pure Kotlin) | PC and CI, `./gradlew test` |
 | Integration | `app` module, JVM tests with Robolectric that exercise Android components together (see `SettingsActivityTest`) | PC and CI, `./gradlew test` |
-| On device | Manual check on the phone with `./build.sh` | Phone only; not in CI |
+| On device, by command | The orchestrator, with `./build.sh`, `adb` and the scripts | Phone only; not in CI |
+| On device, manual | The user: only what needs the screen | Phone only; not in CI |
 
 CI runs `./gradlew test` on every PR, so both unit and integration tests must run without a phone or emulator.
