@@ -3,4 +3,5 @@
     <string name="settings_title">Configuración</string>
     <string name="settings_version">Versión %1$s</string>
     <string name="settings_verbose_mode">Modo detallado</string>
+    <string name="settings_crash_notice">La app se cerró inesperadamente — ver reporte</string>
 </resources>
