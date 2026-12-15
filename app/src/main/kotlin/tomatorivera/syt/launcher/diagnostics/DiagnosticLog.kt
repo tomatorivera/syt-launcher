@@ -7,6 +7,7 @@ import java.io.PrintWriter
 import java.io.StringWriter
 import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -68,13 +69,13 @@ class DiagnosticLog(
         log(LogLevel.DEBUG, component, message, throwable)
 
     fun log(level: LogLevel, component: LogComponent, message: String, throwable: Throwable? = null) {
-        if (level == LogLevel.DEBUG && !verboseNow) return
-        val instant = clock.instant()
-        mirrorToLogcat(level, component, message, throwable)
         try {
+            if (level == LogLevel.DEBUG && !verboseNow) return
+            val instant = clock.instant()
+            mirrorToLogcat(level, component, message, throwable)
             writer.execute { append(format(instant, level, component, message, throwable)) }
-        } catch (e: Exception) {
-            Log.e(tag, "Could not queue a log entry", e)
+        } catch (e: Throwable) {
+            Log.e(tag, "Could not log an entry", e)
         }
     }
 
@@ -85,15 +86,16 @@ class DiagnosticLog(
     fun recordCrash(thread: Thread, throwable: Throwable) {
         try {
             crashDirectory.mkdirs()
-            val time = CRASH_NAME_FORMAT.format(clock.instant().atZone(clock.zone))
-            val file = uniqueCrashFile(time)
+            val instant = clock.instant()
+            val file = uniqueCrashFile(CRASH_NAME_FORMAT.format(instant.atOffset(ZoneOffset.UTC)))
             file.writeText(
-                "${TIME_FORMAT.format(clock.instant().atZone(clock.zone))} Uncaught exception on thread \"${thread.name}\"\n" +
+                "${TIME_FORMAT.format(instant.atZone(clock.zone))} Uncaught exception on thread \"${thread.name}\"\n" +
                     stackTrace(throwable),
             )
             crashFilesOldestFirst().dropLast(MAX_CRASHES).forEach { it.delete() }
             preferences.edit().putBoolean(KEY_CRASH_UNSEEN, true).commit()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Whatever goes wrong here, the dying app must still reach the previous handler.
             Log.e(tag, "Could not save the crash", e)
         }
     }
@@ -169,17 +171,20 @@ class DiagnosticLog(
     private fun stackTrace(throwable: Throwable): String =
         StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString().trimEnd() + "\n"
 
+    // The suffix goes after the newest one already used for this instant, so a pruned file never makes a newer crash sort older.
     private fun uniqueCrashFile(time: String): File {
-        var file = File(crashDirectory, "crash-$time.txt")
-        var suffix = 1
-        while (file.exists()) file = File(crashDirectory, "crash-$time-${suffix++}.txt")
-        return file
+        val used = crashFilesOldestFirst().filter { it.name.startsWith("crash-$time-") }
+        val next = used.maxOfOrNull { it.name.removeSuffix(".txt").substringAfterLast('-').toInt() }?.plus(1) ?: 0
+        return crashFile(time, next)
     }
+
+    // UTC and zero-padded, so sorting the names sorts the crashes in time even across time zone or DST changes.
+    private fun crashFile(time: String, suffix: Int) = File(crashDirectory, "crash-$time-%03d.txt".format(suffix))
 
     private fun crashFilesOldestFirst(): List<File> =
         crashDirectory.listFiles { file -> file.isFile && file.name.startsWith("crash-") }
             .orEmpty()
-            .sortedBy { it.name.removeSuffix(".txt") }
+            .sortedBy { it.name }
 
     // Runs on the writer thread only.
     private fun append(text: String) {

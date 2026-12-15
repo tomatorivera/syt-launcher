@@ -39,6 +39,7 @@ class SettingsVerbosePersistenceTest {
                 directory = File(context.filesDir, "log"),
                 preferences = context.getSharedPreferences("diagnostics", Context.MODE_PRIVATE),
                 clock = Clock.systemDefaultZone(),
+                crashDirectory = File(context.filesDir, "crashes"),
                 tag = BuildConfig.LOG_TAG,
             ),
         )

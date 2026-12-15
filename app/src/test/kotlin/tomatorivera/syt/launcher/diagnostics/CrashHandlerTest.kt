@@ -49,7 +49,7 @@ class CrashHandlerTest {
 
         handler.uncaughtException(Thread.currentThread(), error)
 
-        val crash = log.readLastCrash()!!
+        val crash = requireNotNull(log.readLastCrash())
         assertTrue(crash.contains("Uncaught exception on thread \"${Thread.currentThread().name}\""))
         assertTrue(crash.contains("java.lang.IllegalStateException: boom"))
         assertTrue(crash.contains("at tomatorivera.syt.launcher.diagnostics.CrashHandlerTest"))
@@ -80,9 +80,9 @@ class CrashHandlerTest {
             log.recordCrash(Thread.currentThread(), RuntimeException("crash $it"))
         }
 
-        assertEquals(10, crashes.listFiles()!!.size)
-        assertTrue(log.readLastCrash()!!.contains("crash 10"))
-        assertFalse(crashes.listFiles()!!.any { it.readText().contains("crash 0") })
+        assertEquals(10, crashes.listFiles().orEmpty().size)
+        assertTrue(requireNotNull(log.readLastCrash()).contains("crash 10"))
+        assertFalse(crashes.listFiles().orEmpty().any { it.readText().contains("crash 0") })
     }
 
     @Test
@@ -92,8 +92,8 @@ class CrashHandlerTest {
         log.recordCrash(Thread.currentThread(), RuntimeException("first"))
         log.recordCrash(Thread.currentThread(), RuntimeException("second"))
 
-        assertEquals(2, crashes.listFiles()!!.size)
-        assertTrue(log.readLastCrash()!!.contains("second"))
+        assertEquals(2, crashes.listFiles().orEmpty().size)
+        assertTrue(requireNotNull(log.readLastCrash()).contains("second"))
     }
 
     @Test
@@ -116,6 +116,56 @@ class CrashHandlerTest {
         repeat(100) { log.info(LogComponent.App, "entry $it") }
         log.flush()
 
-        assertTrue(log.readLastCrash()!!.contains("kept"))
+        assertTrue(requireNotNull(log.readLastCrash()).contains("kept"))
+    }
+
+    @Test
+    fun theNewestCrashWinsEvenWhenManyShareTheSameInstant() {
+        val log = newLog()
+
+        repeat(12) { log.recordCrash(Thread.currentThread(), RuntimeException("crash $it")) }
+
+        assertEquals(10, crashes.listFiles().orEmpty().size)
+        assertTrue(requireNotNull(log.readLastCrash()).contains("crash 11"))
+    }
+
+    @Test
+    fun aClockFailureWhileSavingStillReachesThePreviousHandler() {
+        val failing = object : Clock() {
+            override fun getZone() = ZoneOffset.UTC
+            override fun withZone(zone: java.time.ZoneId) = this
+            override fun instant(): Instant = throw StackOverflowError()
+        }
+        val log = DiagnosticLog(
+            File(temp.root, "log"), crashes,
+            ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("test", Context.MODE_PRIVATE),
+            failing, "syt-test",
+        )
+        val delegated = AtomicReference<Throwable>()
+        val error = RuntimeException("boom")
+
+        CrashHandler(log) { _, e -> delegated.set(e) }.uncaughtException(Thread.currentThread(), error)
+
+        assertSame(error, delegated.get())
+    }
+
+    @Test
+    fun installingTwiceDoesNotStackHandlers() {
+        val original = Thread.getDefaultUncaughtExceptionHandler()
+        val delegated = AtomicReference<Throwable>()
+        val first = Thread.UncaughtExceptionHandler { _, e -> delegated.set(e) }
+        try {
+            Thread.setDefaultUncaughtExceptionHandler(first)
+            CrashHandler.install(newLog())
+            CrashHandler.install(newLog())
+
+            val installed = requireNotNull(Thread.getDefaultUncaughtExceptionHandler())
+            installed.uncaughtException(Thread.currentThread(), RuntimeException("once"))
+
+            assertEquals(1, crashes.listFiles().orEmpty().size)
+            assertEquals("once", delegated.get().message)
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(original)
+        }
     }
 }

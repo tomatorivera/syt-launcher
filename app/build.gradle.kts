@@ -61,6 +61,13 @@ android {
     }
 }
 
+// AGP only creates unit tests for the debug variant by default. The release ones check what the daily build lacks.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        variant.hostTests["UnitTest"]?.enable = true
+    }
+}
+
 dependencies {
     implementation(project(":rules"))
     implementation(platform(libs.compose.bom))

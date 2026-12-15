@@ -13,16 +13,20 @@ class CrashHandler(
         try {
             log.recordCrash(thread, throwable)
             log.error(LogComponent.App, "Uncaught exception on thread \"${thread.name}\"", throwable)
-            log.flush()
         } finally {
             previous?.uncaughtException(thread, throwable)
         }
     }
 
     companion object {
-        /** Installs a handler that keeps the one that was set before. */
+        /**
+         * Installs a handler that keeps the one that was set before. Installing again replaces the
+         * previous [CrashHandler] instead of wrapping it, so handlers never pile up.
+         */
         fun install(log: DiagnosticLog) {
-            Thread.setDefaultUncaughtExceptionHandler(CrashHandler(log, Thread.getDefaultUncaughtExceptionHandler()))
+            val current = Thread.getDefaultUncaughtExceptionHandler()
+            val original = if (current is CrashHandler) current.previous else current
+            Thread.setDefaultUncaughtExceptionHandler(CrashHandler(log, original))
         }
     }
 }

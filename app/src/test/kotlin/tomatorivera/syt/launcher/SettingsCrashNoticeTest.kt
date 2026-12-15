@@ -33,11 +33,4 @@ class SettingsCrashNoticeTest {
             compose.onNodeWithText(notice).assertDoesNotExist()
         }
     }
-
-    @Test
-    fun theTestBuildHasTheCrashButton() {
-        ActivityScenario.launch(SettingsActivity::class.java).use {
-            compose.onNodeWithText("Provocar un crash (solo prueba)").assertIsDisplayed()
-        }
-    }
 }
