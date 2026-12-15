@@ -3,6 +3,7 @@
 
     <!-- Sin permiso de Internet ni copia de seguridad: los datos no salen del celular (ver docs/adr/0004). -->
     <application
+        android:name=".SytApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
