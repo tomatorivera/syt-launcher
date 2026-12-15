@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import android.content.ActivityNotFoundException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,25 +9,38 @@ import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.diagnostics.ReportData
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
 import tomatorivera.syt.launcher.diagnostics.buildReport
+import tomatorivera.syt.launcher.diagnostics.summarize
 
 /** State of the Settings screen. It decides nothing: it shows the log's state and forwards the user's actions. */
 class SettingsViewModel(
     private val log: DiagnosticLog,
     private val appInfo: AppInfo,
     private val reportFiles: ReportFiles,
+    private val rules: RuleRepository,
+    private val isControlServiceEnabled: () -> Boolean,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
+    /** Whether the control service is on; read again each time Settings comes back to the foreground. */
+    var controlServiceEnabled by mutableStateOf(isControlServiceEnabled())
+        private set
+
+    fun refreshControlService() {
+        controlServiceEnabled = isControlServiceEnabled()
+    }
+
     var verbose by mutableStateOf(log.isVerbose)
         private set
 
@@ -60,11 +74,15 @@ class SettingsViewModel(
         message = null
         viewModelScope.launch {
             val full = includeFullLog
+            val summary = summarize(rules.rules.first())
+            val serviceActive = isControlServiceEnabled()
             report = withContext(ioDispatcher) {
                 val text = buildReport(
                     ReportData(
                         appInfo = appInfo,
                         verbose = log.isVerbose,
+                        controlServiceActive = serviceActive,
+                        rules = summary,
                         lastCrash = log.readLastCrash(),
                         logLines = if (full) log.readAllLines() else log.readLastLines(REPORT_LINES),
                         fullLog = full,
@@ -123,6 +141,11 @@ class SettingsViewModel(
     fun onShareFailed(error: Exception) {
         log.error(LogComponent.Settings, "Could not share the report", error)
         message = R.string.settings_report_share_failed
+    }
+
+    fun onSettingsOpenFailed(error: ActivityNotFoundException) {
+        log.error(LogComponent.Settings, "Could not open an Android settings screen", error)
+        message = R.string.settings_open_failed
     }
 
     fun clearLog() {

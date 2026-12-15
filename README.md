@@ -62,6 +62,25 @@ Pasos:
 
 Desactiva el servicio de accesibilidad de la app (diaria y de prueba) sin tocar los de otras apps, y vuelve a poner el launcher de Motorola como pantalla de inicio. No desinstala la app ni borra datos, y se puede correr varias veces. Al final cuenta qué hizo.
 
+## Pruebas por comando
+
+Solo la versión de prueba ("syt dev") tiene un receptor para cargar y borrar reglas desde la PC, sin tocar la pantalla. Está protegido con el permiso `android.permission.DUMP`, que tiene `adb shell` y ninguna app común. La versión diaria no lo incluye.
+
+Cargar una regla "Bloquear en" (activa, con franjas todos los días). El formato es `nombre;paquete,paquete;HH:mm-HH:mm,HH:mm-HH:mm`:
+
+```bash
+adb shell am broadcast -a tomatorivera.syt.launcher.ADD_RULE -p tomatorivera.syt.launcher.dev \
+    --es rule "'Noche;com.instagram.android;00:00-23:59'"
+```
+
+Borrar todas las reglas:
+
+```bash
+adb shell am broadcast -a tomatorivera.syt.launcher.CLEAR_RULES -p tomatorivera.syt.launcher.dev
+```
+
+El resultado ("rule 1 saved", "invalid rule: ...") sale en `Broadcast completed: data=...` y en el log (`./logs.sh`). Las fases siguientes suman acá lo que agreguen.
+
 ## Versión diaria
 
 Cada merge a `main` publica la versión diaria, "syt", como Release en GitHub, firmada con la clave de release.

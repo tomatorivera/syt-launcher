@@ -1,21 +1,41 @@
 package tomatorivera.syt.launcher
 
 import android.app.Application
+import android.content.Context
 import java.io.File
 import java.time.Clock
+import tomatorivera.syt.launcher.data.BlockedAttemptRepository
+import tomatorivera.syt.launcher.data.InstalledApps
+import tomatorivera.syt.launcher.data.LauncherInstalledApps
+import tomatorivera.syt.launcher.data.RuleRepository
+import tomatorivera.syt.launcher.data.SytDatabase
 import tomatorivera.syt.launcher.diagnostics.CrashHandler
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 
+/** The app's single typed access point, for anything that has a [Context]. */
+val Context.sytApplication: SytApplication get() = applicationContext as SytApplication
+
 /** The only place where the app's pieces are wired together. */
-class SytApplication : Application() {
+open class SytApplication : Application() {
+    /** Opened on first use, so starting the app doesn't wait for the database. */
+    private val database: SytDatabase by lazy { SytDatabase.open(this) }
+
+    val ruleRepository: RuleRepository by lazy { RuleRepository(database.ruleDao()) }
+
+    val blockedAttempts: BlockedAttemptRepository by lazy { BlockedAttemptRepository(database.blockedAttemptDao()) }
+
+    open val clock: Clock = Clock.systemDefaultZone()
+
+    open val installedApps: InstalledApps by lazy { LauncherInstalledApps(this) }
+
     override fun onCreate() {
         super.onCreate()
         val log = DiagnosticLog(
             directory = File(filesDir, "log"),
             crashDirectory = File(filesDir, "crashes"),
             preferences = getSharedPreferences("diagnostics", MODE_PRIVATE),
-            clock = Clock.systemDefaultZone(),
+            clock = clock,
             tag = BuildConfig.LOG_TAG,
         )
         DiagnosticLog.install(log)

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
@@ -28,7 +29,7 @@ class SettingsVerbosePersistenceTest {
     @Test
     fun verboseModeComesBackAfterTheActivityAndTheLogAreCreatedAgain() {
         ActivityScenario.launch(SettingsActivity::class.java).use {
-            compose.onNode(verboseSwitch).performClick()
+            compose.onNode(verboseSwitch).performScrollTo().performClick()
             compose.onNode(verboseSwitch).assertIsOn()
         }
 

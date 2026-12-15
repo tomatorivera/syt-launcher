@@ -39,6 +39,12 @@ _Avoid_: Regla manual
 Rango horario diario, que puede cruzar la medianoche.
 _Avoid_: Horario, intervalo
 
+**Restricciones** (`Restrictions`):
+Conjunto de reglas (y, en fases siguientes, bloqueos manuales y pedidos de razón) que el motor evalúa para decidir si un objetivo está permitido o bloqueado.
+
+**Intento bloqueado** (`BlockedAttempt`):
+Cada vez que se muestra la pantalla de bloqueo: queda registrado con el objetivo, la hora y la causa.
+
 **Bloqueo activo** (`ActiveBlock`):
 Situación en la que un objetivo no puede usarse. Siempre tiene prioridad sobre el pedido de razón.
 

@@ -9,6 +9,13 @@ fun headCommitDate(format: String): String =
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
+}
+
+// The schema of every version is exported to the repo: each change needs a migration with its test (docs/adr/0006).
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 android {
@@ -67,6 +74,10 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 
+    // The migration tests (Robolectric) read the exported schemas from the debug build's assets; the release build
+    // doesn't include them.
+    sourceSets.getByName("debug").assets.directories.add("$projectDir/schemas")
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -85,9 +96,12 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.room.runtime)
+    ksp(libs.room.compiler)
 
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)
+    testImplementation(libs.room.testing)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)

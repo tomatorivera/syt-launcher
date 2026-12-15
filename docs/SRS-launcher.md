@@ -282,7 +282,7 @@ Ver [ADR 0005](adr/0005-main-publica-la-version-diaria.md).
 | ID | Requisito |
 |---|---|
 | RNF-01 | **Rendimiento:** el launcher debe abrirse en menos de 300 ms al tocar el botón de inicio. |
-| RNF-02 | **Latencia de bloqueo:** la pantalla de bloqueo debe aparecer en menos de 500 ms desde que la app bloqueada pasa a primer plano. |
+| RNF-02 | **Latencia de bloqueo:** la pantalla de bloqueo debe aparecer siempre que un objetivo bloqueado pasa a primer plano. Lo que importa es que bloquee, no la velocidad: una demora de alrededor de un segundo es aceptable. La fluidez se le exige al launcher (RNF-01). |
 | RNF-03 | **Batería:** el servicio de control no debe hacer sondeo continuo. Debe reaccionar a eventos de accesibilidad y usar alarmas para los cambios de franja. |
 | RNF-04 | **Persistencia:** el servicio debe sobrevivir a reinicios del dispositivo y reactivarse al arrancar. |
 | RNF-05 | **Privacidad:** todos los datos (notificaciones, razones, estadísticas) se guardan solo en el dispositivo. La app no solicita permiso de Internet y desactiva la copia de seguridad automática de Android ([ADR 0004](adr/0004-sin-copia-de-seguridad-de-android.md)). |
@@ -374,7 +374,7 @@ Durante la fase 1 se sigue usando el launcher actual: el servicio de control fun
 |---|---|
 | La notificación suena o aparece un instante antes de ser cancelada | Silenciar manualmente esas apps en Ajustes de Android (supuesto 2.4) |
 | Cambios de Chrome rompen la lectura de la URL | Identificar la barra por varios métodos y registrar fallos |
-| La pantalla de bloqueo tarda más de 500 ms en aparecer | Medirlo al principio de la fase 1 en el moto g52; si no se cumple, revisar el [ADR 0002](adr/0002-pantalla-de-bloqueo-como-activity.md) |
+| La pantalla de bloqueo tarda en aparecer y se alcanza a ver la app | Medido en el moto g52 (versión de prueba): de 200 a 310 ms con syt ya en marcha, y de 1,1 a 1,4 s en el primer bloqueo después de que la app arranca. Se acepta (RNF-02). Si se llegara a poder usar la app antes del bloqueo, revisar el [ADR 0002](adr/0002-pantalla-de-bloqueo-como-activity.md) |
 | Se pierde la clave de firma y no se puede actualizar la app | Guardar una copia fuera del repo |
 | StayFree, que también usa accesibilidad, bloquea las mismas apps y confunde las pruebas | No ponerle límites sobre las apps que se prueban |
 | Android detiene el servicio por batería | Excluir la app de la optimización de batería en el asistente inicial |

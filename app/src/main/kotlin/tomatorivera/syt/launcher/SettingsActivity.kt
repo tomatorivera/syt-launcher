@@ -4,8 +4,10 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -30,8 +32,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +54,7 @@ import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
+import tomatorivera.syt.launcher.rules.Rule
 
 class SettingsActivity : ComponentActivity() {
     private val viewModel: SettingsViewModel by viewModels {
@@ -61,8 +64,16 @@ class SettingsActivity : ComponentActivity() {
                     log = DiagnosticLog.current,
                     appInfo = currentAppInfo(),
                     reportFiles = ReportFiles(File(cacheDir, ReportFiles.DIRECTORY_NAME), Clock.systemDefaultZone()),
+                    rules = sytApplication.ruleRepository,
+                    isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                 )
             }
+        }
+    }
+
+    private val rulesViewModel: RulesViewModel by viewModels {
+        viewModelFactory {
+            initializer { RulesViewModel(sytApplication.ruleRepository, DiagnosticLog.current) }
         }
     }
 
@@ -73,10 +84,40 @@ class SettingsActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.shareRequests.collect(::startShare) }
         }
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                SettingsScreen(viewModel, onCopy = ::copyReport, onShare = viewModel::shareReport)
+            SytTheme {
+                SettingsScreen(
+                    viewModel,
+                    rulesViewModel,
+                    onCopy = ::copyReport,
+                    onShare = viewModel::shareReport,
+                    onEditRule = ::editRule,
+                    onOpenAppInfo = ::openAppInfo,
+                    onOpenAccessibility = ::openAccessibilitySettings,
+                )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshControlService()
+    }
+
+    private fun openSettings(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            viewModel.onSettingsOpenFailed(e)
+        }
+    }
+
+    private fun openAppInfo() =
+        openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+
+    private fun openAccessibilitySettings() = openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+
+    private fun editRule(id: Long) {
+        startActivity(Intent(this, RuleEditorActivity::class.java).putExtra(RuleEditorActivity.EXTRA_RULE_ID, id))
     }
 
     private fun currentAppInfo() = AppInfo(
@@ -120,13 +161,24 @@ class SettingsActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SettingsScreen(viewModel: SettingsViewModel, onCopy: (String) -> Unit, onShare: (String) -> Unit) {
+private fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    rulesViewModel: RulesViewModel,
+    onCopy: (String) -> Unit,
+    onShare: (String) -> Unit,
+    onEditRule: (Long) -> Unit,
+    onOpenAppInfo: () -> Unit,
+    onOpenAccessibility: () -> Unit,
+) {
     var confirmingClear by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (!viewModel.controlServiceEnabled) {
+                ControlServiceNotice(onOpenAppInfo, onOpenAccessibility)
+            }
             if (viewModel.hasUnseenCrash) {
                 Text(
                     text = stringResource(R.string.settings_crash_notice),
@@ -142,6 +194,7 @@ private fun SettingsScreen(viewModel: SettingsViewModel, onCopy: (String) -> Uni
                 text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            RulesSection(rulesViewModel, onEditRule)
             Text(
                 text = stringResource(R.string.settings_diagnostics),
                 style = MaterialTheme.typography.titleMedium,
@@ -219,3 +272,62 @@ private fun ReportPreview(report: String, onCopy: (String) -> Unit, onShare: (St
 }
 
 private const val PREVIEW_CHARACTERS = 4000
+
+@Composable
+private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) {
+    val rules by viewModel.rules.collectAsState()
+    var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
+    Text(
+        text = stringResource(R.string.settings_rules),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(top = 12.dp),
+    )
+    // While loading it shows the empty message too, so the screen below doesn't jump when the rules arrive.
+    val loaded = rules.orEmpty()
+    if (loaded.isEmpty()) Text(stringResource(R.string.settings_rules_empty))
+    loaded.forEach { rule ->
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable { onEditRule(rule.id) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(rule.name)
+                Text(stringResource(rule.type.label), style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = { deleting = rule.id }) { Text(stringResource(R.string.settings_delete_rule)) }
+            Switch(checked = rule.isActive, onCheckedChange = { viewModel.setActive(rule, it) })
+        }
+    }
+    OutlinedButton(onClick = { onEditRule(Rule.NEW_ID) }) { Text(stringResource(R.string.settings_new_rule)) }
+    loaded.firstOrNull { it.id == deleting }?.let { rule ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.settings_delete_rule_title)) },
+            text = { Text(stringResource(R.string.settings_delete_rule_message, rule.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleting = null
+                    viewModel.delete(rule)
+                }) { Text(stringResource(R.string.settings_delete_rule_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.settings_cancel)) } },
+        )
+    }
+}
+
+/** Warns that the control service is off, so nothing is being blocked. */
+@Composable
+private fun ControlServiceNotice(onOpenAppInfo: () -> Unit, onOpenAccessibility: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.settings_service_off),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text(text = stringResource(R.string.settings_service_restricted_hint), style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onOpenAppInfo) { Text(stringResource(R.string.settings_service_restricted)) }
+            Button(onClick = onOpenAccessibility) { Text(stringResource(R.string.settings_service_enable)) }
+        }
+    }
+}
