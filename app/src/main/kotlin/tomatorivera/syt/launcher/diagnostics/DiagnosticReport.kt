@@ -29,7 +29,7 @@ data class ReportData(
 fun buildReport(data: ReportData): String {
     val app = data.appInfo
     val edition = if (app.isTestBuild) "de prueba" else "diaria"
-    val logTitle = if (data.fullLog) "Log (completo)" else "Log (últimas ${data.logLines.size} líneas)"
+    val logMode = if (data.fullLog) "completo" else "últimas ${data.logLines.size} líneas"
     return buildString {
         appendLine("== App ==")
         appendLine("Nombre: ${app.appName}")
@@ -51,7 +51,8 @@ fun buildReport(data: ReportData): String {
         appendLine("== Último crash ==")
         appendLine(data.lastCrash?.trimEnd() ?: "ninguno")
         appendLine()
-        appendLine("== $logTitle ==")
+        appendLine("== Log ==")
+        appendLine("Modo: $logMode")
         data.logLines.forEach { appendLine(it) }
     }
 }

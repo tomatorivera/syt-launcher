@@ -1,19 +1,10 @@
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-
-// Build date for the diagnostic report. A value source (not a plain call) so Gradle's configuration cache
-// notices when the formatted date changes and doesn't keep serving an old one.
-abstract class BuildDate : ValueSource<String, BuildDate.Params> {
-    interface Params : ValueSourceParameters {
-        val pattern: Property<String>
-    }
-
-    override fun obtain(): String = DateTimeFormatter.ofPattern(parameters.pattern.get()).format(ZonedDateTime.now())
-}
-
-fun buildDate(pattern: String): String = providers.of(BuildDate::class) {
-    parameters.pattern.set(pattern)
-}.get()
+// Build date for the diagnostic report: the time of the HEAD commit, so it is the same for every build of a commit
+// and never invalidates the configuration cache between commits. Reads the commit through a provider (cache-safe).
+fun headCommitDate(format: String): String =
+    providers.exec {
+        commandLine("git", "log", "-1", "--format=$format")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().ifEmpty { "desconocida" }
 
 plugins {
     alias(libs.plugins.android.application)
@@ -53,16 +44,16 @@ android {
         release {
             signingConfig = releaseSigning
             buildConfigField("String", "LOG_TAG", "\"syt\"")
-            // Exact time: the daily build comes from CI and is built once per release.
-            buildConfigField("String", "BUILD_DATE", "\"${buildDate("yyyy-MM-dd HH:mm")}\"")
+            // Exact commit time, with its time zone offset (%cI is ISO 8601).
+            buildConfigField("String", "BUILD_DATE", "\"${headCommitDate("%cI")}\"")
         }
         // Versión de prueba: se instala aparte de la diaria, con datos separados (ver docs/adr/0005).
         debug {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             buildConfigField("String", "LOG_TAG", "\"syt-dev\"")
-            // Day resolution, so the build cache isn't broken on every compilation.
-            buildConfigField("String", "BUILD_DATE", "\"${buildDate("yyyy-MM-dd")}\"")
+            // Commit day only, so the test build doesn't change its inputs on every commit of the same day.
+            buildConfigField("String", "BUILD_DATE", "\"${headCommitDate("%cs")}\"")
         }
     }
 

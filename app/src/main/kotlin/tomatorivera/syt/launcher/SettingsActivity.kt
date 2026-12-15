@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -40,13 +41,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.io.File
 import java.time.Clock
+import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
-import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.diagnostics.ReportFiles
 
 class SettingsActivity : ComponentActivity() {
     private val viewModel: SettingsViewModel by viewModels {
@@ -55,8 +60,7 @@ class SettingsActivity : ComponentActivity() {
                 SettingsViewModel(
                     log = DiagnosticLog.current,
                     appInfo = currentAppInfo(),
-                    reportDirectory = File(cacheDir, REPORT_DIRECTORY),
-                    clock = Clock.systemDefaultZone(),
+                    reportFiles = ReportFiles(File(cacheDir, ReportFiles.DIRECTORY_NAME), Clock.systemDefaultZone()),
                 )
             }
         }
@@ -65,9 +69,12 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.shareRequests.collect(::startShare) }
+        }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                SettingsScreen(viewModel, onCopy = ::copyReport, onShare = ::shareReport)
+                SettingsScreen(viewModel, onCopy = ::copyReport, onShare = viewModel::shareReport)
             }
         }
     }
@@ -85,28 +92,30 @@ class SettingsActivity : ComponentActivity() {
     )
 
     private fun copyReport(text: String) {
+        if (!viewModel.canCopy(text)) return
         try {
             getSystemService(ClipboardManager::class.java)
                 .setPrimaryClip(ClipData.newPlainText(getString(R.string.settings_report_title), text))
             viewModel.onReportCopied(text)
         } catch (e: RuntimeException) {
-            DiagnosticLog.current.error(LogComponent.Settings, "Could not copy the report", e)
+            viewModel.onCopyFailed(e)
         }
     }
 
-    private fun shareReport(text: String) {
-        viewModel.shareReport(text) { file ->
+    private fun startShare(file: File) {
+        try {
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
             val send = Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             startActivity(Intent.createChooser(send, getString(R.string.settings_report_share)))
+            viewModel.onReportShared(file)
+        } catch (e: IllegalArgumentException) {
+            viewModel.onShareFailed(e)
+        } catch (e: ActivityNotFoundException) {
+            viewModel.onShareFailed(e)
         }
-    }
-
-    private companion object {
-        const val REPORT_DIRECTORY = "reports"
     }
 }
 
@@ -153,6 +162,7 @@ private fun SettingsScreen(viewModel: SettingsViewModel, onCopy: (String) -> Uni
                 }
                 if (viewModel.generatingReport) CircularProgressIndicator()
             }
+            viewModel.message?.let { Text(text = stringResource(it), color = MaterialTheme.colorScheme.error) }
             viewModel.report?.let { report -> ReportPreview(report, onCopy, onShare) }
             CrashTestButton()
         }
@@ -198,7 +208,7 @@ private fun ReportPreview(report: String, onCopy: (String) -> Unit, onShare: (St
     )
     if (report.length > PREVIEW_CHARACTERS) {
         Text(
-            text = stringResource(R.string.settings_report_truncated, report.length),
+            text = stringResource(R.string.settings_report_truncated, PREVIEW_CHARACTERS, report.length),
             style = MaterialTheme.typography.bodySmall,
         )
     }

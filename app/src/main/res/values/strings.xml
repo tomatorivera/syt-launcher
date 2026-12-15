@@ -9,11 +9,14 @@
     <string name="settings_generate_report">Generar reporte</string>
     <string name="settings_clear_log">Borrar log</string>
     <string name="settings_clear_log_title">¿Borrar el log?</string>
-    <string name="settings_clear_log_message">Se borran el log y los crashes guardados.</string>
+    <string name="settings_clear_log_message">Se borran el log, los crashes guardados y los reportes generados.</string>
     <string name="settings_clear_log_confirm">Borrar</string>
     <string name="settings_cancel">Cancelar</string>
     <string name="settings_report_title">Reporte</string>
     <string name="settings_report_copy">Copiar</string>
     <string name="settings_report_share">Compartir</string>
-    <string name="settings_report_truncated">Se muestran los primeros 4000 caracteres de %1$d. Copiar y Compartir usan el reporte completo.</string>
+    <string name="settings_report_truncated">Se muestran los primeros %1$d caracteres de %2$d. Copiar y Compartir usan el reporte completo.</string>
+    <string name="settings_report_copy_too_big">El reporte es demasiado grande para copiarlo. Usá Compartir.</string>
+    <string name="settings_report_copy_failed">No se pudo copiar el reporte. Usá Compartir.</string>
+    <string name="settings_report_share_failed">No se pudo compartir el reporte.</string>
 </resources>

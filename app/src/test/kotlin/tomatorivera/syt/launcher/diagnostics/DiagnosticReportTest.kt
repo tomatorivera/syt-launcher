@@ -36,7 +36,7 @@ class DiagnosticReportTest {
                 "== Permisos y servicios ==",
                 "== Configuración ==",
                 "== Último crash ==",
-                "== Log (últimas 2 líneas) ==",
+                "== Log ==",
             ),
             titles,
         )
@@ -70,7 +70,8 @@ class DiagnosticReportTest {
     }
 
     @Test
-    fun marksTheFullLog() {
-        assertTrue(report(fullLog = true).contains("== Log (completo) =="))
+    fun theLogHeadingIsFixedAndTheModeGoesBelowIt() {
+        assertTrue(report().contains("== Log ==\nModo: últimas 2 líneas\n"))
+        assertTrue(report(fullLog = true).contains("== Log ==\nModo: completo\n"))
     }
 }
