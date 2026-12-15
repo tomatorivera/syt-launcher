@@ -1,0 +1,177 @@
+package tomatorivera.syt.launcher.diagnostics
+
+import android.content.SharedPreferences
+import android.util.Log
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+import java.time.Clock
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * The app's own log, kept in rotating files inside [directory].
+ *
+ * Entries are written in order by a single background thread, so callers never wait for the disk.
+ * Failures of the log itself never reach the callers: they go to logcat only, because the log has
+ * no other place to record them. Callers must not pass private data (see docs/agents/coding-standards.md).
+ *
+ * @param tag logcat tag every saved entry is mirrored with.
+ * @param maxFileBytes size after which the active file is rotated.
+ * @param maxFiles most files kept in total, the active one included; the oldest is discarded.
+ */
+class DiagnosticLog(
+    private val directory: File,
+    private val preferences: SharedPreferences,
+    private val clock: Clock,
+    private val tag: String,
+    private val maxFileBytes: Long = DEFAULT_MAX_FILE_BYTES,
+    private val maxFiles: Int = DEFAULT_MAX_FILES,
+) {
+    @Volatile
+    private var verbose: Boolean = preferences.getBoolean(KEY_VERBOSE, false)
+
+    private val writer = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "syt-log").apply { isDaemon = true }
+    }
+
+    /** Whether `DEBUG` entries are saved. Survives restarts. */
+    var isVerbose: Boolean
+        get() = verbose
+        set(value) {
+            verbose = value
+            preferences.edit().putBoolean(KEY_VERBOSE, value).apply()
+        }
+
+    fun error(component: LogComponent, message: String, throwable: Throwable? = null) =
+        log(LogLevel.ERROR, component, message, throwable)
+
+    fun warn(component: LogComponent, message: String, throwable: Throwable? = null) =
+        log(LogLevel.WARN, component, message, throwable)
+
+    fun info(component: LogComponent, message: String, throwable: Throwable? = null) =
+        log(LogLevel.INFO, component, message, throwable)
+
+    fun debug(component: LogComponent, message: String, throwable: Throwable? = null) =
+        log(LogLevel.DEBUG, component, message, throwable)
+
+    fun log(level: LogLevel, component: LogComponent, message: String, throwable: Throwable? = null) {
+        if (level == LogLevel.DEBUG && !verbose) return
+        val instant = clock.instant()
+        mirrorToLogcat(level, component, message, throwable)
+        try {
+            writer.execute { append(format(instant, level, component, message, throwable)) }
+        } catch (e: Exception) {
+            Log.e(tag, "Could not queue a log entry", e)
+        }
+    }
+
+    /** Blocks until every entry logged so far has reached the disk. */
+    fun flush() {
+        try {
+            writer.submit {}.get(FLUSH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        } catch (e: Exception) {
+            Log.e(tag, "Could not flush the log", e)
+        }
+    }
+
+    /** The last [count] lines of the log, oldest first. */
+    fun readLastLines(count: Int): List<String> {
+        val lines = readAllLines()
+        return if (lines.size <= count) lines else lines.subList(lines.size - count, lines.size)
+    }
+
+    /** The whole log, oldest line first. */
+    fun readAll(): String = readAllLines().joinToString("\n")
+
+    private fun readAllLines(): List<String> {
+        flush()
+        return try {
+            logFilesOldestFirst().flatMap { it.readLines() }
+        } catch (e: Exception) {
+            Log.e(tag, "Could not read the log", e)
+            emptyList()
+        }
+    }
+
+    private fun mirrorToLogcat(level: LogLevel, component: LogComponent, message: String, throwable: Throwable?) {
+        val text = "${component.name}: $message"
+        if (throwable == null) Log.println(level.priority, tag, text) else logcat(level, text, throwable)
+    }
+
+    private fun logcat(level: LogLevel, text: String, throwable: Throwable) {
+        when (level) {
+            LogLevel.ERROR -> Log.e(tag, text, throwable)
+            LogLevel.WARN -> Log.w(tag, text, throwable)
+            LogLevel.INFO -> Log.i(tag, text, throwable)
+            LogLevel.DEBUG -> Log.d(tag, text, throwable)
+        }
+    }
+
+    private fun format(
+        instant: Instant,
+        level: LogLevel,
+        component: LogComponent,
+        message: String,
+        throwable: Throwable?,
+    ): String {
+        val time = TIME_FORMAT.format(instant.atZone(clock.zone))
+        val head = "$time ${level.label.padEnd(LEVEL_WIDTH)} ${component.name.padEnd(COMPONENT_WIDTH)} $message"
+        if (throwable == null) return head + "\n"
+        val trace = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString()
+        return head + "\n" + trace.trimEnd() + "\n"
+    }
+
+    // Runs on the writer thread only.
+    private fun append(text: String) {
+        try {
+            directory.mkdirs()
+            val active = activeFile()
+            if (active.length() >= maxFileBytes) rotate()
+            active.appendText(text)
+        } catch (e: Exception) {
+            Log.e(tag, "Could not write to the log", e)
+        }
+    }
+
+    private fun rotate() {
+        File(directory, fileName(maxFiles - 1)).delete()
+        for (index in maxFiles - 2 downTo 0) {
+            val from = File(directory, fileName(index))
+            if (from.exists() && !from.renameTo(File(directory, fileName(index + 1)))) {
+                Log.e(tag, "Could not rotate ${from.name}")
+            }
+        }
+    }
+
+    private fun activeFile() = File(directory, fileName(0))
+
+    private fun logFilesOldestFirst(): List<File> =
+        (maxFiles - 1 downTo 0).map { File(directory, fileName(it)) }.filter { it.isFile }
+
+    private fun fileName(index: Int) = if (index == 0) "syt.log" else "syt.$index.log"
+
+    companion object {
+        const val DEFAULT_MAX_FILE_BYTES = 1_000_000L
+        const val DEFAULT_MAX_FILES = 5
+
+        private const val KEY_VERBOSE = "verbose"
+        private const val LEVEL_WIDTH = 5
+        private const val COMPONENT_WIDTH = 13
+        private const val FLUSH_TIMEOUT_SECONDS = 10L
+        private val TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
+
+        @Volatile
+        private var installed: DiagnosticLog? = null
+
+        /** The app-wide log. Set once by the `Application`; available from anywhere in the app module. */
+        val current: DiagnosticLog
+            get() = checkNotNull(installed) { "DiagnosticLog is not installed" }
+
+        fun install(log: DiagnosticLog) {
+            installed = log
+        }
+    }
+}

@@ -35,11 +35,13 @@ android {
     buildTypes {
         release {
             signingConfig = releaseSigning
+            buildConfigField("String", "LOG_TAG", "\"syt\"")
         }
         // Versión de prueba: se instala aparte de la diaria, con datos separados (ver docs/adr/0005).
         debug {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+            buildConfigField("String", "LOG_TAG", "\"syt-dev\"")
         }
     }
 

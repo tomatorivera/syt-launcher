@@ -1,12 +1,20 @@
 package tomatorivera.syt.launcher
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.diagnostics.LogComponent
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsActivityTest {
@@ -18,5 +26,28 @@ class SettingsActivityTest {
     fun opensSettingsWithTheAppVersion() {
         compose.onNodeWithText("Configuración").assertIsDisplayed()
         compose.onNodeWithText("Versión ${BuildConfig.VERSION_NAME}").assertIsDisplayed()
+    }
+
+    @Test
+    fun verboseSwitchTurnsDebugLoggingOnAndOffAndLogsTheChange() {
+        val log = DiagnosticLog.current
+
+        compose.onNodeWithText("Modo detallado").assertIsDisplayed()
+        compose.onNode(isToggleable()).assertIsOff().performClick()
+
+        compose.onNode(isToggleable()).assertIsOn()
+        assertTrue(log.isVerbose)
+        log.debug(LogComponent.Settings, "detail")
+        assertTrue(log.readAll().contains("Verbose mode enabled"))
+        assertTrue(log.readAll().contains("detail"))
+
+        compose.onNode(isToggleable()).performClick()
+        assertFalse(log.isVerbose)
+        assertTrue(log.readAll().contains("Verbose mode disabled"))
+    }
+
+    @Test
+    fun appStartIsLogged() {
+        assertTrue(DiagnosticLog.current.readAll().contains("App started, version ${BuildConfig.VERSION_NAME}"))
     }
 }
