@@ -32,7 +32,11 @@ class ControlService : AccessibilityService() {
     @Volatile
     private var restrictions = Restrictions(emptyList())
 
-    // Events arrive on the main thread, the only one that touches this cache.
+    // The app whose block screen is up. While it is, more events from the same app are the same attempt (an app can
+    // emit several window events per launch). Any other window, a foreign package or the system UI, ends it.
+    // Events arrive on the main thread, the only one that touches this and the cache below.
+    private var blockedPackage: String? = null
+
     private val isActivityCache = HashMap<ComponentName, Boolean>()
 
     private val log get() = DiagnosticLog.current
@@ -48,7 +52,10 @@ class ControlService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
-        if (isIgnoredPackage(packageName)) return
+        if (isOwnPackage(packageName)) return
+        if (packageName == blockedPackage) return
+        blockedPackage = null
+        if (packageName == SYSTEM_UI) return
         val className = event.className?.toString() ?: return
         if (!isActivity(ComponentName(packageName, className))) return
 
@@ -74,6 +81,7 @@ class ControlService : AccessibilityService() {
             releasesAt = access.releasesAt,
             eventUptimeMillis = eventUptimeMillis,
         )
+        blockedPackage = target.packageName
         startActivity(request.toIntent(this))
         scope.launch(Dispatchers.IO) {
             try {
@@ -84,9 +92,10 @@ class ControlService : AccessibilityService() {
         }
     }
 
-    private fun isIgnoredPackage(packageName: String): Boolean {
+    /** syt itself, in both builds. */
+    private fun isOwnPackage(packageName: String): Boolean {
         val own = this.packageName.removeSuffix(TEST_BUILD_SUFFIX)
-        return packageName == own || packageName == own + TEST_BUILD_SUFFIX || packageName == SYSTEM_UI
+        return packageName == own || packageName == own + TEST_BUILD_SUFFIX
     }
 
     /** Whether the event's window is an Activity of the app (keyboards, dialogs and overlays aren't). */

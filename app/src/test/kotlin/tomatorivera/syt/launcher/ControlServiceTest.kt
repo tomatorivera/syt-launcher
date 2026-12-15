@@ -42,6 +42,7 @@ class ControlServiceTest {
         for (pkg in listOf(INSTAGRAM, OTHER, KEYBOARD_PACKAGE, app.packageName)) {
             shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(pkg, ACTIVITY))
         }
+        shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(INSTAGRAM, "com.instagram.MainActivity"))
     }
 
     private fun rule(name: String, pkg: String, start: Int, end: Int, active: Boolean = true, id: Long = Rule.NEW_ID) =
@@ -99,6 +100,30 @@ class ControlServiceTest {
     }
 
     @Test
+    fun severalEventsOfTheSameLaunchOpenTheScreenAndRecordTheAttemptOnce() {
+        save(rule("Work", INSTAGRAM, 9, 17))
+        assertNotNull(openedBlockScreen(INSTAGRAM))
+
+        windowChanged(INSTAGRAM, className = "com.instagram.MainActivity")
+        windowChanged(INSTAGRAM)
+        Thread.sleep(POLL_MS * 4)
+
+        assertNull(shadowOf(app).nextStartedActivity)
+        assertEquals(1, runBlocking { app.blockedAttempts.all() }.size)
+    }
+
+    @Test
+    fun anotherWindowEndsTheAttemptSoTheNextOpeningBlocksAgain() {
+        save(rule("Work", INSTAGRAM, 9, 17))
+        assertNotNull(openedBlockScreen(INSTAGRAM))
+
+        windowChanged(OTHER)
+        windowChanged(INSTAGRAM)
+
+        assertNotNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
     fun anAllowedAppOrOneInNoRuleOpensNothing() {
         loaded(INSTAGRAM, rule("Work", INSTAGRAM, 9, 17))
         save(rule("Night", OTHER, 20, 22))
@@ -145,6 +170,7 @@ class ControlServiceTest {
         var stillBlocked = true
         repeat(ATTEMPTS) {
             if (stillBlocked) {
+                windowChanged(OTHER)
                 windowChanged(INSTAGRAM)
                 stillBlocked = shadowOf(app).nextStartedActivity != null
                 if (stillBlocked) Thread.sleep(POLL_MS)

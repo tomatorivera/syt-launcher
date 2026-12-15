@@ -38,6 +38,9 @@ import tomatorivera.syt.launcher.diagnostics.LogComponent
  */
 class BlockScreenActivity : ComponentActivity() {
     private var request by mutableStateOf<BlockRequest?>(null)
+
+    // Only the newest request is measured: an older listener would fire on a later frame with an old event time.
+    private var latencyListener: ViewTreeObserver.OnDrawListener? = null
     private var appLabel by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,10 +85,14 @@ class BlockScreenActivity : ComponentActivity() {
             packageName
         }
 
-    /** Logs, once, how long it took from the event to the first frame drawn with this block. */
+    /**
+     * Logs, once, how long it took from the event to the first frame drawn with this block. A frame is forced,
+     * because a request equal to the one on screen would not make Compose draw by itself.
+     */
     private fun logLatencyAtNextFrame(shown: BlockRequest) {
         val view = window.decorView
-        view.viewTreeObserver.addOnDrawListener(object : ViewTreeObserver.OnDrawListener {
+        latencyListener?.let(view.viewTreeObserver::removeOnDrawListener)
+        val listener = object : ViewTreeObserver.OnDrawListener {
             override fun onDraw() {
                 val latency = SystemClock.uptimeMillis() - shown.eventUptimeMillis
                 DiagnosticLog.current.info(
@@ -95,7 +102,10 @@ class BlockScreenActivity : ComponentActivity() {
                 // A listener can't be removed while the draw is dispatching.
                 view.post { view.viewTreeObserver.removeOnDrawListener(this) }
             }
-        })
+        }
+        latencyListener = listener
+        view.viewTreeObserver.addOnDrawListener(listener)
+        view.invalidate()
     }
 
     private fun goHome() {

@@ -178,8 +178,8 @@ class SettingsReportTest {
         ActivityScenario.launch(SettingsActivity::class.java).use {
             compose.onNodeWithText("Borrar log").performScrollTo().performClick()
             compose.onNodeWithText("Borrar").performClick()
-            compose.waitUntil(timeoutMillis = 5_000) { !log.hasUnseenCrash }
-            compose.waitForIdle()
+            // The notice goes away in the same step in which the view model logs that it finished clearing.
+            compose.waitUntil(timeoutMillis = 5_000) { onAllNodesWithTextCount(notice) == 0 }
 
             assertNull(log.readLastCrash())
             assertFalse(log.readAll().contains("old problem"))
