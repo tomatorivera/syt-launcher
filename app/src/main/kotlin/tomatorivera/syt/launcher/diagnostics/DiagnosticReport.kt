@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher.diagnostics
 
+import java.time.LocalDateTime
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.RuleType
 
@@ -31,6 +32,9 @@ data class ReportData(
     val appInfo: AppInfo,
     val verbose: Boolean,
     val controlServiceActive: Boolean,
+    val exactAlarmsAllowed: Boolean,
+    /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
+    val nextReevaluation: LocalDateTime?,
     val rules: RulesSummary,
     val lastCrash: String?,
     val logLines: List<String>,
@@ -59,11 +63,13 @@ fun buildReport(data: ReportData): String {
         appendLine()
         appendLine("== Permisos y servicios ==")
         appendLine("Servicio de control: ${if (data.controlServiceActive) "activo" else "desactivado"}")
+        appendLine("Alarmas exactas: ${if (data.exactAlarmsAllowed) "permitidas" else "no permitidas"}")
         appendLine()
         appendLine("== Configuración ==")
         appendLine("Modo detallado: ${if (data.verbose) "sí" else "no"}")
         appendLine("Reglas: ${data.rules.total} (${data.rules.active} activas)")
         data.rules.countsByType.toSortedMap().forEach { (type, count) -> appendLine("  ${type.name}: $count") }
+        appendLine("Próxima reevaluación: ${data.nextReevaluation ?: "ninguna"}")
         appendLine()
         appendLine("== Último crash ==")
         appendLine(data.lastCrash?.trimEnd() ?: "ninguno")

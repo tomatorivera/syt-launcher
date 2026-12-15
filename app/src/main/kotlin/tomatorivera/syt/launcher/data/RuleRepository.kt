@@ -13,8 +13,11 @@ import tomatorivera.syt.launcher.rules.SlotRule
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.TimeSlot
 
-/** Stores the rules and exposes them as domain objects. Writing to it updates [restrictions] and [rules]. */
-class RuleRepository(private val dao: RuleDao) {
+/**
+ * Stores the rules and exposes them as domain objects. Writing to it updates [restrictions] and [rules],
+ * and then calls [onChanged], so whatever depends on the rules (the next alarm) follows every change.
+ */
+class RuleRepository(private val dao: RuleDao, private val onChanged: suspend () -> Unit) {
     val rules: Flow<List<Rule>> = dao.observeAll().map { rows -> rows.map(::toRule) }
 
     /** What the engine evaluates; emits again after every save. */
@@ -23,8 +26,8 @@ class RuleRepository(private val dao: RuleDao) {
     suspend fun get(id: Long): Rule? = dao.get(id)?.let(::toRule)
 
     /** Saves [rule] (a new one when its id is [Rule.NEW_ID]) and returns its id. */
-    suspend fun save(rule: SlotRule): Long =
-        dao.save(
+    suspend fun save(rule: SlotRule): Long {
+        val id = dao.save(
             RuleEntity(rule.id, rule.name, typeOf(rule), rule.isActive),
             rule.targets.map { it.id },
             rule.slots.map {
@@ -37,10 +40,19 @@ class RuleRepository(private val dao: RuleDao) {
                 )
             },
         )
+        onChanged()
+        return id
+    }
 
-    suspend fun setActive(id: Long, isActive: Boolean) = dao.setActive(id, isActive)
+    suspend fun setActive(id: Long, isActive: Boolean) {
+        dao.setActive(id, isActive)
+        onChanged()
+    }
 
-    suspend fun delete(id: Long) = dao.delete(id)
+    suspend fun delete(id: Long) {
+        dao.delete(id)
+        onChanged()
+    }
 
     private fun typeOf(rule: SlotRule): String =
         when (rule) {

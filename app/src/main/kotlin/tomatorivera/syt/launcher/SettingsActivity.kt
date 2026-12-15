@@ -67,6 +67,7 @@ class SettingsActivity : ComponentActivity() {
                     appInfo = currentAppInfo(),
                     reportFiles = ReportFiles(File(cacheDir, ReportFiles.DIRECTORY_NAME), Clock.systemDefaultZone()),
                     rules = sytApplication.ruleRepository,
+                    alarms = sytApplication.alarmScheduler,
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                 )
             }

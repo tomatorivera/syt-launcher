@@ -1,14 +1,20 @@
 package tomatorivera.syt.launcher
 
-import java.time.Clock
 import java.time.Instant
-import java.time.ZoneOffset
+import org.robolectric.shadows.ShadowAlarmManager
 import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.data.InstalledApps
 
-/** The app with a fixed list of installed apps, which Robolectric can't provide. */
+/** The app with a fixed list of installed apps, which Robolectric can't provide, and a clock fixed at 2026-12-15 10:00 UTC. */
 class TestSytApplication : SytApplication() {
-    override val clock: Clock = Clock.fixed(Instant.parse("2026-12-15T10:00:00Z"), ZoneOffset.UTC)
+    override val clock = MutableClock(Instant.parse("2026-12-15T10:00:00Z"))
+
+    // Robolectric would fire an alarm by itself when the real time passes its trigger time, which depends on the day the
+    // tests run. The tests fire alarms explicitly, at the time of the test clock.
+    override fun onCreate() {
+        ShadowAlarmManager.setAutoSchedule(false)
+        super.onCreate()
+    }
 
     override val installedApps: InstalledApps = InstalledApps { FAKE_APPS }
 

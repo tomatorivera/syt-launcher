@@ -9,6 +9,9 @@
         </intent>
     </queries>
 
+    <!-- Alarmas exactas para los cambios de franja. Android 13 lo otorga solo y no se puede revocar (ver docs/adr/0007). -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
     <!-- Sin permiso de Internet ni copia de seguridad: los datos no salen del celular (ver docs/adr/0004). -->
     <application
         android:name=".SytApplication"
@@ -51,6 +54,10 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/control_service" />
         </service>
+
+        <receiver
+            android:name=".ReevaluationReceiver"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
