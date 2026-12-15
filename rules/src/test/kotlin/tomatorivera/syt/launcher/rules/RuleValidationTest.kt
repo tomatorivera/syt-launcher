@@ -35,11 +35,34 @@ class RuleValidationTest {
     }
 
     @Test
-    fun endNotAfterStartIsReportedWithTheSlotPosition() {
+    fun startEqualToEndIsReportedWithTheSlotPosition() {
         val equal = ScheduledSlot(TimeSlot(LocalTime.of(9, 0), LocalTime.of(9, 0)), DayOfWeek.entries.toSet())
-        val backwards = ScheduledSlot(TimeSlot(LocalTime.of(10, 0), LocalTime.of(8, 0)), DayOfWeek.entries.toSet())
-        val errors = validate(rule(slots = listOf(validSlot, equal, backwards)))
-        assertEquals(listOf(RuleError.SlotEndNotAfterStart(1), RuleError.SlotEndNotAfterStart(2)), errors)
+        assertEquals(listOf(RuleError.SlotStartEqualsEnd(1)), validate(rule(slots = listOf(validSlot, equal))))
+    }
+
+    @Test
+    fun endBeforeStartCrossesMidnightAndIsValid() {
+        val night = ScheduledSlot(TimeSlot(LocalTime.of(23, 0), LocalTime.of(9, 0)), DayOfWeek.entries.toSet())
+        assertEquals(emptyList<RuleError>(), validate(rule(slots = listOf(night))))
+    }
+
+    @Test
+    fun slotWithoutDaysIsReportedWithTheSlotPosition() {
+        val noDays = ScheduledSlot(TimeSlot(LocalTime.of(9, 0), LocalTime.of(17, 0)), emptySet())
+        assertEquals(listOf(RuleError.SlotWithoutDays(1)), validate(rule(slots = listOf(validSlot, noDays))))
+    }
+
+    @Test
+    fun aRuleNeedNotCoverEveryDay() {
+        val saturdays = ScheduledSlot(TimeSlot(LocalTime.of(9, 0), LocalTime.of(17, 0)), setOf(DayOfWeek.SATURDAY))
+        assertEquals(emptyList<RuleError>(), validate(rule(slots = listOf(saturdays))))
+    }
+
+    @Test
+    fun allowOnlyWithoutSlotsIsReported() {
+        val allowOnly = AllowOnlyRule(0, "Lunch", true, setOf(Target.App("a")), emptyList())
+        assertEquals(listOf(RuleError.NoSlots), validate(allowOnly))
+        assertEquals(emptyList<RuleError>(), validate(allowOnly.copy(slots = listOf(validSlot))))
     }
 
     @Test

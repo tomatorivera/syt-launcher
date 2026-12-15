@@ -15,7 +15,23 @@ sealed interface Rule {
 }
 
 /** The kinds of rule, named as in CONTEXT.md. */
-enum class RuleType { BlockDuring }
+enum class RuleType { AllowOnly, BlockDuring }
+
+/** A rule defined by [slots]. */
+sealed interface SlotRule : Rule {
+    val slots: List<ScheduledSlot>
+}
+
+/** "Permitir solo en": blocks its targets except during its [slots]; days without a slot are blocked all day. */
+data class AllowOnlyRule(
+    override val id: Long,
+    override val name: String,
+    override val isActive: Boolean,
+    override val targets: Set<Target>,
+    override val slots: List<ScheduledSlot>,
+) : SlotRule {
+    override val type: RuleType get() = RuleType.AllowOnly
+}
 
 /** "Bloquear en": blocks its targets during its [slots]. */
 data class BlockDuringRule(
@@ -23,7 +39,7 @@ data class BlockDuringRule(
     override val name: String,
     override val isActive: Boolean,
     override val targets: Set<Target>,
-    val slots: List<ScheduledSlot>,
-) : Rule {
+    override val slots: List<ScheduledSlot>,
+) : SlotRule {
     override val type: RuleType get() = RuleType.BlockDuring
 }

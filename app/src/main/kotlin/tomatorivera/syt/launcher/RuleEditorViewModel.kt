@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.time.DayOfWeek
 import java.time.LocalTime
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -14,10 +15,13 @@ import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.BlockDuringRule
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.RuleError
+import tomatorivera.syt.launcher.rules.RuleType
 import tomatorivera.syt.launcher.rules.ScheduledSlot
+import tomatorivera.syt.launcher.rules.SlotRule
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.TimeSlot
 import tomatorivera.syt.launcher.rules.validate
@@ -42,6 +46,9 @@ class RuleEditorViewModel(
     var packages by mutableStateOf(emptySet<String>())
         private set
 
+    var type by mutableStateOf(RuleType.BlockDuring)
+        private set
+
     var slots by mutableStateOf(listOf(DEFAULT_SLOT))
         private set
 
@@ -62,17 +69,22 @@ class RuleEditorViewModel(
         }
         if (ruleId != Rule.NEW_ID) {
             viewModelScope.launch {
-                val rule = repository.get(ruleId) as? BlockDuringRule ?: return@launch
+                val rule = repository.get(ruleId) as? SlotRule ?: return@launch
                 name = rule.name
+                type = rule.type
                 isActive = rule.isActive
                 packages = rule.targets.filterIsInstance<Target.App>().map { it.packageName }.toSet()
-                slots = rule.slots.map { it.slot }
+                slots = rule.slots
             }
         }
     }
 
     fun onNameChange(value: String) {
         name = value
+    }
+
+    fun onTypeChange(value: RuleType) {
+        type = value
     }
 
     fun onPackagesPicked(picked: Set<String>) {
@@ -88,27 +100,33 @@ class RuleEditorViewModel(
     }
 
     fun setSlot(index: Int, slot: TimeSlot) {
-        slots = slots.mapIndexed { i, old -> if (i == index) slot else old }
+        updateSlot(index) { it.copy(slot = slot) }
+    }
+
+    fun toggleDay(index: Int, day: DayOfWeek) {
+        updateSlot(index) { it.copy(days = if (day in it.days) it.days - day else it.days + day) }
+    }
+
+    private fun updateSlot(index: Int, change: (ScheduledSlot) -> ScheduledSlot) {
+        slots = slots.mapIndexed { i, old -> if (i == index) change(old) else old }
     }
 
     fun save() {
-        val rule = BlockDuringRule(
-            id = ruleId,
-            name = name.trim(),
-            isActive = isActive,
-            targets = packages.map { Target.App(it) }.toSet(),
-            slots = slots.map(ScheduledSlot::everyDay),
-        )
+        val targets = packages.map { Target.App(it) }.toSet()
+        val rule = when (type) {
+            RuleType.AllowOnly -> AllowOnlyRule(ruleId, name.trim(), isActive, targets, slots)
+            RuleType.BlockDuring -> BlockDuringRule(ruleId, name.trim(), isActive, targets, slots)
+        }
         errors = validate(rule)
         if (errors.isNotEmpty()) return
         viewModelScope.launch {
             val id = repository.save(rule)
-            log.info(LogComponent.Rules, "Rule $id saved (${rule.targets.size} targets, ${rule.slots.size} slots)")
+            log.info(LogComponent.Rules, "Rule $id saved (${rule.type}, ${rule.targets.size} targets, ${rule.slots.size} slots)")
             saved = true
         }
     }
 
     private companion object {
-        val DEFAULT_SLOT = TimeSlot(LocalTime.of(22, 0), LocalTime.of(23, 59))
+        val DEFAULT_SLOT = ScheduledSlot.everyDay(TimeSlot(LocalTime.of(22, 0), LocalTime.of(23, 59)))
     }
 }

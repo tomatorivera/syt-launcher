@@ -68,7 +68,7 @@ class ControlService : AccessibilityService() {
         when (val access = evaluate(current, target, now)) {
             Access.Allowed -> log.debug(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds]: allowed")
             is Access.Blocked -> {
-                log.info(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds]: blocked until ${access.releasesAt}")
+                log.info(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds]: blocked until ${access.releasesAt ?: "no release this week"}")
                 block(target, now, access, event.eventTime)
             }
         }

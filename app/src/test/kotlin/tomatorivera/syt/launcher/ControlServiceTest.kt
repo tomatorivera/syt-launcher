@@ -20,6 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.BlockCause
 import tomatorivera.syt.launcher.rules.BlockDuringRule
 import tomatorivera.syt.launcher.rules.BlockedAttempt
@@ -97,6 +98,23 @@ class ControlServiceTest {
             if (runBlocking { app.blockedAttempts.all() }.isEmpty()) Thread.sleep(POLL_MS)
         }
         assertEquals(expected, runBlocking { app.blockedAttempts.all() }.first())
+    }
+
+    @Test
+    fun anAllowOnlyRuleBlocksOutsideItsSlotAndTellsWhenItReleases() {
+        runBlocking {
+            app.ruleRepository.save(
+                AllowOnlyRule(
+                    Rule.NEW_ID, "Lunch", true, setOf(Target.App(INSTAGRAM)),
+                    listOf(ScheduledSlot.everyDay(TimeSlot(LocalTime.of(13, 0), LocalTime.of(14, 0)))),
+                ),
+            )
+        }
+
+        val request = openedBlockScreen(INSTAGRAM)?.let(BlockRequest::from)
+
+        assertEquals(listOf("Lunch"), request?.ruleNames)
+        assertEquals(LocalDateTime.of(2026, 12, 15, 13, 0), request?.releasesAt)
     }
 
     @Test

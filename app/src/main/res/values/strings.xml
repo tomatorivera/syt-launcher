@@ -26,13 +26,26 @@
     <string name="settings_delete_rule_confirm">Borrar</string>
     <string name="settings_delete_rule_title">¿Borrar la regla?</string>
     <string name="settings_delete_rule_message">Se borra la regla \"%1$s\". Las apps dejan de estar bloqueadas por ella.</string>
+    <string name="rule_type_allow_only">Permitir solo en</string>
     <string name="rule_type_block_during">Bloquear en</string>
+    <string name="slot_summary">%1$s–%2$s, %3$s</string>
+    <string name="slot_every_day">todos los días</string>
+    <string name="slot_days_range">%1$s a %2$s</string>
+    <string-array name="day_abbreviations">
+        <item>lun</item>
+        <item>mar</item>
+        <item>mié</item>
+        <item>jue</item>
+        <item>vie</item>
+        <item>sáb</item>
+        <item>dom</item>
+    </string-array>
     <string name="editor_title">Regla</string>
     <string name="editor_name">Nombre</string>
-    <string name="editor_type">Tipo: %1$s</string>
+    <string name="editor_type">Tipo</string>
     <string name="editor_apps">Apps</string>
     <string name="editor_choose_apps">Elegir apps</string>
-    <string name="editor_slots">Franjas (todos los días)</string>
+    <string name="editor_slots">Franjas</string>
     <string name="editor_add_slot">Agregar franja</string>
     <string name="editor_remove_slot">Quitar</string>
     <string name="editor_save">Guardar</string>
@@ -40,7 +53,8 @@
     <string name="error_missing_name">Falta el nombre.</string>
     <string name="error_no_targets">Falta elegir al menos una app.</string>
     <string name="error_no_slots">Falta agregar al menos una franja.</string>
-    <string name="error_slot_end">En la franja %1$d, el fin tiene que ser posterior al inicio.</string>
+    <string name="error_slot_start_equals_end">En la franja %1$d, el inicio y el fin no pueden ser iguales.</string>
+    <string name="error_slot_without_days">En la franja %1$d, elegí al menos un día.</string>
     <string name="picker_title">Elegir apps</string>
     <string name="picker_done">Listo</string>
     <string name="control_service_name">syt: servicio de control</string>
@@ -50,6 +64,7 @@
     <string name="block_releases_today">Se libera a las %1$s</string>
     <string name="block_releases_tomorrow">Se libera mañana a las %1$s</string>
     <string name="block_releases_date">Se libera el %1$s a las %2$s</string>
+    <string name="block_no_release">No se libera en la próxima semana</string>
     <string name="block_home">Volver al inicio</string>
     <string name="settings_service_off">El servicio de control está desactivado: no se bloquea nada.</string>
     <string name="settings_service_restricted_hint">Como la app no viene de la Play Store, primero permití la "configuración restringida" desde la info de la app (menú de tres puntos) y después activá el servicio.</string>
