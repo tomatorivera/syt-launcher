@@ -21,15 +21,12 @@ class TestSytApplication : SytApplication() {
     }
 
     // Robolectric's synthetic nodes are not sealed, so the platform's search by view id can't run on them.
-    override val chromeAddressBar: ChromeAddressBar by lazy {
-        object : ChromeAddressBar() {
-            override fun findById(root: AccessibilityNodeInfo, id: String): List<AccessibilityNodeInfo> =
-                (listOf(root) + descendants(root)).filter { it.viewIdResourceName == id }
-
-            private fun descendants(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
-                (0 until node.childCount).mapNotNull(node::getChild).flatMap { listOf(it) + descendants(it) }
-        }
+    override val chromeNodeSearch: (AccessibilityNodeInfo, String) -> List<AccessibilityNodeInfo> = { root, id ->
+        (listOf(root) + descendants(root)).filter { it.viewIdResourceName == id }
     }
+
+    private fun descendants(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
+        (0 until node.childCount).mapNotNull(node::getChild).flatMap { listOf(it) + descendants(it) }
 
     override val installedApps: InstalledApps = InstalledApps { FAKE_APPS }
 

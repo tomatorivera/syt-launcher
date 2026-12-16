@@ -1,6 +1,7 @@
 package tomatorivera.syt.launcher
 
 import android.app.Application
+import android.view.accessibility.AccessibilityNodeInfo
 import android.content.Context
 import java.io.File
 import java.time.Clock
@@ -62,7 +63,10 @@ open class SytApplication : Application() {
 
     val doNotDisturb: DoNotDisturb by lazy { DoNotDisturb(this) }
 
-    open val chromeAddressBar: ChromeAddressBar by lazy { ChromeAddressBar() }
+    /** How the nodes of Chrome's window are searched; the tests replace it, as they do [installedApps]. */
+    open val chromeNodeSearch: (AccessibilityNodeInfo, String) -> List<AccessibilityNodeInfo> = ChromeAddressBar.PLATFORM_FIND_BY_ID
+
+    val chromeAddressBar: ChromeAddressBar by lazy { ChromeAddressBar(chromeNodeSearch) }
 
     open val installedApps: InstalledApps by lazy { LauncherInstalledApps(this) }
 

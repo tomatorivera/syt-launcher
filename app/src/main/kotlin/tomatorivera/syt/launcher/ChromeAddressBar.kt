@@ -10,7 +10,9 @@ import android.view.accessibility.AccessibilityNodeInfo
  * Chrome's own ids are the part that can break with an update (docs/SRS-launcher.md §10): the bar is looked up by its id,
  * and if that fails, as the editable field inside the top toolbar.
  */
-open class ChromeAddressBar {
+class ChromeAddressBar(
+    private val findById: (AccessibilityNodeInfo, String) -> List<AccessibilityNodeInfo> = PLATFORM_FIND_BY_ID,
+) {
     /** What a read found. */
     sealed interface Reading {
         /** Neither way of looking found the bar. */
@@ -38,10 +40,6 @@ open class ChromeAddressBar {
         }
     }
 
-    /** The nodes under [root] with the view id [id]; open so that tests, whose nodes can't be searched, can walk the tree. */
-    protected open fun findById(root: AccessibilityNodeInfo, id: String): List<AccessibilityNodeInfo> =
-        root.findAccessibilityNodeInfosByViewId(id)
-
     private fun byViewId(root: AccessibilityNodeInfo): AccessibilityNodeInfo? =
         findById(root, URL_BAR_ID).firstOrNull()
 
@@ -60,6 +58,13 @@ open class ChromeAddressBar {
 
     companion object {
         const val CHROME_PACKAGE = "com.android.chrome"
+
+        /** Whether [packageName] is Chrome, the only browser whose sites are controlled. */
+        fun isChrome(packageName: CharSequence?): Boolean = packageName?.toString() == CHROME_PACKAGE
+
+        /** The search by view id of the platform; tests, whose synthetic nodes can't be searched, pass another. */
+        val PLATFORM_FIND_BY_ID: (AccessibilityNodeInfo, String) -> List<AccessibilityNodeInfo> =
+            { root, id -> root.findAccessibilityNodeInfosByViewId(id) }
         private const val URL_BAR_ID = "$CHROME_PACKAGE:id/url_bar"
         private const val TOOLBAR_ID = "$CHROME_PACKAGE:id/toolbar"
     }

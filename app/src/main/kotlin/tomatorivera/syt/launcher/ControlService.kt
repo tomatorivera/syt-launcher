@@ -30,7 +30,6 @@ import tomatorivera.syt.launcher.rules.BlockedAttempt
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.evaluate
-import tomatorivera.syt.launcher.rules.hostOfAddressBarText
 import tomatorivera.syt.launcher.rules.rulesWithEssentialTargets
 
 /**
@@ -71,12 +70,7 @@ class ControlService : AccessibilityService() {
     private var foregroundPackage: String? = null
     private var foregroundKnown = false
 
-    // The host Chrome showed the last time its address bar was read, to evaluate only when it changes. It is only
-    // kept in memory, and it is never logged or stored (RF-64). Same thread as the above.
-    private var chromeHost: String? = null
-
-    // Whether the missing address bar was already warned about since the service connected.
-    private var warnedAboutAddressBar = false
+    private val chromeSites by lazy { ChromeSiteWatcher(app.chromeAddressBar) }
 
     /** What the service has loaded so far; it reads the rules in the background after connecting. */
     internal val loadedRestrictions: Restrictions get() = restrictions
@@ -161,8 +155,7 @@ class ControlService : AccessibilityService() {
         if (!isActivity(ComponentName(packageName, className))) return
 
         setForeground(packageName)
-        // Chrome comes back showing whatever site it had, which has to be looked at again.
-        chromeHost = null
+        chromeSites.forgetHost()
         evaluateForeground(packageName, event.eventTime, forceSite = true)
     }
 
@@ -171,54 +164,30 @@ class ControlService : AccessibilityService() {
      * package are dropped at once, without touching the node tree.
      */
     private fun onContentChanged(event: AccessibilityEvent) {
-        if (event.packageName?.toString() != ChromeAddressBar.CHROME_PACKAGE) return
-        if (blockedPackage == ChromeAddressBar.CHROME_PACKAGE) return
+        if (!ChromeAddressBar.isChrome(event.packageName)) return
+        if (ChromeAddressBar.isChrome(blockedPackage)) return
         if (!foregroundKnown) resolveForeground()
-        if (foregroundPackage != ChromeAddressBar.CHROME_PACKAGE) return
+        if (!ChromeAddressBar.isChrome(foregroundPackage)) return
         evaluateSite(event.eventTime, force = false)
     }
 
     /** Evaluates the app, and if it is Chrome and the app isn't blocked, the site it shows. */
     private fun evaluateForeground(packageName: String, eventUptimeMillis: Long, forceSite: Boolean) {
-        if (evaluateTarget(Target.App(packageName), Target.App(packageName), eventUptimeMillis)) return
-        if (packageName == ChromeAddressBar.CHROME_PACKAGE) evaluateSite(eventUptimeMillis, forceSite)
+        if (evaluateTarget(Target.App(packageName), eventUptimeMillis)) return
+        if (ChromeAddressBar.isChrome(packageName)) evaluateSite(eventUptimeMillis, forceSite)
     }
 
     /**
-     * Reads Chrome's address bar and evaluates the site it shows. Without any site as a target there is nothing to
-     * look for, so the tree isn't read. Nothing is evaluated while the user is typing in the bar, nor when the host is
-     * the same as the last time (unless [force]: the rules or the time may have changed under it).
+     * Evaluates the site Chrome shows. Without any site as a target there is nothing to look for, so the tree isn't
+     * read. A host that is not a target is dropped by [evaluateTarget], unlogged and unstored (RF-64).
      */
     private fun evaluateSite(eventUptimeMillis: Long, force: Boolean) {
         if (restrictions.domains.isEmpty()) return
         val root = rootInActiveWindow ?: return
         // The active window is not Chrome's when something else (a dialog, the block screen) is on top of it.
-        if (root.packageName?.toString() != ChromeAddressBar.CHROME_PACKAGE) return
-        when (val reading = app.chromeAddressBar.read(root)) {
-            ChromeAddressBar.Reading.NotFound -> warnAboutMissingAddressBar()
-            ChromeAddressBar.Reading.Typing -> Unit
-            is ChromeAddressBar.Reading.Address -> {
-                val host = reading.text?.let(::hostOfAddressBarText)
-                if (host == chromeHost && !force) return
-                chromeHost = host
-                if (host != null) evaluateHost(host, eventUptimeMillis)
-            }
-        }
-    }
-
-    private fun warnAboutMissingAddressBar() {
-        if (warnedAboutAddressBar) return
-        warnedAboutAddressBar = true
-        log.warn(LogComponent.Accessibility, "Chrome is in the foreground but its address bar was not found")
-    }
-
-    /**
-     * Evaluates [host], which only goes any further when it is covered by a target domain, and from then on only that
-     * domain is named: a host that is not a target is dropped here, unlogged and unstored (RF-64).
-     */
-    private fun evaluateHost(host: String, eventUptimeMillis: Long) {
-        val domain = restrictions.domainCovering(host) ?: return
-        evaluateTarget(Target.Domain(host), domain, eventUptimeMillis)
+        if (!ChromeAddressBar.isChrome(root.packageName)) return
+        val host = chromeSites.hostToEvaluate(root, force) ?: return
+        evaluateTarget(Target.Domain(host), eventUptimeMillis)
     }
 
     private fun setForeground(packageName: String?) {
@@ -262,11 +231,15 @@ class ControlService : AccessibilityService() {
 
     /**
      * The one place that decides, for an app or site that came to the foreground or is still there, whether to block
-     * it; true if it did. What is logged and recorded is [named]: the app, or for a site the target domain that covers
-     * the host in [target], never the host itself.
+     * it; true if it did. For a site, [target] holds the host, which is only used to find the target domain that covers
+     * it: that domain is what is logged and recorded, never the host. A host no domain covers is dropped here (RF-64).
      */
-    private fun evaluateTarget(target: Target, named: Target, eventUptimeMillis: Long): Boolean {
+    private fun evaluateTarget(target: Target, eventUptimeMillis: Long): Boolean {
         val current = restrictions
+        val named = when (target) {
+            is Target.App -> target
+            is Target.Domain -> current.domainCovering(target.name) ?: return false
+        }
         val rules = current.rulesTargeting(target)
         val manualBlocks = current.manualBlocksTargeting(target)
         if (rules.isEmpty() && manualBlocks.isEmpty()) return false
@@ -291,16 +264,20 @@ class ControlService : AccessibilityService() {
     }
 
     private fun block(named: Target, now: LocalDateTime, access: Access.Blocked, eventUptimeMillis: Long) {
+        // A site doesn't set blockedPackage: the same Chrome window may go on to another site, which the host changing
+        // tells apart.
+        val (packageName, domain) = when (named) {
+            is Target.App -> named.packageName.also { blockedPackage = it } to null
+            is Target.Domain -> ChromeAddressBar.CHROME_PACKAGE to named.name
+        }
         val request = BlockRequest(
-            packageName = (named as? Target.App)?.packageName ?: ChromeAddressBar.CHROME_PACKAGE,
+            packageName = packageName,
             causeNames = access.causes.map(::causeName),
             releasesAt = access.releasesAt,
             awaitsDoNotDisturb = access.awaitsDoNotDisturb,
             eventUptimeMillis = eventUptimeMillis,
-            domain = (named as? Target.Domain)?.name,
+            domain = domain,
         )
-        // A site doesn't set it: the same Chrome window may go on to another site, which the host changing tells apart.
-        if (named is Target.App) blockedPackage = named.packageName
         startActivity(request.toIntent(this))
         scope.launch(Dispatchers.IO) {
             try {
