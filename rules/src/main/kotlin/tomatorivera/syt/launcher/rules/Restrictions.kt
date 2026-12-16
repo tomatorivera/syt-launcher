@@ -9,8 +9,9 @@ data class Restrictions(val rules: List<Rule>, val manualBlocks: List<ManualBloc
     fun manualBlocksTargeting(target: Target): List<ManualBlock> = manualBlocks.filter { it.targets.cover(target) }
 
     /** Every domain that some rule or manual block targets. */
-    val domains: Set<Target.Domain>
-        get() = (rules.flatMap { it.targets } + manualBlocks.flatMap { it.targets }).filterIsInstance<Target.Domain>().toSet()
+    val domains: Set<Target.Domain> by lazy {
+        (rules.flatMap { it.targets } + manualBlocks.flatMap { it.targets }).filterIsInstance<Target.Domain>().toSet()
+    }
 
     /**
      * The target domain that covers [host], the most specific one when several do, or null when [host] is not the

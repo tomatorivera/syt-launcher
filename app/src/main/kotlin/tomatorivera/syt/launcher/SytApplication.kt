@@ -62,6 +62,8 @@ open class SytApplication : Application() {
 
     val doNotDisturb: DoNotDisturb by lazy { DoNotDisturb(this) }
 
+    open val chromeAddressBar: ChromeAddressBar by lazy { ChromeAddressBar() }
+
     open val installedApps: InstalledApps by lazy { LauncherInstalledApps(this) }
 
     override fun onCreate() {

@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Solo cambios de ventana. El contenido de las ventanas nunca se lee: la capacidad solo se usa para saber el
-     paquete de la ventana activa cuando el proceso se reinició y no vio ningún evento (docs/SRS-launcher.md). -->
+<!-- Cambios de ventana y de contenido. Del contenido solo se lee la barra de direcciones de Chrome (RF-39), y solo si
+     alguna regla tiene un sitio como objetivo; los eventos de contenido de otras apps se descartan sin leer nada. La
+     capacidad también sirve para saber el paquete de la ventana activa cuando el proceso se reinició y no vio ningún
+     evento (docs/SRS-launcher.md). -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFlags="flagReportViewIds"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRetrieveWindowContent="true"
     android:description="@string/control_service_description"

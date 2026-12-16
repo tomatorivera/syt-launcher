@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -34,8 +35,8 @@ import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 
 /**
- * Shown on top of a blocked app (docs/adr/0002). It only offers going back to the Android home:
- * no button skips the block, and Back does the same as that button.
+ * Shown on top of a blocked app or site (docs/adr/0002). It only offers going back to the Android home, and for a
+ * site also opening a new tab in Chrome: no button skips the block, and Back does the same as going home.
  */
 class BlockScreenActivity : ComponentActivity() {
     private var request by mutableStateOf<BlockRequest?>(null)
@@ -54,7 +55,7 @@ class BlockScreenActivity : ComponentActivity() {
         val now = sytApplication.clock
         setContent {
             SytTheme {
-                request?.let { BlockScreen(appLabel, it, LocalDateTime.now(now), onHome = ::goHome) }
+                request?.let { BlockScreen(appLabel, it, LocalDateTime.now(now), onHome = ::goHome, onNewTab = ::openNewTab) }
             }
         }
     }
@@ -74,7 +75,7 @@ class BlockScreenActivity : ComponentActivity() {
             return
         }
         request = shown
-        appLabel = labelOf(shown.packageName)
+        appLabel = shown.domain ?: labelOf(shown.packageName)
         logLatencyAtNextFrame(shown)
     }
 
@@ -98,7 +99,7 @@ class BlockScreenActivity : ComponentActivity() {
                 val latency = SystemClock.uptimeMillis() - shown.eventUptimeMillis
                 DiagnosticLog.current.info(
                     LogComponent.BlockScreen,
-                    "Block screen shown for ${shown.packageName} in $latency ms",
+                    "Block screen shown for ${shown.domain?.let { "site $it" } ?: shown.packageName} in $latency ms",
                 )
                 // A listener can't be removed while the draw is dispatching.
                 view.post { view.viewTreeObserver.removeOnDrawListener(this) }
@@ -109,6 +110,17 @@ class BlockScreenActivity : ComponentActivity() {
         view.invalidate()
     }
 
+    /** Opens a new tab in Chrome, which leaves the blocked site behind, and closes this screen. */
+    private fun openNewTab() {
+        try {
+            startActivity(chromeNewTabIntent())
+        } catch (e: ActivityNotFoundException) {
+            DiagnosticLog.current.error(LogComponent.BlockScreen, "Could not open a new tab in Chrome", e)
+            return
+        }
+        finish()
+    }
+
     private fun goHome() {
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
@@ -116,15 +128,19 @@ class BlockScreenActivity : ComponentActivity() {
 }
 
 @Composable
-private fun BlockScreen(appLabel: String, request: BlockRequest, now: LocalDateTime, onHome: () -> Unit) {
+private fun BlockScreen(appLabel: String, request: BlockRequest, now: LocalDateTime, onHome: () -> Unit, onNewTab: () -> Unit) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.safeDrawingPadding().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         ) {
-            Text(stringResource(R.string.block_title, appLabel), style = MaterialTheme.typography.headlineMedium)
+            val title = if (request.domain != null) R.string.block_title_site else R.string.block_title
+            Text(stringResource(title, appLabel), style = MaterialTheme.typography.headlineMedium)
             Text(stringResource(R.string.block_cause, request.causeNames.joinToString(", ")))
             Text(releaseText(request.releasesAt, request.awaitsDoNotDisturb, now))
+            if (request.domain != null) {
+                Button(onClick = onNewTab, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.block_open_new_tab)) }
+            }
             Button(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.block_home)) }
         }
     }

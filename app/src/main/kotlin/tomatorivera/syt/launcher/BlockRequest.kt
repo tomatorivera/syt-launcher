@@ -6,6 +6,7 @@ import java.time.LocalDateTime
 
 /** What the block screen needs to show, carried in the intent that opens it. */
 data class BlockRequest(
+    /** The blocked app; for a site, the browser it was opened in. */
     val packageName: String,
     val causeNames: List<String>,
     /** Null when the target is not released within the next week. */
@@ -14,6 +15,8 @@ data class BlockRequest(
     val awaitsDoNotDisturb: Boolean,
     /** `uptimeMillis` of the accessibility event that triggered the block, to measure how long showing it took. */
     val eventUptimeMillis: Long,
+    /** The target domain when what is blocked is a site, which is what the screen names; null for an app. */
+    val domain: String? = null,
 ) {
     fun toIntent(context: Context): Intent =
         Intent(context, BlockScreenActivity::class.java)
@@ -23,6 +26,7 @@ data class BlockRequest(
             .putExtra(EXTRA_RELEASES_AT, releasesAt?.toString())
             .putExtra(EXTRA_AWAITS_DND, awaitsDoNotDisturb)
             .putExtra(EXTRA_EVENT_UPTIME, eventUptimeMillis)
+            .putExtra(EXTRA_DOMAIN, domain)
 
     companion object {
         private const val EXTRA_PACKAGE = "package"
@@ -30,6 +34,7 @@ data class BlockRequest(
         private const val EXTRA_RELEASES_AT = "releases_at"
         private const val EXTRA_AWAITS_DND = "awaits_dnd"
         private const val EXTRA_EVENT_UPTIME = "event_uptime"
+        private const val EXTRA_DOMAIN = "domain"
 
         /** The request carried by [intent], or null if it is incomplete. */
         fun from(intent: Intent): BlockRequest? {
@@ -41,6 +46,7 @@ data class BlockRequest(
                 releasesAt = releasesAt,
                 awaitsDoNotDisturb = intent.getBooleanExtra(EXTRA_AWAITS_DND, false),
                 eventUptimeMillis = intent.getLongExtra(EXTRA_EVENT_UPTIME, 0L),
+                domain = intent.getStringExtra(EXTRA_DOMAIN),
             )
         }
     }

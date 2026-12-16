@@ -95,6 +95,12 @@ adb shell am broadcast -a tomatorivera.syt.launcher.ADD_RULE -p tomatorivera.syt
     --es rule "'Sitios;com.google.android.youtube,site:youtube.com;00:00-23:59'"
 ```
 
+Abrir una URL en Chrome (en el celular, para probar el bloqueo de sitios; `-a ...VIEW` con el paquete de Chrome, y el link se abre en la pestaña actual):
+
+```bash
+adb shell am start -a android.intent.action.VIEW -d https://m.youtube.com com.android.chrome
+```
+
 Borrar todas las reglas:
 
 ```bash
