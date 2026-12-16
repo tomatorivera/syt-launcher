@@ -39,6 +39,8 @@ data class ReportData(
     val rules: RulesSummary,
     /** The packages that can never be blocked, as detected now. They are apps, not targets of the user's rules. */
     val essentialPackages: Set<String>,
+    /** The end of each manual block in progress; nothing about which apps they block. */
+    val manualBlockEnds: List<LocalDateTime>,
     val lastCrash: String?,
     val logLines: List<String>,
     val fullLog: Boolean,
@@ -73,6 +75,7 @@ fun buildReport(data: ReportData): String {
         appendLine("Modo detallado: ${if (data.verbose) "sí" else "no"}")
         appendLine("Reglas: ${data.rules.total} (${data.rules.active} activas)")
         data.rules.countsByType.toSortedMap().forEach { (type, count) -> appendLine("  ${type.name}: $count") }
+        appendLine("Bloqueos manuales en curso: ${data.manualBlockEnds.size}" + manualBlockEndsText(data.manualBlockEnds))
         appendLine("Apps esenciales: ${data.essentialPackages.sorted().joinToString().ifEmpty { "ninguna" }}")
         appendLine("Próxima reevaluación: ${data.nextReevaluation ?: "ninguna"}")
         appendLine()
@@ -84,3 +87,6 @@ fun buildReport(data: ReportData): String {
         data.logLines.forEach { appendLine(it) }
     }
 }
+
+private fun manualBlockEndsText(ends: List<LocalDateTime>): String =
+    if (ends.isEmpty()) "" else " (hasta ${ends.sorted().joinToString()})"

@@ -87,7 +87,7 @@ class ControlServiceTest {
         assertEquals(BlockScreenActivity::class.java.name, intent?.component?.className)
         val request = BlockRequest.from(intent ?: return)
         assertEquals(INSTAGRAM, request?.packageName)
-        assertEquals(listOf("Work"), request?.ruleNames)
+        assertEquals(listOf("Work"), request?.causeNames)
         assertEquals(LocalDateTime.of(2026, 12, 15, 17, 0), request?.releasesAt)
         val expected = BlockedAttempt(
             Target.App(INSTAGRAM),
@@ -113,7 +113,7 @@ class ControlServiceTest {
 
         val request = openedBlockScreen(INSTAGRAM)?.let(BlockRequest::from)
 
-        assertEquals(listOf("Lunch"), request?.ruleNames)
+        assertEquals(listOf("Lunch"), request?.causeNames)
         assertEquals(LocalDateTime.of(2026, 12, 15, 13, 0), request?.releasesAt)
     }
 

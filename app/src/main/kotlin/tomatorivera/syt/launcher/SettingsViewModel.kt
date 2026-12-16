@@ -9,13 +9,13 @@ import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
@@ -23,6 +23,7 @@ import tomatorivera.syt.launcher.diagnostics.ReportData
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
 import tomatorivera.syt.launcher.diagnostics.buildReport
 import tomatorivera.syt.launcher.diagnostics.summarize
+import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
 
 /** State of the Settings screen. It decides nothing: it shows the log's state and forwards the user's actions. */
@@ -30,7 +31,7 @@ class SettingsViewModel(
     private val log: DiagnosticLog,
     private val appInfo: AppInfo,
     private val reportFiles: ReportFiles,
-    private val rules: RuleRepository,
+    private val restrictionsFlow: Flow<Restrictions>,
     private val alarms: AlarmScheduler,
     private val essentialApps: EssentialApps,
     private val isControlServiceEnabled: () -> Boolean,
@@ -83,7 +84,7 @@ class SettingsViewModel(
         message = null
         viewModelScope.launch {
             val full = includeFullLog
-            val restrictions = rules.restrictions.first()
+            val restrictions = restrictionsFlow.first()
             val summary = summarize(restrictions.rules)
             val nextReevaluation = alarms.nextReevaluation(restrictions)
             val serviceActive = isControlServiceEnabled()
@@ -98,6 +99,7 @@ class SettingsViewModel(
                         batteryOptimizationIgnored = isIgnoringBatteryOptimizations(),
                         nextReevaluation = nextReevaluation,
                         rules = summary,
+                        manualBlockEnds = restrictions.manualBlocks.map { it.end },
                         essentialPackages = essentials.filterIsInstance<Target.App>().map { it.packageName }.toSet(),
                         lastCrash = log.readLastCrash(),
                         logLines = if (full) log.readAllLines() else log.readLastLines(REPORT_LINES),

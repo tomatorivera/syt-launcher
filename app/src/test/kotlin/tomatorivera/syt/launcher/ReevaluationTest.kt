@@ -100,7 +100,7 @@ class ReevaluationTest {
 
         val request = startedBlockScreen()
         assertEquals(INSTAGRAM, request?.packageName)
-        assertEquals(listOf("Morning"), request?.ruleNames)
+        assertEquals(listOf("Morning"), request?.causeNames)
     }
 
     @Test

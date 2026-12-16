@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
+import tomatorivera.syt.launcher.rules.ManualBlock
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.SlotRule
 
@@ -66,7 +67,7 @@ class SettingsActivity : ComponentActivity() {
                     log = DiagnosticLog.current,
                     appInfo = currentAppInfo(),
                     reportFiles = ReportFiles(File(cacheDir, ReportFiles.DIRECTORY_NAME), Clock.systemDefaultZone()),
-                    rules = sytApplication.ruleRepository,
+                    restrictionsFlow = sytApplication.restrictions,
                     alarms = sytApplication.alarmScheduler,
                     essentialApps = sytApplication.essentialApps,
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
@@ -82,6 +83,12 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    private val manualBlocksViewModel: ManualBlocksViewModel by viewModels {
+        viewModelFactory {
+            initializer { ManualBlocksViewModel(sytApplication.manualBlockRepository, sytApplication.installedApps, sytApplication.clock) }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -93,9 +100,11 @@ class SettingsActivity : ComponentActivity() {
                 SettingsScreen(
                     viewModel,
                     rulesViewModel,
+                    manualBlocksViewModel,
                     onCopy = ::copyReport,
                     onShare = viewModel::shareReport,
                     onEditRule = ::editRule,
+                    onEditManualBlock = ::editManualBlock,
                     onOpenAppInfo = ::openAppInfo,
                     onOpenAccessibility = ::openAccessibilitySettings,
                     onRequestBatteryExclusion = ::requestBatteryExclusion,
@@ -127,6 +136,10 @@ class SettingsActivity : ComponentActivity() {
 
     private fun editRule(id: Long) {
         startActivity(Intent(this, RuleEditorActivity::class.java).putExtra(RuleEditorActivity.EXTRA_RULE_ID, id))
+    }
+
+    private fun editManualBlock(id: Long) {
+        startActivity(Intent(this, ManualBlockActivity::class.java).putExtra(ManualBlockActivity.EXTRA_BLOCK_ID, id))
     }
 
     private fun currentAppInfo() = AppInfo(
@@ -173,9 +186,11 @@ class SettingsActivity : ComponentActivity() {
 private fun SettingsScreen(
     viewModel: SettingsViewModel,
     rulesViewModel: RulesViewModel,
+    manualBlocksViewModel: ManualBlocksViewModel,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     onEditRule: (Long) -> Unit,
+    onEditManualBlock: (Long) -> Unit,
     onOpenAppInfo: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onRequestBatteryExclusion: () -> Unit,
@@ -208,6 +223,7 @@ private fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
             )
             RulesSection(rulesViewModel, onEditRule)
+            ManualBlocksSection(manualBlocksViewModel, onEditManualBlock)
             Text(
                 text = stringResource(R.string.settings_diagnostics),
                 style = MaterialTheme.typography.titleMedium,
@@ -330,6 +346,30 @@ private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) 
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.settings_cancel)) } },
         )
     }
+}
+
+/** The manual blocks in progress, each with its end and a way to extend it (never to cancel it), and the way to start one. */
+@Composable
+private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, onEdit: (Long) -> Unit) {
+    val blocks by viewModel.manualBlocks.collectAsState()
+    val resources = LocalResources.current
+    Text(
+        text = stringResource(R.string.settings_manual_blocks),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(top = 12.dp),
+    )
+    val loaded = blocks.orEmpty()
+    if (loaded.isEmpty()) Text(stringResource(R.string.settings_manual_blocks_empty))
+    loaded.forEach { block ->
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(block.targets.map { viewModel.labels[it.id] ?: it.id }.sorted().joinToString())
+                Text(untilText(block.end, viewModel.isToday(block.end), resources), style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = { onEdit(block.id) }) { Text(stringResource(R.string.settings_extend_manual_block)) }
+        }
+    }
+    OutlinedButton(onClick = { onEdit(ManualBlock.NEW_ID) }) { Text(stringResource(R.string.settings_new_manual_block)) }
 }
 
 /** Warns that the control service is off, so nothing is being blocked. */

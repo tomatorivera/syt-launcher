@@ -50,7 +50,7 @@ class BlockScreenTest {
     fun showsTheTargetTheCausesAndWhenItIsReleased() {
         ActivityScenario.launch<BlockScreenActivity>(intent(LocalDateTime.of(2026, 12, 15, 17, 0))).use {
             compose.onNodeWithText("Instagram está bloqueada").assertIsDisplayed()
-            compose.onNodeWithText("Regla: Night, Work").assertIsDisplayed()
+            compose.onNodeWithText("Causa: Night, Work").assertIsDisplayed()
             compose.onNodeWithText("Se libera a las 17:00").assertIsDisplayed()
         }
     }

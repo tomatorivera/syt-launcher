@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteException
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.inputmethod.InputMethodManager
@@ -23,6 +25,7 @@ import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.Access
+import tomatorivera.syt.launcher.rules.BlockCause
 import tomatorivera.syt.launcher.rules.BlockedAttempt
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
@@ -56,6 +59,8 @@ class ControlService : AccessibilityService() {
         }
     }
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     private val log get() = DiagnosticLog.current
     private val app get() = sytApplication
 
@@ -74,9 +79,12 @@ class ControlService : AccessibilityService() {
         registerEssentialsReceivers()
         scope.launch {
             refreshEssentials()
-            app.ruleRepository.restrictions.collect {
+            app.restrictions.collect {
                 warnAboutEssentialTargets(it)
+                val manualBlocksChanged = it.manualBlocks != restrictions.manualBlocks
                 restrictions = it
+                // A manual block starts the moment it is created, and no window event announces that.
+                if (manualBlocksChanged) mainHandler.post(::reevaluateForeground)
             }
         }
         scope.launch { app.alarmScheduler.reschedule(RescheduleReason.ServiceConnected) }
@@ -173,13 +181,15 @@ class ControlService : AccessibilityService() {
         val target = Target.App(packageName)
         val current = restrictions
         val rules = current.rulesTargeting(target)
-        if (rules.isEmpty()) return
+        val manualBlocks = current.manualBlocksTargeting(target)
+        if (rules.isEmpty() && manualBlocks.isEmpty()) return
         val now = LocalDateTime.now(app.clock)
         val ruleIds = rules.joinToString { it.id.toString() }
+        val manualIds = manualBlocks.joinToString { it.id.toString() }
         when (val access = evaluate(current, target, now, app.essentialApps.targets)) {
-            Access.Allowed -> log.debug(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds]: allowed")
+            Access.Allowed -> log.debug(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds] and manual blocks [$manualIds]: allowed")
             is Access.Blocked -> {
-                log.info(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds]: blocked until ${access.releasesAt ?: "no release this week"}")
+                log.info(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds] and manual blocks [$manualIds]: blocked until ${access.releasesAt ?: "no release this week"}")
                 block(target, now, access, eventUptimeMillis)
             }
         }
@@ -188,7 +198,7 @@ class ControlService : AccessibilityService() {
     private fun block(target: Target.App, now: LocalDateTime, access: Access.Blocked, eventUptimeMillis: Long) {
         val request = BlockRequest(
             packageName = target.packageName,
-            ruleNames = access.causes.map { it.name },
+            causeNames = access.causes.map(::causeName),
             releasesAt = access.releasesAt,
             eventUptimeMillis = eventUptimeMillis,
         )
@@ -202,6 +212,13 @@ class ControlService : AccessibilityService() {
             }
         }
     }
+
+    /** What the block screen says for [cause]. */
+    private fun causeName(cause: BlockCause): String =
+        when (cause) {
+            is BlockCause.ByRule -> cause.name
+            is BlockCause.ByManualBlock -> getString(R.string.cause_manual_block)
+        }
 
     /** syt itself, in both builds. */
     private fun isOwnPackage(packageName: String): Boolean {

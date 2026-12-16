@@ -4,15 +4,20 @@ import android.app.Application
 import android.content.Context
 import java.io.File
 import java.time.Clock
+import java.time.LocalDateTime
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import tomatorivera.syt.launcher.data.BlockedAttemptRepository
 import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.LauncherInstalledApps
+import tomatorivera.syt.launcher.data.ManualBlockRepository
 import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.data.SytDatabase
 import tomatorivera.syt.launcher.diagnostics.CrashHandler
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.Restrictions
 
 /** The app's single typed access point, for anything that has a [Context]. */
 val Context.sytApplication: SytApplication get() = applicationContext as SytApplication
@@ -26,8 +31,22 @@ open class SytApplication : Application() {
         RuleRepository(database.ruleDao()) { alarmScheduler.reschedule(RescheduleReason.RulesChanged) }
     }
 
+    val manualBlockRepository: ManualBlockRepository by lazy {
+        ManualBlockRepository(database.manualBlockDao()) { alarmScheduler.reschedule(RescheduleReason.ManualBlockChanged) }
+    }
+
+    /** What the engine evaluates: the rules and the manual blocks, again after every change to either. */
+    val restrictions: Flow<Restrictions> by lazy {
+        combine(ruleRepository.rules, manualBlockRepository.manualBlocks, ::Restrictions)
+    }
+
+    // The ended manual blocks are deleted whenever the alarm is set again, which happens when the alarm for their end
+    // fires, when the phone restarts and when the control service connects.
     val alarmScheduler: AlarmScheduler by lazy {
-        AlarmScheduler(this, clock) { ruleRepository.restrictions.first() }
+        AlarmScheduler(this, clock) {
+            manualBlockRepository.deleteEnded(LocalDateTime.now(clock))
+            restrictions.first()
+        }
     }
 
     /** The control service while it is connected, for whatever needs to ask it to look at the foreground app again. */

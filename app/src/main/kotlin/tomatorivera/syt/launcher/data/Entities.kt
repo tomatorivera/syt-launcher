@@ -62,4 +62,36 @@ data class BlockedAttemptCauseEntity(val attemptId: Long, val ruleId: Long, val 
 data class BlockedAttemptWithCauses(
     @Embedded val attempt: BlockedAttemptEntity,
     @Relation(parentColumn = "id", entityColumn = "attemptId") val causes: List<BlockedAttemptCauseEntity>,
+    @Relation(parentColumn = "id", entityColumn = "attemptId") val manualCauses: List<BlockedAttemptManualCauseEntity>,
 )
+
+/** A manual block. [start] and [end] are local dates and times in ISO-8601. */
+@Entity(tableName = "manual_blocks")
+data class ManualBlockEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val start: String,
+    val end: String,
+)
+
+@Entity(
+    tableName = "manual_block_targets",
+    primaryKeys = ["manualBlockId", "packageName"],
+    foreignKeys = [ForeignKey(ManualBlockEntity::class, ["id"], ["manualBlockId"], onDelete = ForeignKey.CASCADE)],
+)
+data class ManualBlockTargetEntity(val manualBlockId: Long, val packageName: String)
+
+data class ManualBlockWithTargets(
+    @Embedded val block: ManualBlockEntity,
+    @Relation(parentColumn = "id", entityColumn = "manualBlockId") val targets: List<ManualBlockTargetEntity>,
+)
+
+/**
+ * A manual block that caused an attempt. It keeps the end, because the block is deleted once it ends, so it has no
+ * foreign key to it.
+ */
+@Entity(
+    tableName = "blocked_attempt_manual_causes",
+    primaryKeys = ["attemptId", "manualBlockId"],
+    foreignKeys = [ForeignKey(BlockedAttemptEntity::class, ["id"], ["attemptId"], onDelete = ForeignKey.CASCADE)],
+)
+data class BlockedAttemptManualCauseEntity(val attemptId: Long, val manualBlockId: Long, val end: String)

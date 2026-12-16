@@ -122,7 +122,7 @@ private fun BlockScreen(appLabel: String, request: BlockRequest, now: LocalDateT
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         ) {
             Text(stringResource(R.string.block_title, appLabel), style = MaterialTheme.typography.headlineMedium)
-            Text(stringResource(R.string.block_cause, request.ruleNames.joinToString(", ")))
+            Text(stringResource(R.string.block_cause, request.causeNames.joinToString(", ")))
             Text(releaseText(request.releasesAt, now))
             Button(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.block_home)) }
         }

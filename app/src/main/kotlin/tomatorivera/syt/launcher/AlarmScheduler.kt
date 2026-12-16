@@ -17,6 +17,7 @@ import tomatorivera.syt.launcher.rules.nextChange
 /** Why the alarm is being set again, for the log. */
 enum class RescheduleReason(val text: String) {
     RulesChanged("the rules changed"),
+    ManualBlockChanged("a manual block changed"),
     ServiceConnected("the control service connected"),
     AlarmFired("the alarm fired"),
     Boot("the phone restarted"),
@@ -26,7 +27,7 @@ enum class RescheduleReason(val text: String) {
 }
 
 /**
- * Keeps a single exact alarm set for the next instant at which some rule starts or ends a slot ([nextChange]),
+ * Keeps a single exact alarm set for the next instant at which some rule starts or ends a slot or a manual block starts or ends ([nextChange]),
  * so the control service wakes up exactly then instead of polling. [currentRestrictions] reads what is stored.
  */
 class AlarmScheduler(
@@ -62,7 +63,7 @@ class AlarmScheduler(
         val next = nextReevaluation(restrictions)
         if (next == null) {
             alarmManager.cancel(pendingIntent())
-            log.info(LogComponent.Alarms, "No alarm set because ${reason.text}: no active rule has a slot")
+            log.info(LogComponent.Alarms, "No alarm set because ${reason.text}: nothing starts or ends")
             return
         }
         val triggerAt = next.atZone(clock.zone).toInstant().toEpochMilli()

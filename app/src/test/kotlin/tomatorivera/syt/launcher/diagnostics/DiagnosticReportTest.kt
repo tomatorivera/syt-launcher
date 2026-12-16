@@ -34,6 +34,7 @@ class DiagnosticReportTest {
         nextReevaluation: LocalDateTime? = null,
         rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
         essentialPackages: Set<String> = emptySet(),
+        manualBlockEnds: List<LocalDateTime> = emptyList(),
     ) = buildReport(
         ReportData(
             info,
@@ -44,6 +45,7 @@ class DiagnosticReportTest {
             nextReevaluation = nextReevaluation,
             rules = rules,
             essentialPackages = essentialPackages,
+            manualBlockEnds = manualBlockEnds,
             lastCrash = lastCrash,
             logLines = lines,
             fullLog = fullLog,
@@ -135,5 +137,17 @@ class DiagnosticReportTest {
         val text = report(essentialPackages = setOf("com.b.phone", "com.a.home"))
 
         assertTrue(text.contains("Apps esenciales: com.a.home, com.b.phone"))
+    }
+
+    @Test
+    fun countsTheManualBlocksInProgressWithTheirEndsAndNoAppNames() {
+        val text = report(manualBlockEnds = listOf(LocalDateTime.of(2026, 12, 15, 18, 0), LocalDateTime.of(2026, 12, 16, 9, 30)))
+
+        assertTrue(text.contains("Bloqueos manuales en curso: 2 (hasta 2026-12-15T18:00, 2026-12-16T09:30)"))
+    }
+
+    @Test
+    fun saysWhenThereAreNoManualBlocks() {
+        assertTrue(report().contains("Bloqueos manuales en curso: 0"))
     }
 }

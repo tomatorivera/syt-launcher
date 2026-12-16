@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.BlockDuringRule
-import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
 import tomatorivera.syt.launcher.rules.SlotRule
@@ -14,14 +13,11 @@ import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.TimeSlot
 
 /**
- * Stores the rules and exposes them as domain objects. Writing to it updates [restrictions] and [rules],
+ * Stores the rules and exposes them as domain objects. Writing to it updates [rules],
  * and then calls [onChanged], so whatever depends on the rules (the next alarm) follows every change.
  */
 class RuleRepository(private val dao: RuleDao, private val onChanged: suspend () -> Unit) {
     val rules: Flow<List<Rule>> = dao.observeAll().map { rows -> rows.map(::toRule) }
-
-    /** What the engine evaluates; emits again after every save. */
-    val restrictions: Flow<Restrictions> = rules.map(::Restrictions)
 
     suspend fun get(id: Long): Rule? = dao.get(id)?.let(::toRule)
 
