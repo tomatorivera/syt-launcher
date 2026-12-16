@@ -21,7 +21,12 @@ class EssentialApps(private val context: Context) {
     var targets: Set<Target> = ownTargets()
         private set
 
-    /** Reads the essential packages from the system, keeps them and returns them. Call it off the main thread. */
+    /**
+     * Reads the essential packages from the system, keeps them and returns them. Call it off the main thread. It is
+     * synchronized because several refreshes can run at once (connecting, unlocking, a package change): without it, one
+     * that read the system earlier could store its result after a later one and leave the older set.
+     */
+    @Synchronized
     fun refresh(): Set<Target> {
         val packages = buildSet {
             addAll(ownPackages())
