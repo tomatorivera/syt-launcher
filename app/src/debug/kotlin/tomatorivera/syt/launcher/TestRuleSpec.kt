@@ -66,3 +66,15 @@ private val DAY_NAMES = mapOf(
 private const val MIN_PARTS = 3
 private const val TYPE_BLOCK = "block"
 private const val TYPE_ALLOW = "allow"
+
+/** A manual block as the test command gives it: the [targets] and the [minutes] from now until it ends. */
+data class TestManualBlock(val targets: Set<Target>, val minutes: Long)
+
+/** Parses a test manual block from `package,package;minutes`. Returns null if the text doesn't have that shape. */
+fun parseTestManualBlock(spec: String): TestManualBlock? {
+    val parts = spec.split(';')
+    if (parts.size != 2) return null
+    val targets = parts[0].split(',').map(String::trim).filter(String::isNotEmpty).map { Target.App(it) }.toSet()
+    val minutes = parts[1].trim().toLongOrNull() ?: return null
+    return TestManualBlock(targets, minutes)
+}

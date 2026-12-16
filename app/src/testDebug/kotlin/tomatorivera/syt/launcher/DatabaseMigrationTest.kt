@@ -40,6 +40,23 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migratingFrom2To3KeepsTheDataAndAddsTheManualBlocks() {
+        helper.createDatabase(DATABASE, 2).use { db ->
+            db.execSQL("INSERT INTO rules (id, name, type, isActive) VALUES (1, 'Night', 'block_during', 1)")
+            db.execSQL("INSERT INTO blocked_attempts (id, packageName, at) VALUES (1, 'com.instagram.android', '2026-12-15T10:00')")
+            db.execSQL("INSERT INTO blocked_attempt_causes (attemptId, ruleId, ruleName) VALUES (1, 1, 'Night')")
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 3, true).use { db ->
+            db.query("SELECT name FROM rules").use { assertEquals(1, it.count) }
+            db.query("SELECT ruleName FROM blocked_attempt_causes").use { assertEquals(1, it.count) }
+            db.execSQL("INSERT INTO manual_blocks (id, start, end) VALUES (1, '2026-12-15T10:00', '2026-12-15T18:00')")
+            db.execSQL("INSERT INTO manual_block_targets (manualBlockId, packageName) VALUES (1, 'com.instagram.android')")
+            db.execSQL("INSERT INTO blocked_attempt_manual_causes (attemptId, manualBlockId, end) VALUES (1, 1, '2026-12-15T18:00')")
+        }
+    }
+
     private companion object {
         const val DATABASE = "migration-test"
     }

@@ -1,28 +1,36 @@
 package tomatorivera.syt.launcher
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteException
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.inputmethod.InputMethodManager
 import android.view.accessibility.AccessibilityEvent
 import java.time.LocalDateTime
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.Access
+import tomatorivera.syt.launcher.rules.BlockCause
 import tomatorivera.syt.launcher.rules.BlockedAttempt
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.evaluate
+import tomatorivera.syt.launcher.rules.rulesWithEssentialTargets
 
 /**
  * The control service: when an app comes to the foreground and it is blocked, it opens the block screen.
@@ -42,6 +50,17 @@ class ControlService : AccessibilityService() {
 
     private val isActivityCache = HashMap<ComponentName, Boolean>()
 
+    // The rules already warned about for having an essential target, so each is warned about once.
+    private val warnedRules = ConcurrentHashMap.newKeySet<Long>()
+
+    private val essentialsChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            scope.launch { refreshEssentials() }
+        }
+    }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     private val log get() = DiagnosticLog.current
     private val app get() = sytApplication
 
@@ -57,9 +76,58 @@ class ControlService : AccessibilityService() {
     public override fun onServiceConnected() {
         super.onServiceConnected()
         app.controlService = this
-        app.ruleRepository.restrictions.onEach { restrictions = it }.launchIn(scope)
+        registerEssentialsReceivers()
+        scope.launch {
+            // The essentials come first: nothing is evaluated until the restrictions are loaded, which is after this.
+            refreshEssentials()
+            deleteEndedManualBlocks()
+            app.restrictions.collect {
+                warnAboutEssentialTargets(it)
+                val manualBlocksChanged = it.manualBlocks != restrictions.manualBlocks
+                restrictions = it
+                // A manual block starts the moment it is created, and no window event announces that.
+                if (manualBlocksChanged) mainHandler.post(::reevaluateForeground)
+            }
+        }
         scope.launch { app.alarmScheduler.reschedule(RescheduleReason.ServiceConnected) }
         log.info(LogComponent.Accessibility, "Control service started")
+    }
+
+    private suspend fun deleteEndedManualBlocks() {
+        try {
+            app.manualBlockRepository.deleteEnded(LocalDateTime.now(app.clock))
+        } catch (e: SQLiteException) {
+            log.error(LogComponent.Database, "Could not delete the ended manual blocks", e)
+        }
+    }
+
+    /** Reads the essential apps again, for when a default app may have changed. */
+    private fun refreshEssentials() {
+        val essentials = app.essentialApps.refresh()
+        warnAboutEssentialTargets(restrictions, essentials)
+    }
+
+    /** The rules with a target that is essential never block it; each gets one warning, with the packages. */
+    private fun warnAboutEssentialTargets(
+        current: Restrictions,
+        essentials: Set<Target> = app.essentialApps.targets,
+    ) {
+        for (rule in rulesWithEssentialTargets(current, essentials)) {
+            if (!warnedRules.add(rule.id)) continue
+            val packages = rule.targets.intersect(essentials).filterIsInstance<Target.App>().joinToString { it.packageName }
+            log.warn(LogComponent.Rules, "Rule ${rule.id} has essential targets that are never blocked: $packages")
+        }
+    }
+
+    private fun registerEssentialsReceivers() {
+        registerReceiver(essentialsChanged, IntentFilter(Intent.ACTION_USER_PRESENT), RECEIVER_NOT_EXPORTED)
+        val packages = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        }
+        registerReceiver(essentialsChanged, packages, RECEIVER_NOT_EXPORTED)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -123,13 +191,15 @@ class ControlService : AccessibilityService() {
         val target = Target.App(packageName)
         val current = restrictions
         val rules = current.rulesTargeting(target)
-        if (rules.isEmpty()) return
+        val manualBlocks = current.manualBlocksTargeting(target)
+        if (rules.isEmpty() && manualBlocks.isEmpty()) return
         val now = LocalDateTime.now(app.clock)
         val ruleIds = rules.joinToString { it.id.toString() }
-        when (val access = evaluate(current, target, now)) {
-            Access.Allowed -> log.debug(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds]: allowed")
+        val manualIds = manualBlocks.joinToString { it.id.toString() }
+        when (val access = evaluate(current, target, now, app.essentialApps.targets)) {
+            Access.Allowed -> log.debug(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds] and manual blocks [$manualIds]: allowed")
             is Access.Blocked -> {
-                log.info(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds]: blocked until ${access.releasesAt ?: "no release this week"}")
+                log.info(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds] and manual blocks [$manualIds]: blocked until ${access.releasesAt ?: "no release this week"}")
                 block(target, now, access, eventUptimeMillis)
             }
         }
@@ -138,7 +208,7 @@ class ControlService : AccessibilityService() {
     private fun block(target: Target.App, now: LocalDateTime, access: Access.Blocked, eventUptimeMillis: Long) {
         val request = BlockRequest(
             packageName = target.packageName,
-            ruleNames = access.causes.map { it.name },
+            causeNames = access.causes.map(::causeName),
             releasesAt = access.releasesAt,
             eventUptimeMillis = eventUptimeMillis,
         )
@@ -152,6 +222,13 @@ class ControlService : AccessibilityService() {
             }
         }
     }
+
+    /** What the block screen says for [cause]. */
+    private fun causeName(cause: BlockCause): String =
+        when (cause) {
+            is BlockCause.ByRule -> cause.name
+            is BlockCause.ByManualBlock -> getString(R.string.cause_manual_block)
+        }
 
     /** syt itself, in both builds. */
     private fun isOwnPackage(packageName: String): Boolean {
@@ -175,6 +252,7 @@ class ControlService : AccessibilityService() {
 
     override fun onDestroy() {
         app.controlService = null
+        unregisterReceiver(essentialsChanged)
         scope.cancel()
         log.info(LogComponent.Accessibility, "Control service stopped")
         super.onDestroy()

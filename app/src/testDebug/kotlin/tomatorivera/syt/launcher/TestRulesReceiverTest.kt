@@ -3,6 +3,7 @@ package tomatorivera.syt.launcher
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import java.time.DayOfWeek
+import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -12,6 +13,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.RuleError
 import tomatorivera.syt.launcher.rules.RuleType
@@ -19,6 +22,7 @@ import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.validate
 
 @RunWith(RobolectricTestRunner::class)
+@Config(application = TestSytApplication::class)
 class TestRulesReceiverTest {
     private val app = ApplicationProvider.getApplicationContext<SytApplication>()
 
@@ -91,6 +95,63 @@ class TestRulesReceiverTest {
         assertNull(parseTestRule("Night;com.a;22:00"))
         assertNull(parseTestRule("Night;com.a;late-early"))
     }
+
+    // Manual blocks
+
+    private fun storedBlocks() = runBlocking { app.manualBlockRepository.manualBlocks.first() }
+
+    private fun sendBlockCommand(action: String, block: String? = null) {
+        val intent = Intent(action).setPackage(app.packageName)
+        if (block != null) intent.putExtra(TestRulesReceiver.EXTRA_BLOCK, block)
+        app.sendBroadcast(intent)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun parsesAManualBlockAsTargetsAndMinutes() {
+        assertEquals(
+            TestManualBlock(setOf(Target.App("com.a"), Target.App("com.b")), 2),
+            parseTestManualBlock(" com.a , com.b ;2"),
+        )
+    }
+
+    @Test
+    fun rejectsAManualBlockWithoutTheExpectedShape() {
+        assertNull(parseTestManualBlock("com.a"))
+        assertNull(parseTestManualBlock("com.a;soon"))
+        assertNull(parseTestManualBlock("com.a;5;extra"))
+    }
+
+    @Test
+    fun broadcastsAManualBlockThatEndsInTheGivenMinutesFromNow() {
+        sendBlockCommand(TestRulesReceiver.ACTION_ADD_MANUAL_BLOCK, "com.instagram.android;2")
+        awaitUntil("the manual block to be stored") { storedBlocks().isNotEmpty() }
+
+        val block = storedBlocks().single()
+        assertEquals(setOf<Target>(Target.App("com.instagram.android")), block.targets)
+        assertEquals(LocalDateTime.of(2026, 12, 15, 10, 0), block.start)
+        assertEquals(LocalDateTime.of(2026, 12, 15, 10, 2), block.end)
+    }
+
+    @Test
+    fun aManualBlockOfMoreThan24HoursIsRejectedAndNothingIsStored() {
+        sendBlockCommand(TestRulesReceiver.ACTION_ADD_MANUAL_BLOCK, "com.instagram.android;1441")
+        awaitUntil("the command to be logged") { logged("Test command ${TestRulesReceiver.ACTION_ADD_MANUAL_BLOCK}") }
+
+        assertEquals(0, storedBlocks().size)
+        assertEquals(true, logged("invalid manual block"))
+    }
+
+    @Test
+    fun broadcastsClearManualBlocks() {
+        sendBlockCommand(TestRulesReceiver.ACTION_ADD_MANUAL_BLOCK, "com.instagram.android;30")
+        awaitUntil("the manual block to be stored") { storedBlocks().isNotEmpty() }
+
+        sendBlockCommand(TestRulesReceiver.ACTION_CLEAR_MANUAL_BLOCKS)
+        awaitUntil("the manual blocks to be deleted") { storedBlocks().isEmpty() }
+    }
+
+    private fun logged(text: String) = DiagnosticLog.current.readAll().contains(text)
 
     @Test
     fun theTestBuildHasTheReceiverProtectedByDump() {

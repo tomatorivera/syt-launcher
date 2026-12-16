@@ -64,7 +64,7 @@ Desactiva el servicio de accesibilidad de la app (diaria y de prueba) sin tocar 
 
 ## Pruebas por comando
 
-Solo la versión de prueba ("syt dev") tiene un receptor para cargar y borrar reglas desde la PC, sin tocar la pantalla. Está protegido con el permiso `android.permission.DUMP`, que tiene `adb shell` y ninguna app común. La versión diaria no lo incluye.
+Solo la versión de prueba ("syt dev") tiene un receptor para cargar y borrar reglas y bloqueos manuales desde la PC, sin tocar la pantalla. Está protegido con el permiso `android.permission.DUMP`, que tiene `adb shell` y ninguna app común. La versión diaria no lo incluye.
 
 Cargar una regla (activa). El formato es `nombre;paquete,paquete;franja,franja[;tipo]`. Cada franja es `HH:mm-HH:mm` (cruza la medianoche si el fin es anterior al inicio), con días opcionales después de `@` separados por `+` (`mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`; sin días vale todos). El tipo es `block` ("Bloquear en", por defecto) o `allow` ("Permitir solo en"):
 
@@ -86,7 +86,22 @@ Borrar todas las reglas:
 adb shell am broadcast -a tomatorivera.syt.launcher.CLEAR_RULES -p tomatorivera.syt.launcher.dev
 ```
 
-El resultado ("rule 1 saved", "invalid rule: ...") sale en `Broadcast completed: data=...` y en el log (`./logs.sh`). Las fases siguientes suman acá lo que agreguen.
+Crear un bloqueo manual. El formato es `paquete,paquete;minutos`: empieza ya y termina dentro de esos minutos (como mucho 1440). Se valida igual que desde la pantalla, así que rechaza las apps esenciales. Instagram, 2 minutos:
+
+```bash
+adb shell am broadcast -a tomatorivera.syt.launcher.ADD_MANUAL_BLOCK -p tomatorivera.syt.launcher.dev \
+    --es block "'com.instagram.android;2'"
+```
+
+Borrar todos los bloqueos manuales (la app no tiene forma de cancelarlos; esto es solo para pruebas):
+
+```bash
+adb shell am broadcast -a tomatorivera.syt.launcher.CLEAR_MANUAL_BLOCKS -p tomatorivera.syt.launcher.dev
+```
+
+`ADD_RULE` no rechaza las apps esenciales a propósito: sirve para cargar una regla "vieja" con el Teléfono y comprobar que el motor la ignora y deja un `WARN` en el log.
+
+El resultado ("rule 1 saved", "invalid rule: ...", "manual block 1 saved until ...") sale en `Broadcast completed: data=...` y en el log (`./logs.sh`). Las fases siguientes suman acá lo que agreguen.
 
 ## Versión diaria
 

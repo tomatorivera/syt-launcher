@@ -7,6 +7,14 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Para saber qué app es el launcher y cuál son los Ajustes, que nunca se bloquean. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
     </queries>
 
     <!-- Alarmas exactas para los cambios de franja. Android 13 lo otorga solo y no se puede revocar (ver docs/adr/0007). -->
@@ -39,6 +47,7 @@
 
         <activity android:name=".RuleEditorActivity" android:exported="false" />
         <activity android:name=".AppPickerActivity" android:exported="false" />
+        <activity android:name=".ManualBlockActivity" android:exported="false" />
 
         <!-- Su propia tarea y fuera de recientes; se reutiliza si ya está abierta (ver docs/adr/0002). -->
         <activity

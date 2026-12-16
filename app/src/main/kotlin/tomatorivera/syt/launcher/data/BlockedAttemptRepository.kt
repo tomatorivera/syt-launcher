@@ -10,11 +10,9 @@ class BlockedAttemptRepository(private val dao: BlockedAttemptDao) {
     suspend fun record(attempt: BlockedAttempt) {
         dao.save(
             BlockedAttemptEntity(0, attempt.target.id, attempt.at.toString()),
-            attempt.causes.map { cause ->
-                when (cause) {
-                    is BlockCause.ByRule -> BlockedAttemptCauseEntity(0, cause.ruleId, cause.name)
-                }
-            },
+            attempt.causes.filterIsInstance<BlockCause.ByRule>().map { BlockedAttemptCauseEntity(0, it.ruleId, it.name) },
+            attempt.causes.filterIsInstance<BlockCause.ByManualBlock>()
+                .map { BlockedAttemptManualCauseEntity(0, it.blockId, it.end.toString()) },
         )
     }
 
@@ -23,7 +21,9 @@ class BlockedAttemptRepository(private val dao: BlockedAttemptDao) {
             BlockedAttempt(
                 target = Target.App(row.attempt.packageName),
                 at = LocalDateTime.parse(row.attempt.at),
-                causes = row.causes.sortedBy { it.ruleId }.map { BlockCause.ByRule(it.ruleId, it.ruleName) },
+                causes = row.causes.sortedBy { it.ruleId }.map { BlockCause.ByRule(it.ruleId, it.ruleName) } +
+                    row.manualCauses.sortedBy { it.manualBlockId }
+                        .map { BlockCause.ByManualBlock(it.manualBlockId, LocalDateTime.parse(it.end)) },
             )
         }
 }
