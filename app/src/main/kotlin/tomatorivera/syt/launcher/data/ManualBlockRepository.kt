@@ -18,7 +18,7 @@ class ManualBlockRepository(private val dao: ManualBlockDao, private val onChang
 
     /** Stores a block of [targets] from [start] to [end] and returns its id. */
     suspend fun create(targets: Set<Target>, start: LocalDateTime, end: LocalDateTime): Long {
-        val id = dao.save(ManualBlockEntity(0, start.toString(), end.toString()), targets.map { it.id })
+        val id = dao.save(ManualBlockEntity(0, start.toString(), end.toString()), targets.toList())
         DiagnosticLog.current.info(LogComponent.Rules, "Manual block $id created until $end (${targets.size} targets)")
         onChanged()
         return id
@@ -49,7 +49,7 @@ class ManualBlockRepository(private val dao: ManualBlockDao, private val onChang
 
     private fun toManualBlock(row: ManualBlockWithTargets) = ManualBlock(
         id = row.block.id,
-        targets = row.targets.map { Target.App(it.packageName) }.toSet(),
+        targets = row.targets.map { targetOf(it.kind, it.value) }.toSet(),
         start = LocalDateTime.parse(row.block.start),
         end = LocalDateTime.parse(row.block.end),
     )

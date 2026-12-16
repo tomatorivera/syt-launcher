@@ -1,6 +1,5 @@
 package tomatorivera.syt.launcher
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -75,17 +74,13 @@ class RuleEditorActivity : ComponentActivity() {
         setContent {
             SytTheme {
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-                    val picked = result.data?.getStringArrayExtra(AppPickerActivity.EXTRA_PACKAGES)
-                    if (picked != null) viewModel.onPackagesPicked(picked.toSet())
+                    AppPickerActivity.targetsIn(result.data)?.let(viewModel::onTargetsPicked)
                 }
                 LaunchedEffect(viewModel.saved) { if (viewModel.saved) finish() }
                 RuleEditorScreen(
                     viewModel,
                     onPickApps = {
-                        picker.launch(
-                            Intent(this, AppPickerActivity::class.java)
-                                .putExtra(AppPickerActivity.EXTRA_PACKAGES, viewModel.packages.toTypedArray()),
-                        )
+                        picker.launch(AppPickerActivity.intent(this, viewModel.targets))
                     },
                     onCancel = ::finish,
                 )
@@ -128,12 +123,12 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
             }
 
             Text(stringResource(R.string.editor_apps), style = MaterialTheme.typography.titleMedium)
-            viewModel.packages.map { viewModel.labels[it] ?: it }.sorted().forEach { Text(it) }
+            val resources = LocalResources.current
+            viewModel.targets.map { resources.targetText(it, viewModel.labels) }.sorted().forEach { Text(it) }
             OutlinedButton(onClick = onPickApps) { Text(stringResource(R.string.editor_choose_apps)) }
 
             if (viewModel.type != RuleType.DoNotDisturb) {
                 Text(stringResource(R.string.editor_slots), style = MaterialTheme.typography.titleMedium)
-                val resources = LocalResources.current
                 val dayNames = stringArrayResource(R.array.day_abbreviations)
                 viewModel.slots.forEachIndexed { index, scheduled ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

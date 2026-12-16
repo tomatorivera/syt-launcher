@@ -47,7 +47,7 @@ class NewManualBlockScreenTest {
     val compose = createAndroidComposeRule<ManualBlockActivity>()
 
     private fun pickInstagram() {
-        compose.onNodeWithText("Elegir apps").performScrollTo().performClick()
+        compose.onNodeWithText("Elegir apps y sitios").performScrollTo().performClick()
         val activity = compose.activity
         val pickerIntent = shadowOf(activity).nextStartedActivityForResult.intent
         assertEquals(AppPickerActivity::class.java.name, pickerIntent.component?.className)
@@ -71,10 +71,30 @@ class NewManualBlockScreenTest {
     }
 
     @Test
+    fun aBlockAcceptsSitesNextToApps() {
+        compose.onNodeWithText("Elegir apps y sitios").performScrollTo().performClick()
+        val pickerIntent = shadowOf(compose.activity).nextStartedActivityForResult.intent
+        shadowOf(compose.activity).receiveResult(
+            pickerIntent,
+            Activity.RESULT_OK,
+            Intent()
+                .putExtra(AppPickerActivity.EXTRA_PACKAGES, arrayOf("com.instagram.android"))
+                .putExtra(AppPickerActivity.EXTRA_DOMAINS, arrayOf("youtube.com")),
+        )
+        compose.waitForIdle()
+        compose.onNodeWithText("Sitio: youtube.com").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("Iniciar bloqueo").performScrollTo().performClick()
+        compose.waitUntil(WAIT_MS) { storedBlocks().isNotEmpty() }
+
+        assertEquals(setOf<Target>(INSTAGRAM, Target.Domain("youtube.com")), storedBlocks().single().targets)
+    }
+
+    @Test
     fun withoutAppsItShowsWhatIsMissingAndStoresNothing() {
         compose.onNodeWithText("Iniciar bloqueo").performScrollTo().performClick()
 
-        compose.onNodeWithText("Falta elegir al menos una app.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Falta elegir al menos una app o un sitio.").performScrollTo().assertIsDisplayed()
         assertEquals(emptyList<ManualBlock>(), storedBlocks())
     }
 }
@@ -175,7 +195,7 @@ class ExtendManualBlockScreenTest {
     private fun awaitUntilLoaded(viewModel: ManualBlockViewModel) {
         awaitUntil("the block to be loaded") {
             shadowOf(Looper.getMainLooper()).idle()
-            viewModel.packages.isNotEmpty()
+            viewModel.targets.isNotEmpty()
         }
     }
 }

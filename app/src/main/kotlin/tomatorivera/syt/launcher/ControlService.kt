@@ -33,8 +33,9 @@ import tomatorivera.syt.launcher.rules.evaluate
 import tomatorivera.syt.launcher.rules.rulesWithEssentialTargets
 
 /**
- * The control service: when an app comes to the foreground and it is blocked, it opens the block screen.
- * It only reacts to window-change events (no polling) and never reads window contents. It keeps the last
+ * The control service: when an app comes to the foreground and it is blocked, it opens the block screen. The same
+ * for a site in Chrome, read from its address bar. It only reacts to events (no polling); the contents of a window are
+ * read only for Chrome's address bar, and only when some rule or manual block targets a site. It keeps the last
  * [Restrictions] in memory, so evaluating touches neither the database nor the disk.
  */
 class ControlService : AccessibilityService() {
@@ -47,6 +48,11 @@ class ControlService : AccessibilityService() {
     // emit several window events per launch). Any other window, a foreign package or the system UI, ends it.
     // Events arrive on the main thread, the only one that touches this and the cache below.
     private var blockedPackage: String? = null
+
+    // Whether the block screen of a site was just launched and has not come up yet. Chrome can emit more than one window
+    // event while the same site loads, and each would launch it again; they are the same attempt, as for an app
+    // ([blockedPackage]). The block screen's own window, or any other app's, ends it: from then on Chrome events are new.
+    private var siteBlockPending = false
 
     private val isActivityCache = HashMap<ComponentName, Boolean>()
 
@@ -68,6 +74,8 @@ class ControlService : AccessibilityService() {
     // false until the first such event, which a restarted process hasn't seen. Same thread as the above.
     private var foregroundPackage: String? = null
     private var foregroundKnown = false
+
+    private val chromeSites by lazy { ChromeSiteWatcher(app.chromeAddressBar) }
 
     /** What the service has loaded so far; it reads the rules in the background after connecting. */
     internal val loadedRestrictions: Restrictions get() = restrictions
@@ -132,12 +140,22 @@ class ControlService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> onWindowChanged(event)
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> onContentChanged(event)
+            else -> Unit
+        }
+    }
+
+    private fun onWindowChanged(event: AccessibilityEvent) {
         val packageName = event.packageName?.toString() ?: return
         if (isOwnPackage(packageName)) {
+            siteBlockPending = false
             setForeground(null)
             return
         }
+        if (siteBlockPending && ChromeAddressBar.isChrome(packageName)) return
+        siteBlockPending = false
         if (packageName == blockedPackage) return
         blockedPackage = null
         if (packageName == SYSTEM_UI) return
@@ -145,7 +163,39 @@ class ControlService : AccessibilityService() {
         if (!isActivity(ComponentName(packageName, className))) return
 
         setForeground(packageName)
-        evaluateTarget(packageName, event.eventTime)
+        chromeSites.forgetHost()
+        evaluateForeground(packageName, event.eventTime, forceSite = true)
+    }
+
+    /**
+     * Content changes matter only for the address bar of Chrome, when it is the app on screen: those of any other
+     * package are dropped at once, without touching the node tree.
+     */
+    private fun onContentChanged(event: AccessibilityEvent) {
+        if (!ChromeAddressBar.isChrome(event.packageName)) return
+        if (ChromeAddressBar.isChrome(blockedPackage)) return
+        if (!foregroundKnown) resolveForeground()
+        if (!ChromeAddressBar.isChrome(foregroundPackage)) return
+        evaluateSite(event.eventTime, force = false)
+    }
+
+    /** Evaluates the app, and if it is Chrome and the app isn't blocked, the site it shows. */
+    private fun evaluateForeground(packageName: String, eventUptimeMillis: Long, forceSite: Boolean) {
+        if (evaluateTarget(Target.App(packageName), eventUptimeMillis)) return
+        if (ChromeAddressBar.isChrome(packageName)) evaluateSite(eventUptimeMillis, forceSite)
+    }
+
+    /**
+     * Evaluates the site Chrome shows. Without any site as a target there is nothing to look for, so the tree isn't
+     * read. A host that is not a target is dropped by [evaluateTarget], unlogged and unstored (RF-64).
+     */
+    private fun evaluateSite(eventUptimeMillis: Long, force: Boolean) {
+        if (restrictions.domains.isEmpty()) return
+        val root = rootInActiveWindow ?: return
+        // The active window is not Chrome's when something else (a dialog, the block screen) is on top of it.
+        if (!ChromeAddressBar.isChrome(root.packageName)) return
+        val host = chromeSites.hostToEvaluate(root, force) ?: return
+        evaluateTarget(Target.Domain(host), eventUptimeMillis)
     }
 
     private fun setForeground(packageName: String?) {
@@ -182,43 +232,64 @@ class ControlService : AccessibilityService() {
                 log.info(LogComponent.Alarms, "Reevaluation: $packageName already has its block screen up")
             else -> {
                 log.info(LogComponent.Alarms, "Reevaluating the foreground app $packageName")
-                evaluateTarget(packageName, SystemClock.uptimeMillis())
+                evaluateForeground(packageName, SystemClock.uptimeMillis(), forceSite = true)
             }
         }
     }
 
-    /** The one place that decides, for an app that came to the foreground or is still there, whether to block it. */
-    private fun evaluateTarget(packageName: String, eventUptimeMillis: Long) {
-        val target = Target.App(packageName)
+    /**
+     * The one place that decides, for an app or site that came to the foreground or is still there, whether to block
+     * it; true if it did. For a site, [target] holds the host, which is only used to find the target domain that covers
+     * it: that domain is what is logged and recorded, never the host. A host no domain covers is dropped here (RF-64).
+     */
+    private fun evaluateTarget(target: Target, eventUptimeMillis: Long): Boolean {
         val current = restrictions
+        val named = when (target) {
+            is Target.App -> target
+            is Target.Domain -> current.domainCovering(target.name) ?: return false
+        }
         val rules = current.rulesTargeting(target)
         val manualBlocks = current.manualBlocksTargeting(target)
-        if (rules.isEmpty() && manualBlocks.isEmpty()) return
+        if (rules.isEmpty() && manualBlocks.isEmpty()) return false
         val now = LocalDateTime.now(app.clock)
         val ruleIds = rules.joinToString { it.id.toString() }
         val manualIds = manualBlocks.joinToString { it.id.toString() }
-        when (val access = evaluate(current, target, now, app.essentialApps.targets, app.doNotDisturb.isActive)) {
-            Access.Allowed -> log.debug(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds] and manual blocks [$manualIds]: allowed")
+        val description = when (named) {
+            is Target.App -> named.packageName
+            is Target.Domain -> "site ${named.name}"
+        }
+        return when (val access = evaluate(current, target, now, app.essentialApps.targets, app.doNotDisturb.isActive)) {
+            Access.Allowed -> {
+                log.debug(LogComponent.Rules, "Evaluated $description against rules [$ruleIds] and manual blocks [$manualIds]: allowed")
+                false
+            }
             is Access.Blocked -> {
-                log.info(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds] and manual blocks [$manualIds]: blocked until ${access.releasesAt ?: "no release this week"}")
-                block(target, now, access, eventUptimeMillis)
+                log.info(LogComponent.Rules, "Evaluated $description against rules [$ruleIds] and manual blocks [$manualIds]: blocked until ${access.releasesAt ?: "no release this week"}")
+                block(named, now, access, eventUptimeMillis)
+                true
             }
         }
     }
 
-    private fun block(target: Target.App, now: LocalDateTime, access: Access.Blocked, eventUptimeMillis: Long) {
+    private fun block(named: Target, now: LocalDateTime, access: Access.Blocked, eventUptimeMillis: Long) {
+        // A site doesn't set blockedPackage: the same Chrome window may go on to another site, which the host changing
+        // tells apart.
+        val (packageName, domain) = when (named) {
+            is Target.App -> named.packageName.also { blockedPackage = it } to null
+            is Target.Domain -> ChromeAddressBar.CHROME_PACKAGE to named.name.also { siteBlockPending = true }
+        }
         val request = BlockRequest(
-            packageName = target.packageName,
+            packageName = packageName,
             causeNames = access.causes.map(::causeName),
             releasesAt = access.releasesAt,
             awaitsDoNotDisturb = access.awaitsDoNotDisturb,
             eventUptimeMillis = eventUptimeMillis,
+            domain = domain,
         )
-        blockedPackage = target.packageName
         startActivity(request.toIntent(this))
         scope.launch(Dispatchers.IO) {
             try {
-                app.blockedAttempts.record(BlockedAttempt(target, now, access.causes))
+                app.blockedAttempts.record(BlockedAttempt(named, now, access.causes))
             } catch (e: SQLiteException) {
                 log.error(LogComponent.Database, "Could not record the blocked attempt", e)
             }

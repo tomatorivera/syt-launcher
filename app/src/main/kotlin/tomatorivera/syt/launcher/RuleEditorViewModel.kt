@@ -45,7 +45,7 @@ class RuleEditorViewModel(
     var isActive by mutableStateOf(true)
         private set
 
-    var packages by mutableStateOf(emptySet<String>())
+    var targets by mutableStateOf(emptySet<Target>())
         private set
 
     var type by mutableStateOf(RuleType.BlockDuring)
@@ -75,7 +75,7 @@ class RuleEditorViewModel(
                 name = rule.name
                 type = rule.type
                 isActive = rule.isActive
-                packages = rule.targets.filterIsInstance<Target.App>().map { it.packageName }.toSet()
+                targets = rule.targets
                 if (rule.slots.isNotEmpty()) slots = rule.slots
             }
         }
@@ -89,8 +89,8 @@ class RuleEditorViewModel(
         type = value
     }
 
-    fun onPackagesPicked(picked: Set<String>) {
-        packages = picked
+    fun onTargetsPicked(picked: Set<Target>) {
+        targets = picked
     }
 
     fun addSlot() {
@@ -114,7 +114,6 @@ class RuleEditorViewModel(
     }
 
     fun save() {
-        val targets = packages.map { Target.App(it) }.toSet()
         val rule = when (type) {
             RuleType.AllowOnly -> AllowOnlyRule(ruleId, name.trim(), isActive, targets, slots)
             RuleType.BlockDuring -> BlockDuringRule(ruleId, name.trim(), isActive, targets, slots)

@@ -72,6 +72,7 @@ class SettingsActivity : ComponentActivity() {
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                     isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
                     doNotDisturbActive = { sytApplication.doNotDisturb.read() },
+                    chromeAddressBarRead = { sytApplication.chromeAddressBar.lastReadWorked },
                 )
             }
         }
@@ -311,6 +312,7 @@ private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) 
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.padding(top = 12.dp),
     )
+    Text(stringResource(R.string.settings_rules_browsers_note), style = MaterialTheme.typography.bodySmall)
     // While loading it shows the empty message too, so the screen below doesn't jump when the rules arrive.
     val loaded = rules.orEmpty()
     if (loaded.isEmpty()) Text(stringResource(R.string.settings_rules_empty))
@@ -361,7 +363,7 @@ private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, onEdit: (Long)
     loaded.forEach { block ->
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(block.targets.map { viewModel.labels[it.id] ?: it.id }.sorted().joinToString())
+                Text(block.targets.map { resources.targetText(it, viewModel.labels) }.sorted().joinToString())
                 Text(untilText(block.end, viewModel.isToday(block.end), resources), style = MaterialTheme.typography.bodySmall)
             }
             TextButton(onClick = { onEdit(block.id) }) { Text(stringResource(R.string.settings_extend_manual_block)) }

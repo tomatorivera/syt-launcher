@@ -41,6 +41,10 @@ data class ReportData(
     val rules: RulesSummary,
     /** The packages that can never be blocked, as detected now. They are apps, not targets of the user's rules. */
     val essentialPackages: Set<String>,
+    /** How many different web domains the rules and manual blocks target; never which. */
+    val domainTargets: Int,
+    /** Whether the last read of Chrome's address bar found it; null if it never read it. */
+    val chromeAddressBarRead: Boolean?,
     /** The end of each manual block in progress; nothing about which apps they block. */
     val manualBlockEnds: List<LocalDateTime>,
     val lastCrash: String?,
@@ -80,6 +84,8 @@ fun buildReport(data: ReportData): String {
         data.rules.countsByType.toSortedMap().forEach { (type, count) -> appendLine("  ${type.name}: $count") }
         appendLine("Reglas \"No molestar\": ${data.rules.countsByType[RuleType.DoNotDisturb] ?: 0}")
         appendLine("Bloqueos manuales en curso: ${data.manualBlockEnds.size}" + manualBlockEndsText(data.manualBlockEnds))
+        appendLine("Sitios como objetivo: ${data.domainTargets}")
+        appendLine("Barra de direcciones de Chrome: ${chromeBarText(data.chromeAddressBarRead)}")
         appendLine("Apps esenciales: ${data.essentialPackages.sorted().joinToString().ifEmpty { "ninguna" }}")
         appendLine("Próxima reevaluación: ${data.nextReevaluation ?: "ninguna"}")
         appendLine()
@@ -94,3 +100,10 @@ fun buildReport(data: ReportData): String {
 
 private fun manualBlockEndsText(ends: List<LocalDateTime>): String =
     if (ends.isEmpty()) "" else " (hasta ${ends.sorted().joinToString()})"
+
+private fun chromeBarText(read: Boolean?): String =
+    when (read) {
+        true -> "la última lectura funcionó"
+        false -> "la última lectura no encontró la barra"
+        null -> "sin lecturas"
+    }

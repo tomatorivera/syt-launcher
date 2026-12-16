@@ -3,7 +3,6 @@ package tomatorivera.syt.launcher.data
 import java.time.LocalDateTime
 import tomatorivera.syt.launcher.rules.BlockCause
 import tomatorivera.syt.launcher.rules.BlockedAttempt
-import tomatorivera.syt.launcher.rules.Target
 
 /**
  * Stores the attempts that ran into a block. A cause that is a rule is stored with its id and name only, so the
@@ -12,7 +11,7 @@ import tomatorivera.syt.launcher.rules.Target
 class BlockedAttemptRepository(private val dao: BlockedAttemptDao) {
     suspend fun record(attempt: BlockedAttempt) {
         dao.save(
-            BlockedAttemptEntity(0, attempt.target.id, attempt.at.toString()),
+            BlockedAttemptEntity(0, attempt.target.id, attempt.at.toString(), attempt.target.kind),
             attempt.causes.filterIsInstance<BlockCause.OfRule>().map { BlockedAttemptCauseEntity(0, it.ruleId, it.name) },
             attempt.causes.filterIsInstance<BlockCause.ByManualBlock>()
                 .map { BlockedAttemptManualCauseEntity(0, it.blockId, it.end.toString()) },
@@ -22,7 +21,7 @@ class BlockedAttemptRepository(private val dao: BlockedAttemptDao) {
     suspend fun all(): List<BlockedAttempt> =
         dao.getAll().map { row ->
             BlockedAttempt(
-                target = Target.App(row.attempt.packageName),
+                target = targetOf(row.attempt.kind, row.attempt.value),
                 at = LocalDateTime.parse(row.attempt.at),
                 causes = row.causes.sortedBy { it.ruleId }.map { BlockCause.ByRule(it.ruleId, it.ruleName) } +
                     row.manualCauses.sortedBy { it.manualBlockId }

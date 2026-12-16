@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import android.view.accessibility.AccessibilityNodeInfo
 import java.time.Instant
 import java.util.TimeZone
 import org.robolectric.shadows.ShadowAlarmManager
@@ -18,6 +19,14 @@ class TestSytApplication : SytApplication() {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         super.onCreate()
     }
+
+    // Robolectric's synthetic nodes are not sealed, so the platform's search by view id can't run on them.
+    override val chromeNodeSearch: (AccessibilityNodeInfo, String) -> List<AccessibilityNodeInfo> = { root, id ->
+        (listOf(root) + descendants(root)).filter { it.viewIdResourceName == id }
+    }
+
+    private fun descendants(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
+        (0 until node.childCount).mapNotNull(node::getChild).flatMap { listOf(it) + descendants(it) }
 
     override val installedApps: InstalledApps = InstalledApps { FAKE_APPS }
 

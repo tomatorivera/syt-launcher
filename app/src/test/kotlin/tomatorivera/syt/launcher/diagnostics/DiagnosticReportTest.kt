@@ -36,6 +36,8 @@ class DiagnosticReportTest {
         rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
         essentialPackages: Set<String> = emptySet(),
         manualBlockEnds: List<LocalDateTime> = emptyList(),
+        domainTargets: Int = 0,
+        chromeAddressBarRead: Boolean? = null,
     ) = buildReport(
         ReportData(
             info,
@@ -47,12 +49,26 @@ class DiagnosticReportTest {
             nextReevaluation = nextReevaluation,
             rules = rules,
             essentialPackages = essentialPackages,
+            domainTargets = domainTargets,
+            chromeAddressBarRead = chromeAddressBarRead,
             manualBlockEnds = manualBlockEnds,
             lastCrash = lastCrash,
             logLines = lines,
             fullLog = fullLog,
         ),
     )
+
+    @Test
+    fun countsTheDomainTargetsWithoutNamingThem() {
+        assertTrue(report(domainTargets = 3).contains("Sitios como objetivo: 3"))
+    }
+
+    @Test
+    fun saysWhetherTheLastReadOfTheChromeBarWorked() {
+        assertTrue(report().contains("Barra de direcciones de Chrome: sin lecturas"))
+        assertTrue(report(chromeAddressBarRead = true).contains("Barra de direcciones de Chrome: la última lectura funcionó"))
+        assertTrue(report(chromeAddressBarRead = false).contains("Barra de direcciones de Chrome: la última lectura no encontró la barra"))
+    }
 
     @Test
     fun hasTheSixSectionsInOrder() {

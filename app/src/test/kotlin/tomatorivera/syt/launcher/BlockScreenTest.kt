@@ -103,6 +103,56 @@ class BlockScreenTest {
         }
     }
 
+    private fun siteIntent() = BlockRequest(
+        "com.android.chrome", listOf("Night"), LocalDateTime.of(2026, 12, 15, 17, 0), false, SystemClock.uptimeMillis(),
+        domain = "youtube.com",
+    ).toIntent(app)
+
+    @Test
+    fun aSiteNamesTheDomainAndOffersANewTabBesidesGoingHome() {
+        ActivityScenario.launch<BlockScreenActivity>(siteIntent()).use {
+            compose.onNodeWithText("youtube.com está bloqueado").assertIsDisplayed()
+            compose.onNodeWithText("Abrir pestaña nueva").assertIsDisplayed()
+            compose.onNodeWithText("Volver al inicio").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun theNewTabButtonOpensABlankPageInANewChromeTabAndClosesTheScreen() {
+        ActivityScenario.launch<BlockScreenActivity>(siteIntent()).use { scenario ->
+            compose.onNodeWithText("Abrir pestaña nueva").performClick()
+
+            val opened = shadowOf(app).nextStartedActivity
+            assertEquals(Intent.ACTION_VIEW, opened.action)
+            assertEquals("com.android.chrome", opened.`package`)
+            assertEquals("about:blank", opened.dataString)
+            assertTrue(opened.getBooleanExtra("com.android.chrome.create_new_tab", false))
+            scenario.onActivity { assertTrue(it.isFinishing) }
+        }
+    }
+
+    @Test
+    fun anAppDoesNotOfferANewTab() {
+        ActivityScenario.launch<BlockScreenActivity>(intent(null)).use {
+            compose.onNodeWithText("Abrir pestaña nueva").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun theLatencyIsLoggedOnceEvenIfMoreFramesAreDrawnBeforeTheListenerIsRemoved() {
+        ActivityScenario.launch<BlockScreenActivity>(intent(null)).use { scenario ->
+            scenario.onActivity { activity ->
+                val view = activity.window.decorView
+                repeat(3) {
+                    view.invalidate()
+                    view.viewTreeObserver.dispatchOnDraw()
+                }
+            }
+            val log = tomatorivera.syt.launcher.diagnostics.DiagnosticLog.current.readAll()
+            assertEquals(1, log.split("Block screen shown for com.instagram.android").size - 1)
+        }
+    }
+
     private fun assertHomeStarted() {
         val home = shadowOf(app).nextStartedActivity
         assertEquals(Intent.ACTION_MAIN, home.action)

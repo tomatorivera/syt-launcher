@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
+import tomatorivera.syt.launcher.rules.Target
 
 @Dao
 abstract class ManualBlockDao {
@@ -30,9 +31,9 @@ abstract class ManualBlockDao {
 
     /** Inserts the block with its targets and returns its id. */
     @Transaction
-    open suspend fun save(block: ManualBlockEntity, targets: List<String>): Long {
+    open suspend fun save(block: ManualBlockEntity, targets: List<Target>): Long {
         val id = insert(block)
-        insertTargets(targets.map { ManualBlockTargetEntity(id, it) })
+        insertTargets(targets.map { ManualBlockTargetEntity(id, it.kind, it.id) })
         return id
     }
 }

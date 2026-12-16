@@ -34,6 +34,15 @@ class ManualBlockRepositoryTest {
     }
 
     @Test
+    fun aBlockKeepsItsDomainsNextToItsApps() = runBlocking {
+        val targets = setOf(instagram, Target.Domain("youtube.com"), Target.App("youtube.com"))
+
+        val id = repository.create(targets, start, start.plusHours(2))
+
+        assertEquals(listOf(ManualBlock(id, targets, start, start.plusHours(2))), stored())
+    }
+
+    @Test
     fun extendingMovesTheEndAndLogsIt() = runBlocking {
         val id = repository.create(setOf(instagram), start, start.plusHours(2))
 

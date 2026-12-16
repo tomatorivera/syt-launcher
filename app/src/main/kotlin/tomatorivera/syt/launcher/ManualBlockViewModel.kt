@@ -41,7 +41,7 @@ class ManualBlockViewModel(
 ) : ViewModel() {
     val isExtension: Boolean get() = blockId != ManualBlock.NEW_ID
 
-    var packages by mutableStateOf(emptySet<String>())
+    var targets by mutableStateOf(emptySet<Target>())
         private set
 
     /** The chosen time of day; the end is the next time it is that time. */
@@ -68,14 +68,14 @@ class ManualBlockViewModel(
             viewModelScope.launch {
                 val block = repository.manualBlocks.first().firstOrNull { it.id == blockId } ?: return@launch
                 extended = block
-                packages = block.targets.filterIsInstance<Target.App>().map { it.packageName }.toSet()
+                targets = block.targets
                 time = block.end.toLocalTime().plusHours(1).truncatedTo(ChronoUnit.MINUTES)
             }
         }
     }
 
-    fun onPackagesPicked(picked: Set<String>) {
-        packages = picked
+    fun onTargetsPicked(picked: Set<Target>) {
+        targets = picked
     }
 
     fun onTimeChange(value: LocalTime) {
@@ -92,8 +92,6 @@ class ManualBlockViewModel(
         return ManualBlockPreview(end, Duration.between(now, end), end.toLocalDate() == now.toLocalDate())
     }
 
-    private fun targets(): Set<Target> = packages.map { Target.App(it) }.toSet()
-
     fun save() {
         val now = now()
         val end = previewAt(now).end
@@ -102,12 +100,12 @@ class ManualBlockViewModel(
             if (block == null) return
             validateExtension(block, end, now)
         } else {
-            validateManualBlock(targets(), end, now, essentialApps.targets)
+            validateManualBlock(targets, end, now, essentialApps.targets)
         }
         if (errors.isNotEmpty()) return
         viewModelScope.launch {
             if (block == null) {
-                repository.create(targets(), now, end)
+                repository.create(targets, now, end)
             } else {
                 repository.extend(block.id, end)
             }

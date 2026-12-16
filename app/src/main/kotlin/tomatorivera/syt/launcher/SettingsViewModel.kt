@@ -37,6 +37,7 @@ class SettingsViewModel(
     private val isControlServiceEnabled: () -> Boolean,
     private val isIgnoringBatteryOptimizations: () -> Boolean,
     private val doNotDisturbActive: () -> Boolean,
+    private val chromeAddressBarRead: () -> Boolean?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     /** Whether the control service is on; read again each time Settings comes back to the foreground. */
@@ -101,6 +102,8 @@ class SettingsViewModel(
                         doNotDisturbActive = doNotDisturbActive(),
                         nextReevaluation = nextReevaluation,
                         rules = summary,
+                        domainTargets = restrictions.domains.size,
+                        chromeAddressBarRead = chromeAddressBarRead(),
                         manualBlockEnds = restrictions.manualBlocks.map { it.end },
                         essentialPackages = essentials.filterIsInstance<Target.App>().map { it.packageName }.toSet(),
                         lastCrash = log.readLastCrash(),
