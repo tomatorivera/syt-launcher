@@ -138,6 +138,21 @@ class BlockScreenTest {
         }
     }
 
+    @Test
+    fun theLatencyIsLoggedOnceEvenIfMoreFramesAreDrawnBeforeTheListenerIsRemoved() {
+        ActivityScenario.launch<BlockScreenActivity>(intent(null)).use { scenario ->
+            scenario.onActivity { activity ->
+                val view = activity.window.decorView
+                repeat(3) {
+                    view.invalidate()
+                    view.viewTreeObserver.dispatchOnDraw()
+                }
+            }
+            val log = tomatorivera.syt.launcher.diagnostics.DiagnosticLog.current.readAll()
+            assertEquals(1, log.split("Block screen shown for com.instagram.android").size - 1)
+        }
+    }
+
     private fun assertHomeStarted() {
         val home = shadowOf(app).nextStartedActivity
         assertEquals(Intent.ACTION_MAIN, home.action)

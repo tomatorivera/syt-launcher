@@ -95,7 +95,12 @@ class BlockScreenActivity : ComponentActivity() {
         val view = window.decorView
         latencyListener?.let(view.viewTreeObserver::removeOnDrawListener)
         val listener = object : ViewTreeObserver.OnDrawListener {
+            private var logged = false
+
             override fun onDraw() {
+                // Another frame can be drawn before the removal below runs.
+                if (logged) return
+                logged = true
                 val latency = SystemClock.uptimeMillis() - shown.eventUptimeMillis
                 DiagnosticLog.current.info(
                     LogComponent.BlockScreen,
