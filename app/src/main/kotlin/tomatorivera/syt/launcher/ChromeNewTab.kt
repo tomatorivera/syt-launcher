@@ -14,8 +14,8 @@ fun chromeNewTabIntent(): Intent =
         .putExtra(EXTRA_CREATE_NEW_TAB, true)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-/** A page that no rule is likely to block. */
-private const val NEUTRAL_URL = "https://www.google.com/"
+/** A blank page, which no rule can block. */
+private const val NEUTRAL_URL = "about:blank"
 
 /** Chrome's extra for opening the URL of a VIEW intent in a new tab instead of reusing the current one. */
 private const val EXTRA_CREATE_NEW_TAB = "com.android.chrome.create_new_tab"

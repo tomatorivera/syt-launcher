@@ -278,6 +278,26 @@ class ChromeSitesServiceTest {
     }
 
     @Test
+    fun severalChromeWindowEventsWhileTheBlockScreenComesUpLaunchItOnce() {
+        saveRule(9, 17, Target.Domain("youtube.com"))
+        show(chromeWindow("youtube.com"))
+
+        chromeComesToTheFront()
+        chromeComesToTheFront()
+        contentChanged()
+        chromeComesToTheFront()
+
+        assertEquals("youtube.com", startedRequest()?.domain)
+        assertNull(startedRequest())
+        assertEquals(1, occurrences("Evaluated site youtube.com"))
+
+        // Once the block screen is up, Chrome showing the site again is a new attempt.
+        service.onAccessibilityEvent(event(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, app.packageName))
+        chromeComesToTheFront()
+        assertEquals("youtube.com", startedRequest()?.domain)
+    }
+
+    @Test
     fun leavingTheSiteAndComingBackBlocksItAgain() {
         saveRule(9, 17, Target.Domain("youtube.com"))
         show(chromeWindow("youtube.com"))

@@ -118,14 +118,14 @@ class BlockScreenTest {
     }
 
     @Test
-    fun theNewTabButtonOpensANeutralPageInANewChromeTabAndClosesTheScreen() {
+    fun theNewTabButtonOpensABlankPageInANewChromeTabAndClosesTheScreen() {
         ActivityScenario.launch<BlockScreenActivity>(siteIntent()).use { scenario ->
             compose.onNodeWithText("Abrir pestaña nueva").performClick()
 
             val opened = shadowOf(app).nextStartedActivity
             assertEquals(Intent.ACTION_VIEW, opened.action)
             assertEquals("com.android.chrome", opened.`package`)
-            assertEquals("https://www.google.com/", opened.dataString)
+            assertEquals("about:blank", opened.dataString)
             assertTrue(opened.getBooleanExtra("com.android.chrome.create_new_tab", false))
             scenario.onActivity { assertTrue(it.isFinishing) }
         }

@@ -49,6 +49,11 @@ class ControlService : AccessibilityService() {
     // Events arrive on the main thread, the only one that touches this and the cache below.
     private var blockedPackage: String? = null
 
+    // Whether the block screen of a site was just launched and has not come up yet. Chrome can emit more than one window
+    // event while the same site loads, and each would launch it again; they are the same attempt, as for an app
+    // ([blockedPackage]). The block screen's own window, or any other app's, ends it: from then on Chrome events are new.
+    private var siteBlockPending = false
+
     private val isActivityCache = HashMap<ComponentName, Boolean>()
 
     // The rules already warned about for having an essential target, so each is warned about once.
@@ -145,9 +150,12 @@ class ControlService : AccessibilityService() {
     private fun onWindowChanged(event: AccessibilityEvent) {
         val packageName = event.packageName?.toString() ?: return
         if (isOwnPackage(packageName)) {
+            siteBlockPending = false
             setForeground(null)
             return
         }
+        if (siteBlockPending && ChromeAddressBar.isChrome(packageName)) return
+        siteBlockPending = false
         if (packageName == blockedPackage) return
         blockedPackage = null
         if (packageName == SYSTEM_UI) return
@@ -268,7 +276,7 @@ class ControlService : AccessibilityService() {
         // tells apart.
         val (packageName, domain) = when (named) {
             is Target.App -> named.packageName.also { blockedPackage = it } to null
-            is Target.Domain -> ChromeAddressBar.CHROME_PACKAGE to named.name
+            is Target.Domain -> ChromeAddressBar.CHROME_PACKAGE to named.name.also { siteBlockPending = true }
         }
         val request = BlockRequest(
             packageName = packageName,
