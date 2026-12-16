@@ -134,6 +134,21 @@ class DoNotDisturbServiceTest {
         assertEquals(before, DiagnosticLog.current.readAll().lines().count { it.contains("Do Not Disturb changed") })
     }
 
+    @Test
+    fun watchingTwiceReplacesTheFirstWatch() {
+        var first = 0
+        var second = 0
+        app.doNotDisturb.watch { first++ }
+        app.doNotDisturb.watch { second++ }
+
+        setFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+        app.doNotDisturb.stop()
+
+        assertEquals(0, first)
+        assertEquals(1, second)
+        assertEquals(0, shadowOf(app).registeredReceivers.count { it.intentFilter.hasAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED) })
+    }
+
     private companion object {
         const val INSTAGRAM = "com.instagram.android"
         const val ACTIVITY = "com.example.MainActivity"

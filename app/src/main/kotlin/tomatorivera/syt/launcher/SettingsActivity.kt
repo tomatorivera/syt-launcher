@@ -57,7 +57,6 @@ import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
 import tomatorivera.syt.launcher.rules.ManualBlock
 import tomatorivera.syt.launcher.rules.Rule
-import tomatorivera.syt.launcher.rules.SlotRule
 
 class SettingsActivity : ComponentActivity() {
     private val viewModel: SettingsViewModel by viewModels {
@@ -72,7 +71,7 @@ class SettingsActivity : ComponentActivity() {
                     essentialApps = sytApplication.essentialApps,
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                     isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
-                    isDoNotDisturbActive = { sytApplication.doNotDisturb.read() },
+                    doNotDisturbActive = { sytApplication.doNotDisturb.read() },
                 )
             }
         }
@@ -323,10 +322,8 @@ private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) 
             Column(modifier = Modifier.weight(1f)) {
                 Text(rule.name)
                 Text(stringResource(rule.type.label), style = MaterialTheme.typography.bodySmall)
-                if (rule is SlotRule) {
-                    val resources = LocalResources.current
-                    rule.slots.forEach { Text(it.summary(resources), style = MaterialTheme.typography.bodySmall) }
-                }
+                val resources = LocalResources.current
+                rule.slots.forEach { Text(it.summary(resources), style = MaterialTheme.typography.bodySmall) }
             }
             TextButton(onClick = { deleting = rule.id }) { Text(stringResource(R.string.settings_delete_rule)) }
             Switch(checked = rule.isActive, onCheckedChange = { viewModel.setActive(rule, it) })

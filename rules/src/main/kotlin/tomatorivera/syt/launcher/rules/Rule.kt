@@ -9,6 +9,9 @@ sealed interface Rule {
     val targets: Set<Target>
     val type: RuleType
 
+    /** The slots that define the rule; empty for a rule that has none ("No molestar"). */
+    val slots: List<ScheduledSlot>
+
     companion object {
         const val NEW_ID = 0L
     }
@@ -18,9 +21,7 @@ sealed interface Rule {
 enum class RuleType { AllowOnly, BlockDuring, DoNotDisturb }
 
 /** A rule defined by [slots]. */
-sealed interface SlotRule : Rule {
-    val slots: List<ScheduledSlot>
-}
+sealed interface SlotRule : Rule
 
 /** "Permitir solo en": blocks its targets except during its [slots]; days without a slot are blocked all day. */
 data class AllowOnlyRule(
@@ -52,4 +53,5 @@ data class DoNotDisturbRule(
     override val targets: Set<Target>,
 ) : Rule {
     override val type: RuleType get() = RuleType.DoNotDisturb
+    override val slots: List<ScheduledSlot> get() = emptyList()
 }

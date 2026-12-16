@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.ViewTreeObserver
+import androidx.annotation.StringRes
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -134,15 +135,33 @@ private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM")
 
 @Composable
 private fun releaseText(releasesAt: LocalDateTime?, awaitsDoNotDisturb: Boolean, now: LocalDateTime): String {
-    if (releasesAt == null) {
-        return stringResource(if (awaitsDoNotDisturb) R.string.block_releases_dnd else R.string.block_no_release)
-    }
+    val strings = if (awaitsDoNotDisturb) ReleaseStrings.DoNotDisturb else ReleaseStrings.Schedule
+    if (releasesAt == null) return stringResource(strings.none)
     val time = releasesAt.format(TIME_FORMAT)
-    val date = releasesAt.format(DATE_FORMAT)
     return when (releasesAt.toLocalDate()) {
-        now.toLocalDate() -> stringResource(if (awaitsDoNotDisturb) R.string.block_releases_dnd_today else R.string.block_releases_today, time)
-        now.toLocalDate().plusDays(1) ->
-            stringResource(if (awaitsDoNotDisturb) R.string.block_releases_dnd_tomorrow else R.string.block_releases_tomorrow, time)
-        else -> stringResource(if (awaitsDoNotDisturb) R.string.block_releases_dnd_date else R.string.block_releases_date, date, time)
+        now.toLocalDate() -> stringResource(strings.today, time)
+        now.toLocalDate().plusDays(1) -> stringResource(strings.tomorrow, time)
+        else -> stringResource(strings.date, releasesAt.format(DATE_FORMAT), time)
     }
+}
+
+/** The texts that say when the block ends, for a release that only depends on time or one that also awaits Do Not Disturb. */
+private enum class ReleaseStrings(
+    @StringRes val none: Int,
+    @StringRes val today: Int,
+    @StringRes val tomorrow: Int,
+    @StringRes val date: Int,
+) {
+    Schedule(
+        R.string.block_no_release,
+        R.string.block_releases_today,
+        R.string.block_releases_tomorrow,
+        R.string.block_releases_date,
+    ),
+    DoNotDisturb(
+        R.string.block_releases_dnd,
+        R.string.block_releases_dnd_today,
+        R.string.block_releases_dnd_tomorrow,
+        R.string.block_releases_dnd_date,
+    ),
 }

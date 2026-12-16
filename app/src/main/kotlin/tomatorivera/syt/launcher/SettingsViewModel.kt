@@ -36,7 +36,7 @@ class SettingsViewModel(
     private val essentialApps: EssentialApps,
     private val isControlServiceEnabled: () -> Boolean,
     private val isIgnoringBatteryOptimizations: () -> Boolean,
-    private val isDoNotDisturbActive: () -> Boolean,
+    private val doNotDisturbActive: () -> Boolean,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     /** Whether the control service is on; read again each time Settings comes back to the foreground. */
@@ -98,7 +98,7 @@ class SettingsViewModel(
                         controlServiceActive = serviceActive,
                         exactAlarmsAllowed = alarms.canScheduleExactAlarms,
                         batteryOptimizationIgnored = isIgnoringBatteryOptimizations(),
-                        doNotDisturbActive = isDoNotDisturbActive(),
+                        doNotDisturbActive = doNotDisturbActive(),
                         nextReevaluation = nextReevaluation,
                         rules = summary,
                         manualBlockEnds = restrictions.manualBlocks.map { it.end },

@@ -76,7 +76,7 @@ class RuleEditorViewModel(
                 type = rule.type
                 isActive = rule.isActive
                 packages = rule.targets.filterIsInstance<Target.App>().map { it.packageName }.toSet()
-                if (rule is SlotRule) slots = rule.slots
+                if (rule.slots.isNotEmpty()) slots = rule.slots
             }
         }
     }
@@ -124,7 +124,7 @@ class RuleEditorViewModel(
         if (errors.isNotEmpty()) return
         viewModelScope.launch {
             val id = repository.save(rule)
-            log.info(LogComponent.Rules, "Rule $id saved (${rule.type}, ${rule.targets.size} targets, ${(rule as? SlotRule)?.slots?.size ?: 0} slots)")
+            log.info(LogComponent.Rules, "Rule $id saved (${rule.type}, ${rule.targets.size} targets, ${rule.slots.size} slots)")
             saved = true
         }
     }

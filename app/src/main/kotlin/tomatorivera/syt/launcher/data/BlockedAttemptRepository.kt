@@ -5,14 +5,15 @@ import tomatorivera.syt.launcher.rules.BlockCause
 import tomatorivera.syt.launcher.rules.BlockedAttempt
 import tomatorivera.syt.launcher.rules.Target
 
-/** Stores the attempts that ran into a block. */
+/**
+ * Stores the attempts that ran into a block. A cause that is a rule is stored with its id and name only, so the
+ * history does not keep that it was a "No molestar" rule: [all] gives it back as a plain rule cause.
+ */
 class BlockedAttemptRepository(private val dao: BlockedAttemptDao) {
     suspend fun record(attempt: BlockedAttempt) {
         dao.save(
             BlockedAttemptEntity(0, attempt.target.id, attempt.at.toString()),
-            // A "No molestar" cause is stored with the rules' causes: it is a rule too, and what is kept is which one.
-            attempt.causes.filterIsInstance<BlockCause.ByRule>().map { BlockedAttemptCauseEntity(0, it.ruleId, it.name) } +
-                attempt.causes.filterIsInstance<BlockCause.ByDoNotDisturb>().map { BlockedAttemptCauseEntity(0, it.ruleId, it.name) },
+            attempt.causes.filterIsInstance<BlockCause.OfRule>().map { BlockedAttemptCauseEntity(0, it.ruleId, it.name) },
             attempt.causes.filterIsInstance<BlockCause.ByManualBlock>()
                 .map { BlockedAttemptManualCauseEntity(0, it.blockId, it.end.toString()) },
         )

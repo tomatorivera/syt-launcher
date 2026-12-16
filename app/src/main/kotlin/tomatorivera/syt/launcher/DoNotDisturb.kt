@@ -26,8 +26,12 @@ class DoNotDisturb(private val context: Context) {
     /** Reads the state from the system now, without touching [isActive]. */
     fun read(): Boolean = isActive(notificationManager.currentInterruptionFilter)
 
-    /** Reads the initial state, then calls [onChanged] on the main thread each time it changes, until [stop]. */
+    /**
+     * Reads the initial state, then calls [onChanged] on the main thread each time it changes, until [stop].
+     * Watching again replaces the previous watch.
+     */
     fun watch(onChanged: () -> Unit) {
+        stop()
         update("Do Not Disturb read")
         val watcher = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {

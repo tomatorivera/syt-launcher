@@ -9,7 +9,6 @@ import tomatorivera.syt.launcher.rules.BlockDuringRule
 import tomatorivera.syt.launcher.rules.DoNotDisturbRule
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
-import tomatorivera.syt.launcher.rules.SlotRule
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.TimeSlot
 
@@ -24,11 +23,10 @@ class RuleRepository(private val dao: RuleDao, private val onChanged: suspend ()
 
     /** Saves [rule] (a new one when its id is [Rule.NEW_ID]) and returns its id. */
     suspend fun save(rule: Rule): Long {
-        val slots = (rule as? SlotRule)?.slots.orEmpty()
         val id = dao.save(
             RuleEntity(rule.id, rule.name, typeOf(rule), rule.isActive),
             rule.targets.map { it.id },
-            slots.map {
+            rule.slots.map {
                 RuleSlotEntity(
                     id = 0,
                     ruleId = rule.id,

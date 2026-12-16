@@ -5,11 +5,17 @@ import java.time.LocalDateTime
 
 /** Why a target is blocked. */
 sealed interface BlockCause {
-    /** A rule, identified by [ruleId]; its [name] is kept to show it even after the rule is gone. */
-    data class ByRule(val ruleId: Long, val name: String) : BlockCause
+    /** A cause that is a rule, identified by [ruleId]; its [name] is kept to show it even after the rule is gone. */
+    sealed interface OfRule : BlockCause {
+        val ruleId: Long
+        val name: String
+    }
 
-    /** A "No molestar" rule, identified by [ruleId], while Do Not Disturb is on. */
-    data class ByDoNotDisturb(val ruleId: Long, val name: String) : BlockCause
+    /** A slot rule. */
+    data class ByRule(override val ruleId: Long, override val name: String) : OfRule
+
+    /** A "No molestar" rule, while Do Not Disturb is on. */
+    data class ByDoNotDisturb(override val ruleId: Long, override val name: String) : OfRule
 
     /** A manual block, which lasts until [end]. */
     data class ByManualBlock(val blockId: Long, val end: LocalDateTime) : BlockCause
