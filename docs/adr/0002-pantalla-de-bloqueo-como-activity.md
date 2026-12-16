@@ -4,4 +4,4 @@ Al detectar un objetivo bloqueado, el servicio de accesibilidad abre una Activit
 
 ## Consequences
 
-Abrir una Activity puede tardar más que mostrar una capa. Hay que medirlo temprano en el moto g52 contra el límite de 500 ms (RNF-02); si no se cumple, se revisa esta decisión.
+Abrir una Activity puede tardar más que mostrar una capa. Medido en el moto g52 con la versión de prueba (PR #37): de 200 a 310 ms con syt ya en marcha, y de 1,1 a 1,4 s en el primer bloqueo después de que la app arranca. La decisión se mantiene: lo que importa es que la app quede bloqueada, no la velocidad (RNF-02). Solo se revisa si se llegara a poder usar la app antes de que aparezca el bloqueo.

@@ -1,5 +1,114 @@
 <resources>
-    <string name="app_name">syt</string>
+    <string name="app_name">SaveYourTime L</string>
     <string name="settings_title">Configuración</string>
     <string name="settings_version">Versión %1$s</string>
+    <string name="settings_verbose_mode">Modo detallado</string>
+    <string name="settings_crash_notice">La app se cerró inesperadamente — ver reporte</string>
+    <string name="settings_diagnostics">Diagnóstico</string>
+    <string name="settings_full_log">Incluir el log completo</string>
+    <string name="settings_generate_report">Generar reporte</string>
+    <string name="settings_clear_log">Borrar log</string>
+    <string name="settings_clear_log_title">¿Borrar el log?</string>
+    <string name="settings_clear_log_message">Se borran el log, los crashes guardados y los reportes generados.</string>
+    <string name="settings_clear_log_confirm">Borrar</string>
+    <string name="settings_cancel">Cancelar</string>
+    <string name="settings_report_title">Reporte</string>
+    <string name="settings_report_copy">Copiar</string>
+    <string name="settings_report_share">Compartir</string>
+    <string name="settings_report_truncated">Se muestran los primeros %1$d caracteres de %2$d. Copiar y Compartir usan el reporte completo.</string>
+    <string name="settings_report_copy_too_big">El reporte es demasiado grande para copiarlo. Usá Compartir.</string>
+    <string name="settings_report_copy_failed">No se pudo copiar el reporte. Usá Compartir.</string>
+    <string name="settings_report_share_failed">No se pudo compartir el reporte.</string>
+    <string name="settings_rules">Reglas</string>
+    <string name="settings_rules_empty">Todavía no hay reglas.</string>
+    <string name="settings_new_rule">Nueva regla</string>
+    <string name="settings_delete_rule">Borrar</string>
+    <string name="settings_delete_rule_confirm">Borrar</string>
+    <string name="settings_delete_rule_title">¿Borrar la regla?</string>
+    <string name="settings_delete_rule_message">Se borra la regla \"%1$s\". Las apps dejan de estar bloqueadas por ella.</string>
+    <string name="rule_type_allow_only">Permitir solo en</string>
+    <string name="rule_type_block_during">Bloquear en</string>
+    <string name="rule_type_do_not_disturb">No molestar</string>
+    <string name="slot_summary">%1$s–%2$s, %3$s</string>
+    <string name="slot_every_day">todos los días</string>
+    <string name="slot_days_range">%1$s a %2$s</string>
+    <string-array name="day_abbreviations">
+        <item>lun</item>
+        <item>mar</item>
+        <item>mié</item>
+        <item>jue</item>
+        <item>vie</item>
+        <item>sáb</item>
+        <item>dom</item>
+    </string-array>
+    <string name="settings_manual_blocks">Bloqueo manual</string>
+    <string name="settings_manual_blocks_empty">No hay bloqueos manuales en curso.</string>
+    <string name="settings_new_manual_block">Nuevo bloqueo manual</string>
+    <string name="settings_extend_manual_block">Extender</string>
+    <string name="manual_block_title">Bloqueo manual</string>
+    <string name="manual_block_extend_title">Extender bloqueo manual</string>
+    <string name="manual_block_end_time">Hora de fin</string>
+    <string name="manual_block_start">Iniciar bloqueo</string>
+    <string name="manual_block_extend">Extender</string>
+    <string name="manual_block_until_today">Hasta hoy a las %1$s</string>
+    <string name="manual_block_until_tomorrow">Hasta mañana a las %1$s</string>
+    <string name="manual_block_preview">%1$s, dentro de %2$s</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours">%1$d h</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="manual_block_error_no_targets">Falta elegir al menos una app o un sitio.</string>
+    <string name="manual_block_error_end_not_in_the_future">La hora de fin tiene que ser futura.</string>
+    <string name="manual_block_error_end_too_far">Un bloqueo manual no puede durar más de 24 horas.</string>
+    <string name="manual_block_error_end_not_later">La nueva hora de fin tiene que ser posterior a la actual.</string>
+    <string name="editor_title">Regla</string>
+    <string name="editor_name">Nombre</string>
+    <string name="editor_type">Tipo</string>
+    <string name="editor_apps">Apps y sitios</string>
+    <string name="editor_choose_apps">Elegir apps y sitios</string>
+    <string name="editor_slots">Franjas</string>
+    <string name="editor_do_not_disturb_hint">Mientras No molestar está activo</string>
+    <string name="editor_add_slot">Agregar franja</string>
+    <string name="editor_remove_slot">Quitar</string>
+    <string name="editor_save">Guardar</string>
+    <string name="editor_time_ok">Aceptar</string>
+    <string name="error_missing_name">Falta el nombre.</string>
+    <string name="error_no_targets">Falta elegir al menos una app o un sitio.</string>
+    <string name="error_no_slots">Falta agregar al menos una franja.</string>
+    <string name="error_slot_start_equals_end">En la franja %1$d, el inicio y el fin no pueden ser iguales.</string>
+    <string name="error_essential_targets">Teléfono, Mensajes, Ajustes, el launcher y syt no se pueden bloquear.</string>
+    <string name="cause_manual_block">Bloqueo manual</string>
+    <string name="cause_do_not_disturb">No molestar está activo</string>
+    <string name="error_slot_without_days">En la franja %1$d, elegí al menos un día.</string>
+    <string name="picker_title">Elegir apps y sitios</string>
+    <string name="picker_site_label">Sitio, por ejemplo youtube.com</string>
+    <string name="picker_add_site">Agregar sitio</string>
+    <string name="target_site">Sitio: %1$s</string>
+    <string name="domain_error_blank">Escribí el sitio.</string>
+    <string name="domain_error_invalid_characters">Un sitio solo puede tener letras, números, guiones y puntos.</string>
+    <string name="domain_error_not_a_full_domain">Escribí el sitio completo, por ejemplo youtube.com.</string>
+    <string name="settings_rules_browsers_note">Los sitios solo se controlan en Chrome. Bloqueá los otros navegadores como apps.</string>
+    <string name="picker_done">Listo</string>
+    <string name="control_service_name">SaveYourTime L: servicio de control</string>
+    <string name="control_service_description">Detecta qué app pasa a primer plano para mostrar la pantalla de bloqueo cuando una regla la bloquea. No lee el contenido de las pantallas.</string>
+    <string name="block_title">%1$s está bloqueada</string>
+    <string name="block_title_site">%1$s está bloqueado</string>
+    <string name="block_open_new_tab">Abrir pestaña nueva</string>
+    <string name="block_cause">Causa: %1$s</string>
+    <string name="block_releases_today">Se libera a las %1$s</string>
+    <string name="block_releases_tomorrow">Se libera mañana a las %1$s</string>
+    <string name="block_releases_date">Se libera el %1$s a las %2$s</string>
+    <string name="block_releases_dnd">Se libera al desactivar No molestar</string>
+    <string name="block_releases_dnd_today">Se libera al desactivar No molestar y no antes de las %1$s</string>
+    <string name="block_releases_dnd_tomorrow">Se libera al desactivar No molestar y no antes de mañana a las %1$s</string>
+    <string name="block_releases_dnd_date">Se libera al desactivar No molestar y no antes del %1$s a las %2$s</string>
+    <string name="block_no_release">No se libera en la próxima semana</string>
+    <string name="block_home">Volver al inicio</string>
+    <string name="settings_service_off">El servicio de control está desactivado: no se bloquea nada.</string>
+    <string name="settings_service_restricted_hint">Como la app no viene de la Play Store, primero permití la "configuración restringida" desde la info de la app (menú de tres puntos) y después activá el servicio.</string>
+    <string name="settings_service_restricted">Configuración restringida</string>
+    <string name="settings_service_enable">Activar el servicio</string>
+    <string name="settings_battery_optimized">Android puede detener el control para ahorrar batería.</string>
+    <string name="settings_battery_hint">Si SaveYourTime L no queda fuera de la optimización de batería, Android puede dejar de avisarle cuándo empieza un bloqueo.</string>
+    <string name="settings_battery_request">Excluir de la optimización</string>
+    <string name="settings_open_failed">No se pudo abrir esa pantalla de Android.</string>
 </resources>

@@ -1,0 +1,86 @@
+package tomatorivera.syt.launcher
+
+import android.app.Application
+import android.view.accessibility.AccessibilityNodeInfo
+import android.content.Context
+import java.io.File
+import java.time.Clock
+import java.time.LocalDateTime
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import tomatorivera.syt.launcher.data.BlockedAttemptRepository
+import tomatorivera.syt.launcher.data.InstalledApps
+import tomatorivera.syt.launcher.data.LauncherInstalledApps
+import tomatorivera.syt.launcher.data.ManualBlockRepository
+import tomatorivera.syt.launcher.data.RuleRepository
+import tomatorivera.syt.launcher.data.SytDatabase
+import tomatorivera.syt.launcher.diagnostics.CrashHandler
+import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.Restrictions
+
+/** The app's single typed access point, for anything that has a [Context]. */
+val Context.sytApplication: SytApplication get() = applicationContext as SytApplication
+
+/** The only place where the app's pieces are wired together. */
+open class SytApplication : Application() {
+    /** Opened on first use, so starting the app doesn't wait for the database. */
+    private val database: SytDatabase by lazy { SytDatabase.open(this) }
+
+    val ruleRepository: RuleRepository by lazy {
+        RuleRepository(database.ruleDao()) { alarmScheduler.reschedule(RescheduleReason.RulesChanged) }
+    }
+
+    val manualBlockRepository: ManualBlockRepository by lazy {
+        ManualBlockRepository(database.manualBlockDao()) { alarmScheduler.reschedule(RescheduleReason.ManualBlockChanged) }
+    }
+
+    /** What the engine evaluates: the rules and the manual blocks, again after every change to either. */
+    val restrictions: Flow<Restrictions> by lazy {
+        combine(ruleRepository.rules, manualBlockRepository.manualBlocks, ::Restrictions)
+    }
+
+    // The ended manual blocks are deleted whenever the alarm is set again, which happens when the alarm for their end
+    // fires, when the phone restarts and when the control service connects.
+    val alarmScheduler: AlarmScheduler by lazy {
+        AlarmScheduler(this, clock) {
+            manualBlockRepository.deleteEnded(LocalDateTime.now(clock))
+            restrictions.first()
+        }
+    }
+
+    /** The control service while it is connected, for whatever needs to ask it to look at the foreground app again. */
+    @Volatile
+    var controlService: ControlService? = null
+
+    val blockedAttempts: BlockedAttemptRepository by lazy { BlockedAttemptRepository(database.blockedAttemptDao()) }
+
+    /** Follows the phone's time zone as it changes: the slots are in local time. */
+    open val clock: Clock = SystemZoneClock
+
+    val essentialApps: EssentialApps by lazy { EssentialApps(this) }
+
+    val doNotDisturb: DoNotDisturb by lazy { DoNotDisturb(this) }
+
+    /** How the nodes of Chrome's window are searched; the tests replace it, as they do [installedApps]. */
+    open val chromeNodeSearch: (AccessibilityNodeInfo, String) -> List<AccessibilityNodeInfo> = ChromeAddressBar.PLATFORM_FIND_BY_ID
+
+    val chromeAddressBar: ChromeAddressBar by lazy { ChromeAddressBar(chromeNodeSearch) }
+
+    open val installedApps: InstalledApps by lazy { LauncherInstalledApps(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        val log = DiagnosticLog(
+            directory = File(filesDir, "log"),
+            crashDirectory = File(filesDir, "crashes"),
+            preferences = getSharedPreferences("diagnostics", MODE_PRIVATE),
+            clock = clock,
+            tag = BuildConfig.LOG_TAG,
+        )
+        DiagnosticLog.install(log)
+        CrashHandler.install(log)
+        log.info(LogComponent.App, "App started, version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+    }
+}
