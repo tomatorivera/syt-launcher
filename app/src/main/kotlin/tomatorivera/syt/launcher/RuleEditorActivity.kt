@@ -117,7 +117,7 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(stringResource(R.string.editor_type), style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RuleType.entries.forEach { type ->
                     FilterChip(
                         selected = viewModel.type == type,
@@ -131,30 +131,34 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
             viewModel.packages.map { viewModel.labels[it] ?: it }.sorted().forEach { Text(it) }
             OutlinedButton(onClick = onPickApps) { Text(stringResource(R.string.editor_choose_apps)) }
 
-            Text(stringResource(R.string.editor_slots), style = MaterialTheme.typography.titleMedium)
-            val resources = LocalResources.current
-            val dayNames = stringArrayResource(R.array.day_abbreviations)
-            viewModel.slots.forEachIndexed { index, scheduled ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { editing = index to true }) { Text(scheduled.slot.start.format(TIME_FORMAT)) }
-                        Text("–")
-                        OutlinedButton(onClick = { editing = index to false }) { Text(scheduled.slot.end.format(TIME_FORMAT)) }
-                        TextButton(onClick = { viewModel.removeSlot(index) }) { Text(stringResource(R.string.editor_remove_slot)) }
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        DayOfWeek.entries.forEach { day ->
-                            FilterChip(
-                                selected = day in scheduled.days,
-                                onClick = { viewModel.toggleDay(index, day) },
-                                label = { Text(dayNames[day.ordinal]) },
-                            )
+            if (viewModel.type != RuleType.DoNotDisturb) {
+                Text(stringResource(R.string.editor_slots), style = MaterialTheme.typography.titleMedium)
+                val resources = LocalResources.current
+                val dayNames = stringArrayResource(R.array.day_abbreviations)
+                viewModel.slots.forEachIndexed { index, scheduled ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(onClick = { editing = index to true }) { Text(scheduled.slot.start.format(TIME_FORMAT)) }
+                            Text("–")
+                            OutlinedButton(onClick = { editing = index to false }) { Text(scheduled.slot.end.format(TIME_FORMAT)) }
+                            TextButton(onClick = { viewModel.removeSlot(index) }) { Text(stringResource(R.string.editor_remove_slot)) }
                         }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            DayOfWeek.entries.forEach { day ->
+                                FilterChip(
+                                    selected = day in scheduled.days,
+                                    onClick = { viewModel.toggleDay(index, day) },
+                                    label = { Text(dayNames[day.ordinal]) },
+                                )
+                            }
+                        }
+                        Text(scheduled.summary(resources), style = MaterialTheme.typography.bodySmall)
                     }
-                    Text(scheduled.summary(resources), style = MaterialTheme.typography.bodySmall)
                 }
+                OutlinedButton(onClick = viewModel::addSlot) { Text(stringResource(R.string.editor_add_slot)) }
+            } else {
+                Text(stringResource(R.string.editor_do_not_disturb_hint))
             }
-            OutlinedButton(onClick = viewModel::addSlot) { Text(stringResource(R.string.editor_add_slot)) }
 
             viewModel.errors.forEach { error ->
                 Text(errorText(error), color = MaterialTheme.colorScheme.error)

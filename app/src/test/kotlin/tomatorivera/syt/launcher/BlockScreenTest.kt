@@ -42,8 +42,8 @@ class BlockScreenTest {
         })
     }
 
-    private fun intent(releasesAt: LocalDateTime?) = BlockRequest(
-        "com.instagram.android", listOf("Night", "Work"), releasesAt, SystemClock.uptimeMillis(),
+    private fun intent(releasesAt: LocalDateTime?, awaitsDoNotDisturb: Boolean = false) = BlockRequest(
+        "com.instagram.android", listOf("Night", "Work"), releasesAt, awaitsDoNotDisturb, SystemClock.uptimeMillis(),
     ).toIntent(app)
 
     @Test
@@ -66,6 +66,20 @@ class BlockScreenTest {
     fun saysThereIsNoReleaseWhenItDoesNotComeWithinTheWeek() {
         ActivityScenario.launch<BlockScreenActivity>(intent(null)).use {
             compose.onNodeWithText("No se libera en la próxima semana").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun saysItIsReleasedWhenDoNotDisturbIsTurnedOffIfNothingElseBlocks() {
+        ActivityScenario.launch<BlockScreenActivity>(intent(null, awaitsDoNotDisturb = true)).use {
+            compose.onNodeWithText("Se libera al desactivar No molestar").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun saysNotBeforeTheTimeOfTheOtherBlockWhenThereIsOne() {
+        ActivityScenario.launch<BlockScreenActivity>(intent(LocalDateTime.of(2026, 12, 15, 17, 0), awaitsDoNotDisturb = true)).use {
+            compose.onNodeWithText("Se libera al desactivar No molestar y no antes de las 17:00").assertIsDisplayed()
         }
     }
 

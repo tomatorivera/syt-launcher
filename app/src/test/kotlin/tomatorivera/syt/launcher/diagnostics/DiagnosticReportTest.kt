@@ -31,6 +31,7 @@ class DiagnosticReportTest {
         serviceActive: Boolean = false,
         exactAlarms: Boolean = true,
         batteryIgnored: Boolean = true,
+        doNotDisturbActive: Boolean = false,
         nextReevaluation: LocalDateTime? = null,
         rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
         essentialPackages: Set<String> = emptySet(),
@@ -42,6 +43,7 @@ class DiagnosticReportTest {
             controlServiceActive = serviceActive,
             exactAlarmsAllowed = exactAlarms,
             batteryOptimizationIgnored = batteryIgnored,
+            doNotDisturbActive = doNotDisturbActive,
             nextReevaluation = nextReevaluation,
             rules = rules,
             essentialPackages = essentialPackages,
@@ -149,5 +151,17 @@ class DiagnosticReportTest {
     @Test
     fun saysWhenThereAreNoManualBlocks() {
         assertTrue(report().contains("Bloqueos manuales en curso: 0"))
+    }
+
+    @Test
+    fun saysWhetherDoNotDisturbIsOnAndHowManyRulesOfThatTypeThereAre() {
+        val rules = RulesSummary(mapOf(RuleType.DoNotDisturb to 2, RuleType.BlockDuring to 1), 3)
+
+        val on = report(doNotDisturbActive = true, rules = rules)
+
+        assertTrue(on.contains("No molestar: activo"))
+        assertTrue(on.contains("Reglas \"No molestar\": 2"))
+        assertTrue(report().contains("No molestar: inactivo"))
+        assertTrue(report().contains("Reglas \"No molestar\": 0"))
     }
 }

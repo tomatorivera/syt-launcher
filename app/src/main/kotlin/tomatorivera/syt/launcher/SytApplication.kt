@@ -60,6 +60,8 @@ open class SytApplication : Application() {
 
     val essentialApps: EssentialApps by lazy { EssentialApps(this) }
 
+    val doNotDisturb: DoNotDisturb by lazy { DoNotDisturb(this) }
+
     open val installedApps: InstalledApps by lazy { LauncherInstalledApps(this) }
 
     override fun onCreate() {

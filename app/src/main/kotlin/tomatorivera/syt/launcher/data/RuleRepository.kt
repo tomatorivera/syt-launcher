@@ -6,9 +6,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.BlockDuringRule
+import tomatorivera.syt.launcher.rules.DoNotDisturbRule
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
-import tomatorivera.syt.launcher.rules.SlotRule
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.TimeSlot
 
@@ -22,7 +22,7 @@ class RuleRepository(private val dao: RuleDao, private val onChanged: suspend ()
     suspend fun get(id: Long): Rule? = dao.get(id)?.let(::toRule)
 
     /** Saves [rule] (a new one when its id is [Rule.NEW_ID]) and returns its id. */
-    suspend fun save(rule: SlotRule): Long {
+    suspend fun save(rule: Rule): Long {
         val id = dao.save(
             RuleEntity(rule.id, rule.name, typeOf(rule), rule.isActive),
             rule.targets.map { it.id },
@@ -50,10 +50,11 @@ class RuleRepository(private val dao: RuleDao, private val onChanged: suspend ()
         onChanged()
     }
 
-    private fun typeOf(rule: SlotRule): String =
+    private fun typeOf(rule: Rule): String =
         when (rule) {
             is AllowOnlyRule -> TYPE_ALLOW_ONLY
             is BlockDuringRule -> TYPE_BLOCK_DURING
+            is DoNotDisturbRule -> TYPE_DO_NOT_DISTURB
         }
 
     private fun toRule(row: RuleWithDetails): Rule {
@@ -67,6 +68,7 @@ class RuleRepository(private val dao: RuleDao, private val onChanged: suspend ()
         return when (val type = row.rule.type) {
             TYPE_ALLOW_ONLY -> AllowOnlyRule(row.rule.id, row.rule.name, row.rule.isActive, targets, slots)
             TYPE_BLOCK_DURING -> BlockDuringRule(row.rule.id, row.rule.name, row.rule.isActive, targets, slots)
+            TYPE_DO_NOT_DISTURB -> DoNotDisturbRule(row.rule.id, row.rule.name, row.rule.isActive, targets)
             else -> error("Rule ${row.rule.id} has an unknown type: $type")
         }
     }
@@ -74,5 +76,6 @@ class RuleRepository(private val dao: RuleDao, private val onChanged: suspend ()
     private companion object {
         const val TYPE_ALLOW_ONLY = "allow_only"
         const val TYPE_BLOCK_DURING = "block_during"
+        const val TYPE_DO_NOT_DISTURB = "do_not_disturb"
     }
 }

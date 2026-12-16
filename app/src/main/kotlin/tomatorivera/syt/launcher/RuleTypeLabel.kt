@@ -8,4 +8,5 @@ val RuleType.label: Int
     @StringRes get() = when (this) {
         RuleType.AllowOnly -> R.string.rule_type_allow_only
         RuleType.BlockDuring -> R.string.rule_type_block_during
+        RuleType.DoNotDisturb -> R.string.rule_type_do_not_disturb
     }

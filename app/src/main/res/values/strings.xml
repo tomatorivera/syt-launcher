@@ -28,6 +28,7 @@
     <string name="settings_delete_rule_message">Se borra la regla \"%1$s\". Las apps dejan de estar bloqueadas por ella.</string>
     <string name="rule_type_allow_only">Permitir solo en</string>
     <string name="rule_type_block_during">Bloquear en</string>
+    <string name="rule_type_do_not_disturb">No molestar</string>
     <string name="slot_summary">%1$s–%2$s, %3$s</string>
     <string name="slot_every_day">todos los días</string>
     <string name="slot_days_range">%1$s a %2$s</string>
@@ -65,6 +66,7 @@
     <string name="editor_apps">Apps</string>
     <string name="editor_choose_apps">Elegir apps</string>
     <string name="editor_slots">Franjas</string>
+    <string name="editor_do_not_disturb_hint">Mientras No molestar está activo</string>
     <string name="editor_add_slot">Agregar franja</string>
     <string name="editor_remove_slot">Quitar</string>
     <string name="editor_save">Guardar</string>
@@ -75,6 +77,7 @@
     <string name="error_slot_start_equals_end">En la franja %1$d, el inicio y el fin no pueden ser iguales.</string>
     <string name="error_essential_targets">Teléfono, Mensajes, Ajustes, el launcher y syt no se pueden bloquear.</string>
     <string name="cause_manual_block">Bloqueo manual</string>
+    <string name="cause_do_not_disturb">No molestar está activo</string>
     <string name="error_slot_without_days">En la franja %1$d, elegí al menos un día.</string>
     <string name="picker_title">Elegir apps</string>
     <string name="picker_done">Listo</string>
@@ -85,6 +88,10 @@
     <string name="block_releases_today">Se libera a las %1$s</string>
     <string name="block_releases_tomorrow">Se libera mañana a las %1$s</string>
     <string name="block_releases_date">Se libera el %1$s a las %2$s</string>
+    <string name="block_releases_dnd">Se libera al desactivar No molestar</string>
+    <string name="block_releases_dnd_today">Se libera al desactivar No molestar y no antes de las %1$s</string>
+    <string name="block_releases_dnd_tomorrow">Se libera al desactivar No molestar y no antes de mañana a las %1$s</string>
+    <string name="block_releases_dnd_date">Se libera al desactivar No molestar y no antes del %1$s a las %2$s</string>
     <string name="block_no_release">No se libera en la próxima semana</string>
     <string name="block_home">Volver al inicio</string>
     <string name="settings_service_off">El servicio de control está desactivado: no se bloquea nada.</string>

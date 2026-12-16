@@ -10,6 +10,8 @@ data class BlockRequest(
     val causeNames: List<String>,
     /** Null when the target is not released within the next week. */
     val releasesAt: LocalDateTime?,
+    /** Whether the release also waits for Do Not Disturb to be turned off. */
+    val awaitsDoNotDisturb: Boolean,
     /** `uptimeMillis` of the accessibility event that triggered the block, to measure how long showing it took. */
     val eventUptimeMillis: Long,
 ) {
@@ -19,12 +21,14 @@ data class BlockRequest(
             .putExtra(EXTRA_PACKAGE, packageName)
             .putExtra(EXTRA_CAUSE_NAMES, causeNames.toTypedArray())
             .putExtra(EXTRA_RELEASES_AT, releasesAt?.toString())
+            .putExtra(EXTRA_AWAITS_DND, awaitsDoNotDisturb)
             .putExtra(EXTRA_EVENT_UPTIME, eventUptimeMillis)
 
     companion object {
         private const val EXTRA_PACKAGE = "package"
         private const val EXTRA_CAUSE_NAMES = "cause_names"
         private const val EXTRA_RELEASES_AT = "releases_at"
+        private const val EXTRA_AWAITS_DND = "awaits_dnd"
         private const val EXTRA_EVENT_UPTIME = "event_uptime"
 
         /** The request carried by [intent], or null if it is incomplete. */
@@ -35,6 +39,7 @@ data class BlockRequest(
                 packageName = packageName,
                 causeNames = intent.getStringArrayExtra(EXTRA_CAUSE_NAMES).orEmpty().toList(),
                 releasesAt = releasesAt,
+                awaitsDoNotDisturb = intent.getBooleanExtra(EXTRA_AWAITS_DND, false),
                 eventUptimeMillis = intent.getLongExtra(EXTRA_EVENT_UPTIME, 0L),
             )
         }

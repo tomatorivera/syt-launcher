@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.ViewTreeObserver
+import androidx.annotation.StringRes
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -123,7 +124,7 @@ private fun BlockScreen(appLabel: String, request: BlockRequest, now: LocalDateT
         ) {
             Text(stringResource(R.string.block_title, appLabel), style = MaterialTheme.typography.headlineMedium)
             Text(stringResource(R.string.block_cause, request.causeNames.joinToString(", ")))
-            Text(releaseText(request.releasesAt, now))
+            Text(releaseText(request.releasesAt, request.awaitsDoNotDisturb, now))
             Button(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.block_home)) }
         }
     }
@@ -133,12 +134,34 @@ private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM")
 
 @Composable
-private fun releaseText(releasesAt: LocalDateTime?, now: LocalDateTime): String {
-    if (releasesAt == null) return stringResource(R.string.block_no_release)
+private fun releaseText(releasesAt: LocalDateTime?, awaitsDoNotDisturb: Boolean, now: LocalDateTime): String {
+    val strings = if (awaitsDoNotDisturb) ReleaseStrings.DoNotDisturb else ReleaseStrings.Schedule
+    if (releasesAt == null) return stringResource(strings.none)
     val time = releasesAt.format(TIME_FORMAT)
     return when (releasesAt.toLocalDate()) {
-        now.toLocalDate() -> stringResource(R.string.block_releases_today, time)
-        now.toLocalDate().plusDays(1) -> stringResource(R.string.block_releases_tomorrow, time)
-        else -> stringResource(R.string.block_releases_date, releasesAt.format(DATE_FORMAT), time)
+        now.toLocalDate() -> stringResource(strings.today, time)
+        now.toLocalDate().plusDays(1) -> stringResource(strings.tomorrow, time)
+        else -> stringResource(strings.date, releasesAt.format(DATE_FORMAT), time)
     }
+}
+
+/** The texts that say when the block ends, for a release that only depends on time or one that also awaits Do Not Disturb. */
+private enum class ReleaseStrings(
+    @StringRes val none: Int,
+    @StringRes val today: Int,
+    @StringRes val tomorrow: Int,
+    @StringRes val date: Int,
+) {
+    Schedule(
+        R.string.block_no_release,
+        R.string.block_releases_today,
+        R.string.block_releases_tomorrow,
+        R.string.block_releases_date,
+    ),
+    DoNotDisturb(
+        R.string.block_releases_dnd,
+        R.string.block_releases_dnd_today,
+        R.string.block_releases_dnd_tomorrow,
+        R.string.block_releases_dnd_date,
+    ),
 }

@@ -16,8 +16,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
+import tomatorivera.syt.launcher.rules.DoNotDisturbRule
 import tomatorivera.syt.launcher.rules.RuleError
 import tomatorivera.syt.launcher.rules.RuleType
+import tomatorivera.syt.launcher.rules.SlotRule
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.validate
 
@@ -44,7 +46,7 @@ class TestRulesReceiverTest {
 
     @Test
     fun parsesTheOneLineForm() {
-        val rule = parseTestRule("Night; com.a, com.b ;22:00-23:30,06:00-07:00")
+        val rule = parseTestRule("Night; com.a, com.b ;22:00-23:30,06:00-07:00") as? SlotRule
 
         assertEquals("Night", rule?.name)
         assertEquals(setOf<Target>(Target.App("com.a"), Target.App("com.b")), rule?.targets)
@@ -57,7 +59,7 @@ class TestRulesReceiverTest {
 
     @Test
     fun parsesTheTypeTheDaysAndASlotCrossingMidnight() {
-        val rule = parseTestRule("Nights;com.a;23:00-09:00@mon+tue+fri,13:00-14:00@sat;allow")
+        val rule = parseTestRule("Nights;com.a;23:00-09:00@mon+tue+fri,13:00-14:00@sat;allow") as? SlotRule
 
         assertEquals(RuleType.AllowOnly, rule?.type)
         assertEquals(
@@ -94,6 +96,26 @@ class TestRulesReceiverTest {
         assertNull(parseTestRule("only a name"))
         assertNull(parseTestRule("Night;com.a;22:00"))
         assertNull(parseTestRule("Night;com.a;late-early"))
+    }
+
+    @Test
+    fun parsesADoNotDisturbRuleWithoutSlots() {
+        val rule = parseTestRule("Focus;com.a,com.b;;dnd")
+
+        assertEquals(DoNotDisturbRule(0, "Focus", true, setOf(Target.App("com.a"), Target.App("com.b"))), rule)
+        assertEquals(emptyList<RuleError>(), rule?.let(::validate))
+    }
+
+    @Test
+    fun aDoNotDisturbRuleWithSlotsIsRejected() {
+        assertNull(parseTestRule("Focus;com.a;22:00-23:00;dnd"))
+    }
+
+    @Test
+    fun broadcastsADoNotDisturbRule() {
+        broadcast(TestRulesReceiver.ACTION_ADD_RULE, "Focus;com.instagram.android;;dnd")
+
+        assertEquals(RuleType.DoNotDisturb, storedRules().single().type)
     }
 
     // Manual blocks
