@@ -45,7 +45,7 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 
 ## 4b. Checks on the phone and merge
 
-- With the phone connected, the orchestrator installs the PR build with `./build.sh` and runs every check that works through commands: `adb logcat`, `adb shell` (`am crash`, `run-as`, `settings`, `cmd role`…), and the repo scripts. Before a check changes a phone setting (accessibility services, default launcher), it saves the current value and restores it afterwards. It posts the results on the PR.
+- The orchestrator warns the user before using the phone and waits for their OK (the phone must be left alone). Then it delegates the command checks to a phone tester agent (Sonnet): with the phone connected, the tester installs the PR build with `./build.sh` and runs every check that works through commands: `adb logcat`, `adb shell` (`am crash`, `run-as`, `settings`, `cmd role`…), and the repo scripts. Before a check changes a phone setting (accessibility services, default launcher), the tester saves the current value and restores it afterwards. It never changes the time zone or the date, never reboots unless asked, and never runs `uiautomator dump` (it unbinds the accessibility services). The orchestrator stays responsible: it reviews the tester's evidence, investigates failures, and posts the results on the PR.
 - The user gets only a short list of the strictly manual checks (touching the screen, judging what it shows), and reports back.
 - The orchestrator merges the PR into `dev` with a merge commit (`gh pr merge --merge`) when: the must-fix items are fixed, CI is green, the command checks passed, and the user reported that the manual checks passed. Stacked PRs are merged in order, moving each child to `dev` (`gh pr edit --base dev`) once its parent is merged.
 - `dev` isn't GitHub's default branch, so `Closes #n` doesn't close anything when merging into it: after the merge, the orchestrator closes the spec and its tickets with `gh issue close`, with a comment linking the PR.
@@ -55,7 +55,7 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 
 - `dev` collects finished specs. `main` only receives complete iterations: the app works end to end for everything merged so far, even if the SRS isn't finished.
 - When an iteration is complete, the orchestrator opens a PR from `dev` to `main` listing the specs and tickets it includes, and bumps `versionName` and `versionCode` in that PR.
-- The orchestrator installs the `dev` build on the phone and runs the command checks; the user does the manual check of the iteration. Then the orchestrator merges.
+- The phone tester installs the `dev` build and runs the command checks; the user does the manual check of the iteration. Then the orchestrator merges.
 - Merging to `main` runs `.github/workflows/release.yml`, which publishes the signed daily build as a GitHub Release (`docs/adr/0005-main-publica-la-version-diaria.md`). It fails if a Release for that `versionName` already exists.
 - The signing key lives outside the repo, in the user's machine and in the `SYT_KEYSTORE_*` / `SYT_KEY_ALIAS` GitHub secrets. Never commit it, print it, or replace those secrets.
 
@@ -65,7 +65,7 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 |---|---|---|
 | Unit | `rules` module (pure Kotlin) | PC and CI, `./gradlew test` |
 | Integration | `app` module, JVM tests with Robolectric that exercise Android components together (see `SettingsActivityTest`) | PC and CI, `./gradlew test` |
-| On device, by command | The orchestrator, with `./build.sh`, `adb` and the scripts | Phone only; not in CI |
+| On device, by command | The phone tester agent (for the orchestrator), with `./build.sh`, `adb` and the scripts | Phone only; not in CI |
 | On device, manual | The user: only what needs the screen | Phone only; not in CI |
 
 CI runs `./gradlew test` on every PR, so both unit and integration tests must run without a phone or emulator.
