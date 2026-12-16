@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">syt</string>
+    <string name="app_name">SaveYourTime L</string>
     <string name="settings_title">Configuración</string>
     <string name="settings_version">Versión %1$s</string>
     <string name="settings_verbose_mode">Modo detallado</string>
@@ -88,7 +88,7 @@
     <string name="domain_error_not_a_full_domain">Escribí el sitio completo, por ejemplo youtube.com.</string>
     <string name="settings_rules_browsers_note">Los sitios solo se controlan en Chrome. Bloqueá los otros navegadores como apps.</string>
     <string name="picker_done">Listo</string>
-    <string name="control_service_name">syt: servicio de control</string>
+    <string name="control_service_name">SaveYourTime L: servicio de control</string>
     <string name="control_service_description">Detecta qué app pasa a primer plano para mostrar la pantalla de bloqueo cuando una regla la bloquea. No lee el contenido de las pantallas.</string>
     <string name="block_title">%1$s está bloqueada</string>
     <string name="block_title_site">%1$s está bloqueado</string>
@@ -108,7 +108,7 @@
     <string name="settings_service_restricted">Configuración restringida</string>
     <string name="settings_service_enable">Activar el servicio</string>
     <string name="settings_battery_optimized">Android puede detener el control para ahorrar batería.</string>
-    <string name="settings_battery_hint">Si syt no queda fuera de la optimización de batería, Android puede dejar de avisarle cuándo empieza un bloqueo.</string>
+    <string name="settings_battery_hint">Si SaveYourTime L no queda fuera de la optimización de batería, Android puede dejar de avisarle cuándo empieza un bloqueo.</string>
     <string name="settings_battery_request">Excluir de la optimización</string>
     <string name="settings_open_failed">No se pudo abrir esa pantalla de Android.</string>
 </resources>
