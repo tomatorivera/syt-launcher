@@ -18,7 +18,7 @@ import androidx.room.RoomDatabase
         ManualBlockTargetEntity::class,
         BlockedAttemptManualCauseEntity::class,
     ],
-    version = 3,
+    version = 4,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
     exportSchema = true,
 )
@@ -31,6 +31,6 @@ abstract class SytDatabase : RoomDatabase() {
 
     companion object {
         fun open(context: Context): SytDatabase =
-            Room.databaseBuilder(context, SytDatabase::class.java, "syt.db").build()
+            Room.databaseBuilder(context, SytDatabase::class.java, "syt.db").addMigrations(MIGRATION_3_4).build()
     }
 }

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
+import tomatorivera.syt.launcher.rules.Target
 
 @Dao
 abstract class RuleDao {
@@ -42,7 +43,7 @@ abstract class RuleDao {
 
     /** Inserts the rule when [RuleEntity.id] is 0, otherwise replaces its details. Returns the rule's id. */
     @Transaction
-    open suspend fun save(rule: RuleEntity, targets: List<String>, slots: List<RuleSlotEntity>): Long {
+    open suspend fun save(rule: RuleEntity, targets: List<Target>, slots: List<RuleSlotEntity>): Long {
         val id = if (rule.id == 0L) {
             insert(rule)
         } else {
@@ -51,7 +52,7 @@ abstract class RuleDao {
             deleteSlots(rule.id)
             rule.id
         }
-        insertTargets(targets.map { RuleTargetEntity(id, it) })
+        insertTargets(targets.map { RuleTargetEntity(id, it.kind, it.id) })
         insertSlots(slots.map { it.copy(ruleId = id) })
         return id
     }

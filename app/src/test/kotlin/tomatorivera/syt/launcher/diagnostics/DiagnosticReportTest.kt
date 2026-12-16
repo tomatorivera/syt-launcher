@@ -36,6 +36,7 @@ class DiagnosticReportTest {
         rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
         essentialPackages: Set<String> = emptySet(),
         manualBlockEnds: List<LocalDateTime> = emptyList(),
+        domainTargets: Int = 0,
     ) = buildReport(
         ReportData(
             info,
@@ -47,12 +48,18 @@ class DiagnosticReportTest {
             nextReevaluation = nextReevaluation,
             rules = rules,
             essentialPackages = essentialPackages,
+            domainTargets = domainTargets,
             manualBlockEnds = manualBlockEnds,
             lastCrash = lastCrash,
             logLines = lines,
             fullLog = fullLog,
         ),
     )
+
+    @Test
+    fun countsTheDomainTargetsWithoutNamingThem() {
+        assertTrue(report(domainTargets = 3).contains("Sitios como objetivo: 3"))
+    }
 
     @Test
     fun hasTheSixSectionsInOrder() {

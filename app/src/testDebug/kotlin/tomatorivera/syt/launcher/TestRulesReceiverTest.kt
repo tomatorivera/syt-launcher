@@ -99,6 +99,30 @@ class TestRulesReceiverTest {
     }
 
     @Test
+    fun parsesSitesAsDomainTargetsNormalized() {
+        val rule = parseTestRule("Sites;com.a,site:https://www.YouTube.com/feed,site:m.reddit.com;00:00-23:59")
+        assertEquals(
+            setOf<Target>(Target.App("com.a"), Target.Domain("youtube.com"), Target.Domain("m.reddit.com")),
+            rule?.targets,
+        )
+    }
+
+    @Test
+    fun aSiteThatIsNotADomainRejectsTheWholeRule() {
+        assertNull(parseTestRule("Sites;site:youtube;00:00-23:59"))
+        assertNull(parseTestRule("Sites;site:;00:00-23:59"))
+    }
+
+    @Test
+    fun aManualBlockAcceptsSites() {
+        assertEquals(
+            TestManualBlock(setOf(Target.Domain("youtube.com"), Target.App("com.a")), 5),
+            parseTestManualBlock("site:youtube.com,com.a;5"),
+        )
+        assertNull(parseTestManualBlock("site:nodot;5"))
+    }
+
+    @Test
     fun parsesADoNotDisturbRuleWithoutSlots() {
         val rule = parseTestRule("Focus;com.a,com.b;;dnd")
 

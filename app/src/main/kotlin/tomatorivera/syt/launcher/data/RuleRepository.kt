@@ -25,7 +25,7 @@ class RuleRepository(private val dao: RuleDao, private val onChanged: suspend ()
     suspend fun save(rule: Rule): Long {
         val id = dao.save(
             RuleEntity(rule.id, rule.name, typeOf(rule), rule.isActive),
-            rule.targets.map { it.id },
+            rule.targets.toList(),
             rule.slots.map {
                 RuleSlotEntity(
                     id = 0,
@@ -58,7 +58,7 @@ class RuleRepository(private val dao: RuleDao, private val onChanged: suspend ()
         }
 
     private fun toRule(row: RuleWithDetails): Rule {
-        val targets = row.targets.map { Target.App(it.packageName) }.toSet()
+        val targets = row.targets.map { targetOf(it.kind, it.value) }.toSet()
         val slots = row.slots.sortedBy { it.id }.map {
             ScheduledSlot(
                 TimeSlot(LocalTime.of(it.startMinute / 60, it.startMinute % 60), LocalTime.of(it.endMinute / 60, it.endMinute % 60)),

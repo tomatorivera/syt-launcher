@@ -101,6 +101,7 @@ class SettingsViewModel(
                         doNotDisturbActive = doNotDisturbActive(),
                         nextReevaluation = nextReevaluation,
                         rules = summary,
+                        domainTargets = restrictions.domains.size,
                         manualBlockEnds = restrictions.manualBlocks.map { it.end },
                         essentialPackages = essentials.filterIsInstance<Target.App>().map { it.packageName }.toSet(),
                         lastCrash = log.readLastCrash(),

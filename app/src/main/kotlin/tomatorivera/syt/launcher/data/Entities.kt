@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -16,12 +17,13 @@ data class RuleEntity(
     val isActive: Boolean,
 )
 
+/** A target of a rule: [kind] is `app` (the value is a package name) or `domain`. */
 @Entity(
     tableName = "rule_targets",
-    primaryKeys = ["ruleId", "packageName"],
+    primaryKeys = ["ruleId", "kind", "value"],
     foreignKeys = [ForeignKey(RuleEntity::class, ["id"], ["ruleId"], onDelete = ForeignKey.CASCADE)],
 )
-data class RuleTargetEntity(val ruleId: Long, val packageName: String)
+data class RuleTargetEntity(val ruleId: Long, val kind: String, val value: String)
 
 /** A scheduled slot: start and end as minutes of the day, and the days of the week as a bit mask (Monday is bit 0). */
 @Entity(
@@ -47,8 +49,10 @@ data class RuleWithDetails(
 @Entity(tableName = "blocked_attempts")
 data class BlockedAttemptEntity(
     @PrimaryKey(autoGenerate = true) val id: Long,
-    val packageName: String,
+    /** The value of the target, a package name or a domain, whose type is [kind]. */
+    val value: String,
     val at: String,
+    @ColumnInfo(defaultValue = KIND_APP) val kind: String = KIND_APP,
 )
 
 /** A rule that caused an attempt. It keeps the name, because the rule may be deleted later. */
@@ -75,10 +79,10 @@ data class ManualBlockEntity(
 
 @Entity(
     tableName = "manual_block_targets",
-    primaryKeys = ["manualBlockId", "packageName"],
+    primaryKeys = ["manualBlockId", "kind", "value"],
     foreignKeys = [ForeignKey(ManualBlockEntity::class, ["id"], ["manualBlockId"], onDelete = ForeignKey.CASCADE)],
 )
-data class ManualBlockTargetEntity(val manualBlockId: Long, val packageName: String)
+data class ManualBlockTargetEntity(val manualBlockId: Long, val kind: String, val value: String)
 
 data class ManualBlockWithTargets(
     @Embedded val block: ManualBlockEntity,

@@ -41,6 +41,8 @@ data class ReportData(
     val rules: RulesSummary,
     /** The packages that can never be blocked, as detected now. They are apps, not targets of the user's rules. */
     val essentialPackages: Set<String>,
+    /** How many different web domains the rules and manual blocks target; never which. */
+    val domainTargets: Int,
     /** The end of each manual block in progress; nothing about which apps they block. */
     val manualBlockEnds: List<LocalDateTime>,
     val lastCrash: String?,
@@ -80,6 +82,7 @@ fun buildReport(data: ReportData): String {
         data.rules.countsByType.toSortedMap().forEach { (type, count) -> appendLine("  ${type.name}: $count") }
         appendLine("Reglas \"No molestar\": ${data.rules.countsByType[RuleType.DoNotDisturb] ?: 0}")
         appendLine("Bloqueos manuales en curso: ${data.manualBlockEnds.size}" + manualBlockEndsText(data.manualBlockEnds))
+        appendLine("Sitios como objetivo: ${data.domainTargets}")
         appendLine("Apps esenciales: ${data.essentialPackages.sorted().joinToString().ifEmpty { "ninguna" }}")
         appendLine("Próxima reevaluación: ${data.nextReevaluation ?: "ninguna"}")
         appendLine()

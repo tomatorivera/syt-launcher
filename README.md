@@ -66,7 +66,7 @@ Desactiva el servicio de accesibilidad de la app (diaria y de prueba) sin tocar 
 
 Solo la versión de prueba ("syt dev") tiene un receptor para cargar y borrar reglas y bloqueos manuales desde la PC, sin tocar la pantalla. Está protegido con el permiso `android.permission.DUMP`, que tiene `adb shell` y ninguna app común. La versión diaria no lo incluye.
 
-Cargar una regla (activa). El formato es `nombre;paquete,paquete;franja,franja[;tipo]`. Cada franja es `HH:mm-HH:mm` (cruza la medianoche si el fin es anterior al inicio), con días opcionales después de `@` separados por `+` (`mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`; sin días vale todos). El tipo es `block` ("Bloquear en", por defecto), `allow` ("Permitir solo en") o `dnd` ("No molestar", que no tiene franjas: la parte de las franjas queda vacía):
+Cargar una regla (activa). El formato es `nombre;objetivo,objetivo;franja,franja[;tipo]`. Un objetivo es un paquete, o un sitio escrito `site:youtube.com` (se normaliza como en la app: sin esquema, `www.` ni ruta). Cada franja es `HH:mm-HH:mm` (cruza la medianoche si el fin es anterior al inicio), con días opcionales después de `@` separados por `+` (`mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`; sin días vale todos). El tipo es `block` ("Bloquear en", por defecto), `allow` ("Permitir solo en") o `dnd` ("No molestar", que no tiene franjas: la parte de las franjas queda vacía):
 
 ```bash
 adb shell am broadcast -a tomatorivera.syt.launcher.ADD_RULE -p tomatorivera.syt.launcher.dev \
@@ -88,13 +88,20 @@ adb shell am broadcast -a tomatorivera.syt.launcher.ADD_RULE -p tomatorivera.syt
 adb shell cmd notification set_dnd priority   # bloquea; "off" libera
 ```
 
+Bloquear un sitio (y sus subdominios) junto con la app de YouTube, de 00:00 a 23:59:
+
+```bash
+adb shell am broadcast -a tomatorivera.syt.launcher.ADD_RULE -p tomatorivera.syt.launcher.dev \
+    --es rule "'Sitios;com.google.android.youtube,site:youtube.com;00:00-23:59'"
+```
+
 Borrar todas las reglas:
 
 ```bash
 adb shell am broadcast -a tomatorivera.syt.launcher.CLEAR_RULES -p tomatorivera.syt.launcher.dev
 ```
 
-Crear un bloqueo manual. El formato es `paquete,paquete;minutos`: empieza ya y termina dentro de esos minutos (como mucho 1440). Se valida igual que desde la pantalla, así que rechaza las apps esenciales. Instagram, 2 minutos:
+Crear un bloqueo manual. El formato es `objetivo,objetivo;minutos` (los objetivos como en las reglas, por ejemplo `site:youtube.com`): empieza ya y termina dentro de esos minutos (como mucho 1440). Se valida igual que desde la pantalla, así que rechaza las apps esenciales. Instagram, 2 minutos:
 
 ```bash
 adb shell am broadcast -a tomatorivera.syt.launcher.ADD_MANUAL_BLOCK -p tomatorivera.syt.launcher.dev \

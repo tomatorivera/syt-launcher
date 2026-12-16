@@ -65,7 +65,7 @@ class RuleEditorTest {
     @Test
     fun creatingARuleSavesItWithTheChosenAppsAndSlots() {
         compose.onNodeWithText("Nombre").performTextInput("Night")
-        compose.onNodeWithText("Elegir apps").performScrollTo().performClick()
+        compose.onNodeWithText("Elegir apps y sitios").performScrollTo().performClick()
         val activity = compose.activity
         val pickerIntent = shadowOf(activity).nextStartedActivityForResult.intent
         assertEquals(AppPickerActivity::class.java.name, pickerIntent.component?.className)
@@ -89,9 +89,33 @@ class RuleEditorTest {
     }
 
     @Test
+    fun aRuleKeepsTheSitesPickedNextToTheApps() {
+        compose.onNodeWithText("Nombre").performTextInput("Mixed")
+        compose.onNodeWithText("Elegir apps y sitios").performScrollTo().performClick()
+        val pickerIntent = shadowOf(compose.activity).nextStartedActivityForResult.intent
+        shadowOf(compose.activity).receiveResult(
+            pickerIntent,
+            Activity.RESULT_OK,
+            Intent()
+                .putExtra(AppPickerActivity.EXTRA_PACKAGES, arrayOf("com.instagram.android"))
+                .putExtra(AppPickerActivity.EXTRA_DOMAINS, arrayOf("youtube.com")),
+        )
+        compose.waitForIdle()
+        compose.onNodeWithText("Sitio: youtube.com").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("Guardar").performScrollTo().performClick()
+        compose.waitUntil(WAIT_MS) { storedRules().isNotEmpty() }
+
+        assertEquals(
+            setOf<Target>(Target.App("com.instagram.android"), Target.Domain("youtube.com")),
+            storedRules().single().targets,
+        )
+    }
+
+    @Test
     fun theDoNotDisturbTypeHidesTheSlotsAndSavesARuleWithoutThem() {
         compose.onNodeWithText("Nombre").performTextInput("Focus")
-        compose.onNodeWithText("Elegir apps").performScrollTo().performClick()
+        compose.onNodeWithText("Elegir apps y sitios").performScrollTo().performClick()
         val activity = compose.activity
         val pickerIntent = shadowOf(activity).nextStartedActivityForResult.intent
         shadowOf(activity).receiveResult(
@@ -116,7 +140,7 @@ class RuleEditorTest {
     @Test
     fun theTypeAndTheDaysOfASlotAreSavedAndSummarised() {
         compose.onNodeWithText("Nombre").performTextInput("Nights")
-        compose.onNodeWithText("Elegir apps").performScrollTo().performClick()
+        compose.onNodeWithText("Elegir apps y sitios").performScrollTo().performClick()
         val activity = compose.activity
         val pickerIntent = shadowOf(activity).nextStartedActivityForResult.intent
         shadowOf(activity).receiveResult(
@@ -159,7 +183,7 @@ class RuleEditorTest {
         compose.onNodeWithText("Guardar").performScrollTo().performClick()
 
         compose.onNodeWithText("Falta el nombre.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Falta elegir al menos una app.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Falta elegir al menos una app o un sitio.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Falta agregar al menos una franja.").performScrollTo().assertIsDisplayed()
         assertEquals(emptyList<DomainRule>(), storedRules())
     }
@@ -204,7 +228,54 @@ class AppPickerTest {
         val shown = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().mapNotNull { node ->
             node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
         }
-        assertEquals(listOf("chrome", "Instagram", "X"), shown.filter { it != "Listo" })
+        val controls = setOf("Listo", "Agregar sitio", "Sitio, por ejemplo youtube.com")
+        assertEquals(listOf("chrome", "Instagram", "X"), shown.filter { it !in controls })
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestSytApplication::class)
+class AppPickerSitesTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<AppPickerActivity>()
+
+    private fun addSite(text: String) {
+        compose.onNodeWithText("Sitio, por ejemplo youtube.com").performTextReplacement(text)
+        compose.onNodeWithText("Agregar sitio").performClick()
+    }
+
+    @Test
+    fun aTypedSiteIsNormalizedListedAndReturned() {
+        addSite("https://www.YouTube.com/feed")
+
+        compose.onNodeWithText("Sitio: youtube.com").assertIsDisplayed()
+        compose.onNodeWithText("Listo").performClick()
+        val result = shadowOf(compose.activity).resultIntent
+        assertEquals(setOf<Target>(Target.Domain("youtube.com")), AppPickerActivity.targetsIn(result))
+    }
+
+    @Test
+    fun aTextThatIsNotADomainIsRejectedWithItsMessage() {
+        addSite("youtube")
+
+        compose.onNodeWithText("Escribí el sitio completo, por ejemplo youtube.com.").assertIsDisplayed()
+        compose.onNodeWithText("Listo").performClick()
+        assertEquals(emptySet<Target>(), AppPickerActivity.targetsIn(shadowOf(compose.activity).resultIntent))
+    }
+
+    @Test
+    fun textWithSpacesIsRejectedWithItsMessage() {
+        addSite("hola mundo")
+
+        compose.onNodeWithText("Un sitio solo puede tener letras, números, guiones y puntos.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aChosenSiteCanBeRemovedFromTheList() {
+        addSite("youtube.com")
+        compose.onNodeWithText("Sitio: youtube.com").performClick()
+
+        compose.onNodeWithText("Sitio: youtube.com").assertDoesNotExist()
     }
 }
 
@@ -241,6 +312,12 @@ class RulesSectionTest {
         compose.waitUntil(WAIT_MS) { !storedRules().single().isActive }
         // Both the rule's switch and the verbose mode's are off once the list shows the change.
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(aSwitch and isOff()).fetchSemanticsNodes().size == 2 }
+    }
+
+    @Test
+    fun explainsThatSitesOnlyWorkInChrome() {
+        compose.onNodeWithText("Los sitios solo se controlan en Chrome. Bloqueá los otros navegadores como apps.")
+            .performScrollTo().assertIsDisplayed()
     }
 
     @Test

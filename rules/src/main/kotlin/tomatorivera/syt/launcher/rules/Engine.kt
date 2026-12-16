@@ -74,7 +74,7 @@ private fun SlotRule.coversAt(at: LocalDateTime): Boolean = slots.any { it.occur
 
 /** What blocks [target] at [at]: the rules, in their order, then the manual blocks in progress. */
 private fun causesAt(restrictions: Restrictions, target: Target, at: LocalDateTime, doNotDisturb: Boolean): List<BlockCause> {
-    val rules = restrictions.rules.filter { it.isActive && target in it.targets }
+    val rules = restrictions.rules.filter { it.isActive && it.targets.cover(target) }
     val allowOnly = rules.filterIsInstance<AllowOnlyRule>()
     val denying = if (allowOnly.none { it.coversAt(at) }) allowOnly else emptyList()
     val byRules = rules.mapNotNull { rule ->
@@ -96,7 +96,7 @@ private fun causesAt(restrictions: Restrictions, target: Target, at: LocalDateTi
  */
 private fun releaseOf(restrictions: Restrictions, target: Target, now: LocalDateTime): LocalDateTime? {
     if (causesAt(restrictions, target, now, doNotDisturb = false).isEmpty()) return null
-    val rules = activeSlotRules(restrictions).filter { target in it.targets }
+    val rules = activeSlotRules(restrictions).filter { it.targets.cover(target) }
     val limit = now.plusDays(LOOKAHEAD_DAYS)
     return edgesAfter(rules, restrictions.manualBlocksTargeting(target), now)
         .takeWhile { it <= limit }

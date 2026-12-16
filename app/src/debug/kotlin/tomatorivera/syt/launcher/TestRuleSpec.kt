@@ -8,13 +8,16 @@ import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.BlockDuringRule
 import tomatorivera.syt.launcher.rules.DoNotDisturbRule
+import tomatorivera.syt.launcher.rules.DomainParse
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.TimeSlot
+import tomatorivera.syt.launcher.rules.parseDomain
 
 /**
- * Parses a test rule from its one-line form: `name;package,package;slot,slot[;type]`.
+ * Parses a test rule from its one-line form: `name;target,target;slot,slot[;type]`. A target is a package name, or a web
+ * domain written `site:youtube.com` (normalized as the app does it).
  * A slot is `HH:mm-HH:mm` (it crosses midnight when the end is before the start), optionally followed by
  * `@` and its days (`mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`) joined with `+`; without days it applies every day.
  * The type is `block` ("Bloquear en", the default), `allow` ("Permitir solo en") or `dnd` ("No molestar", which has no
@@ -25,7 +28,7 @@ fun parseTestRule(spec: String): Rule? {
     val parts = spec.split(';')
     if (parts.size != MIN_PARTS && parts.size != MIN_PARTS + 1) return null
     val name = parts[0].trim()
-    val targets = parts[1].split(',').map(String::trim).filter(String::isNotEmpty).map { Target.App(it) }.toSet()
+    val targets = parseTestTargets(parts[1]) ?: return null
     val slots = parts[2].split(',').filter(String::isNotBlank).map { parseSlot(it.trim()) ?: return null }
     val type = parts.getOrNull(MIN_PARTS)?.trim() ?: TYPE_BLOCK
     return when (type) {
@@ -35,6 +38,16 @@ fun parseTestRule(spec: String): Rule? {
         else -> null
     }
 }
+
+/** Targets separated by commas: a package name, or `site:` and a domain. Null if some domain isn't valid. */
+private fun parseTestTargets(text: String): Set<Target>? =
+    text.split(',').map(String::trim).filter(String::isNotEmpty).map { token ->
+        if (token.startsWith(SITE_PREFIX)) {
+            (parseDomain(token.removePrefix(SITE_PREFIX)) as? DomainParse.Valid)?.domain ?: return null
+        } else {
+            Target.App(token)
+        }
+    }.toSet()
 
 private fun parseSlot(text: String): ScheduledSlot? {
     val (times, daysText) = text.split('@').let { it.first() to it.getOrNull(1) }
@@ -65,6 +78,7 @@ private val DAY_NAMES = mapOf(
     "sun" to DayOfWeek.SUNDAY,
 )
 
+private const val SITE_PREFIX = "site:"
 private const val MIN_PARTS = 3
 private const val TYPE_BLOCK = "block"
 private const val TYPE_ALLOW = "allow"
@@ -73,11 +87,11 @@ private const val TYPE_DND = "dnd"
 /** A manual block as the test command gives it: the [targets] and the [minutes] from now until it ends. */
 data class TestManualBlock(val targets: Set<Target>, val minutes: Long)
 
-/** Parses a test manual block from `package,package;minutes`. Returns null if the text doesn't have that shape. */
+/** Parses a test manual block from `target,target;minutes` (targets as in [parseTestRule]). Returns null if the text doesn't have that shape. */
 fun parseTestManualBlock(spec: String): TestManualBlock? {
     val parts = spec.split(';')
     if (parts.size != 2) return null
-    val targets = parts[0].split(',').map(String::trim).filter(String::isNotEmpty).map { Target.App(it) }.toSet()
+    val targets = parseTestTargets(parts[0]) ?: return null
     val minutes = parts[1].trim().toLongOrNull() ?: return null
     return TestManualBlock(targets, minutes)
 }
