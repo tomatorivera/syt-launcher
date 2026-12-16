@@ -50,7 +50,7 @@ Pasos:
 
 ```bash
 ./logs.sh                  # versión de prueba ("syt dev")
-./logs.sh --daily          # versión diaria ("syt")
+./logs.sh --daily          # versión diaria ("SaveYourTime L")
 ./logs.sh -o salida.txt    # además guarda lo que muestra en un archivo
 ```
 
@@ -126,7 +126,7 @@ El resultado ("rule 1 saved", "invalid rule: ...", "manual block 1 saved until .
 
 ## Versión diaria
 
-Cada merge a `main` publica la versión diaria, "syt", como Release en GitHub, firmada con la clave de release.
+Cada merge a `main` publica la versión diaria, "SaveYourTime L", como Release en GitHub, firmada con la clave de release.
 
 - **Por USB:** `./install.sh` baja el último Release y lo instala. Necesita `gh` con sesión iniciada.
 - **Sin cable:** desde el celular, entrar al repo en GitHub, ir a Releases y bajar el `.apk` del último.
