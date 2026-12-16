@@ -8,6 +8,7 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.test.core.app.ApplicationProvider
 import java.time.DayOfWeek
 import java.time.LocalTime
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -84,6 +85,35 @@ class EssentialAppsServiceTest {
         runBlocking { app.ruleRepository.save(workRule(INSTAGRAM)) }
         awaitUntil("the service to load the second rule") { service.loadedRestrictions.rules.size == 2 }
         assertEquals(1, warnings())
+    }
+
+    @Test
+    fun aServiceThatStartsWithTheRuleAlreadyStoredKnowsTheRealEssentialsBeforeEvaluatingAnything() {
+        shadowOf(app.getSystemService(TelecomManager::class.java)).setDefaultDialer(PHONE)
+        runBlocking { app.ruleRepository.save(workRule(PHONE)) }
+
+        val restarted = Robolectric.setupService(ControlService::class.java)
+        restarted.onServiceConnected()
+        awaitUntil("the restarted service to load the rule") { restarted.loadedRestrictions.rules.isNotEmpty() }
+        val event = AccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+        event.packageName = PHONE
+        event.className = ACTIVITY
+        event.eventTime = SystemClock.uptimeMillis()
+        restarted.onAccessibilityEvent(event)
+
+        assertNull(shadowOf(app).nextStartedActivity)
+        assertTrue(Target.App(PHONE) in app.essentialApps.targets)
+    }
+
+    @Test
+    fun endedManualBlocksAreDeletedWhenTheServiceLoadsTheRestrictions() {
+        val start = java.time.LocalDateTime.of(2026, 12, 15, 8, 0)
+        runBlocking { app.manualBlockRepository.create(setOf(Target.App(INSTAGRAM)), start, start.plusHours(1)) }
+
+        val restarted = Robolectric.setupService(ControlService::class.java)
+        restarted.onServiceConnected()
+
+        awaitUntil("the ended block to be deleted") { runBlocking { app.manualBlockRepository.manualBlocks.first() }.isEmpty() }
     }
 
     private fun warnings() = DiagnosticLog.current.readAllLines().count { "WARN" in it && "essential" in it && PHONE in it }

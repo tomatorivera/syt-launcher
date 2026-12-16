@@ -29,7 +29,7 @@ class EssentialAppsTest {
         shadowOf(app.packageManager).addResolveInfoForIntent(Intent(android.provider.Settings.ACTION_SETTINGS), info)
     }
 
-    private fun packages(): Set<String> = app.essentialApps.refresh().map { (it as Target.App).packageName }.toSet()
+    private fun packages(): Set<String> = app.essentialApps.refresh().filterIsInstance<Target.App>().map { it.packageName }.toSet()
 
     @Test
     fun includesTheDefaultPhoneAndHomeAppsTheSettingsAndBothBuildsOfSyt() {

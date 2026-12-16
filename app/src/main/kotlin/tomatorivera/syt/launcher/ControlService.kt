@@ -78,7 +78,9 @@ class ControlService : AccessibilityService() {
         app.controlService = this
         registerEssentialsReceivers()
         scope.launch {
+            // The essentials come first: nothing is evaluated until the restrictions are loaded, which is after this.
             refreshEssentials()
+            deleteEndedManualBlocks()
             app.restrictions.collect {
                 warnAboutEssentialTargets(it)
                 val manualBlocksChanged = it.manualBlocks != restrictions.manualBlocks
@@ -89,6 +91,14 @@ class ControlService : AccessibilityService() {
         }
         scope.launch { app.alarmScheduler.reschedule(RescheduleReason.ServiceConnected) }
         log.info(LogComponent.Accessibility, "Control service started")
+    }
+
+    private suspend fun deleteEndedManualBlocks() {
+        try {
+            app.manualBlockRepository.deleteEnded(LocalDateTime.now(app.clock))
+        } catch (e: SQLiteException) {
+            log.error(LogComponent.Database, "Could not delete the ended manual blocks", e)
+        }
     }
 
     /** Reads the essential apps again, for when a default app may have changed. */

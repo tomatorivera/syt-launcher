@@ -85,26 +85,29 @@ class ManualBlockViewModel(
     private fun now(): LocalDateTime = LocalDateTime.now(clock)
 
     /** What the current choice means, from the current time. */
-    fun preview(): ManualBlockPreview {
-        val now = now()
+    fun preview(): ManualBlockPreview = previewAt(now())
+
+    private fun previewAt(now: LocalDateTime): ManualBlockPreview {
         val end = endOfManualBlock(time, now)
         return ManualBlockPreview(end, Duration.between(now, end), end.toLocalDate() == now.toLocalDate())
     }
 
+    private fun targets(): Set<Target> = packages.map { Target.App(it) }.toSet()
+
     fun save() {
         val now = now()
-        val end = endOfManualBlock(time, now)
+        val end = previewAt(now).end
         val block = extended
         errors = if (isExtension) {
             if (block == null) return
             validateExtension(block, end, now)
         } else {
-            validateManualBlock(packages.map { Target.App(it) }.toSet(), end, now, essentialApps.targets)
+            validateManualBlock(targets(), end, now, essentialApps.targets)
         }
         if (errors.isNotEmpty()) return
         viewModelScope.launch {
             if (block == null) {
-                repository.create(packages.map { Target.App(it) }.toSet(), now, end)
+                repository.create(targets(), now, end)
             } else {
                 repository.extend(block.id, end)
             }

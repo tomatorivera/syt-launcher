@@ -35,7 +35,7 @@ import tomatorivera.syt.launcher.rules.TimeSlot
 @Config(application = TestSytApplication::class)
 class ReevaluationTest {
     private val app = ApplicationProvider.getApplicationContext<SytApplication>()
-    private val clock get() = (app as TestSytApplication).clock
+    private val clock get() = ApplicationProvider.getApplicationContext<TestSytApplication>().clock
     private lateinit var service: ControlService
 
     @Before

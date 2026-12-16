@@ -85,7 +85,7 @@ class ManualBlocksSectionTest {
     @get:Rule
     val compose = createAndroidComposeRule<SettingsActivity>()
 
-    private val clock get() = (app as TestSytApplication).clock
+    private val clock get() = ApplicationProvider.getApplicationContext<TestSytApplication>().clock
     private val alarms get() = shadowOf(app.getSystemService(AlarmManager::class.java))
 
     @Test
@@ -140,7 +140,7 @@ class ManualBlocksSectionTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestSytApplication::class)
 class ExtendManualBlockScreenTest {
-    private val clock get() = (app as TestSytApplication).clock
+    private val clock get() = ApplicationProvider.getApplicationContext<TestSytApplication>().clock
 
     @Test
     fun extendingMovesTheEndAndKeepsTheTargets() {
