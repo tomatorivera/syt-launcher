@@ -77,6 +77,7 @@ class ControlService : AccessibilityService() {
         super.onServiceConnected()
         app.controlService = this
         registerEssentialsReceivers()
+        app.doNotDisturb.watch(::reevaluateForeground)
         scope.launch {
             // The essentials come first: nothing is evaluated until the restrictions are loaded, which is after this.
             refreshEssentials()
@@ -196,7 +197,7 @@ class ControlService : AccessibilityService() {
         val now = LocalDateTime.now(app.clock)
         val ruleIds = rules.joinToString { it.id.toString() }
         val manualIds = manualBlocks.joinToString { it.id.toString() }
-        when (val access = evaluate(current, target, now, app.essentialApps.targets)) {
+        when (val access = evaluate(current, target, now, app.essentialApps.targets, app.doNotDisturb.isActive)) {
             Access.Allowed -> log.debug(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds] and manual blocks [$manualIds]: allowed")
             is Access.Blocked -> {
                 log.info(LogComponent.Rules, "Evaluated $packageName against rules [$ruleIds] and manual blocks [$manualIds]: blocked until ${access.releasesAt ?: "no release this week"}")
@@ -210,6 +211,7 @@ class ControlService : AccessibilityService() {
             packageName = target.packageName,
             causeNames = access.causes.map(::causeName),
             releasesAt = access.releasesAt,
+            awaitsDoNotDisturb = access.awaitsDoNotDisturb,
             eventUptimeMillis = eventUptimeMillis,
         )
         blockedPackage = target.packageName
@@ -228,6 +230,7 @@ class ControlService : AccessibilityService() {
         when (cause) {
             is BlockCause.ByRule -> cause.name
             is BlockCause.ByManualBlock -> getString(R.string.cause_manual_block)
+            is BlockCause.ByDoNotDisturb -> getString(R.string.cause_do_not_disturb)
         }
 
     /** syt itself, in both builds. */
@@ -253,6 +256,7 @@ class ControlService : AccessibilityService() {
     override fun onDestroy() {
         app.controlService = null
         unregisterReceiver(essentialsChanged)
+        app.doNotDisturb.stop()
         scope.cancel()
         log.info(LogComponent.Accessibility, "Control service stopped")
         super.onDestroy()

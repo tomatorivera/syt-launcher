@@ -34,6 +34,8 @@ data class ReportData(
     val controlServiceActive: Boolean,
     val exactAlarmsAllowed: Boolean,
     val batteryOptimizationIgnored: Boolean,
+    /** Whether Android's Do Not Disturb is on right now, in any mode. */
+    val doNotDisturbActive: Boolean,
     /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
     val nextReevaluation: LocalDateTime?,
     val rules: RulesSummary,
@@ -69,12 +71,14 @@ fun buildReport(data: ReportData): String {
         appendLine("== Permisos y servicios ==")
         appendLine("Servicio de control: ${if (data.controlServiceActive) "activo" else "desactivado"}")
         appendLine("Alarmas exactas: ${if (data.exactAlarmsAllowed) "permitidas" else "no permitidas"}")
+        appendLine("No molestar: ${if (data.doNotDisturbActive) "activo" else "inactivo"}")
         appendLine("Optimización de batería: ${if (data.batteryOptimizationIgnored) "desactivada para syt" else "activa para syt"}")
         appendLine()
         appendLine("== Configuración ==")
         appendLine("Modo detallado: ${if (data.verbose) "sí" else "no"}")
         appendLine("Reglas: ${data.rules.total} (${data.rules.active} activas)")
         data.rules.countsByType.toSortedMap().forEach { (type, count) -> appendLine("  ${type.name}: $count") }
+        appendLine("Reglas \"No molestar\": ${data.rules.countsByType[RuleType.DoNotDisturb] ?: 0}")
         appendLine("Bloqueos manuales en curso: ${data.manualBlockEnds.size}" + manualBlockEndsText(data.manualBlockEnds))
         appendLine("Apps esenciales: ${data.essentialPackages.sorted().joinToString().ifEmpty { "ninguna" }}")
         appendLine("Próxima reevaluación: ${data.nextReevaluation ?: "ninguna"}")

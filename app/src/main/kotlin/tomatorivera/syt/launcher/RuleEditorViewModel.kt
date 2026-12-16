@@ -17,6 +17,7 @@ import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.BlockDuringRule
+import tomatorivera.syt.launcher.rules.DoNotDisturbRule
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.RuleError
 import tomatorivera.syt.launcher.rules.RuleType
@@ -70,12 +71,12 @@ class RuleEditorViewModel(
         }
         if (ruleId != Rule.NEW_ID) {
             viewModelScope.launch {
-                val rule = repository.get(ruleId) as? SlotRule ?: return@launch
+                val rule = repository.get(ruleId) ?: return@launch
                 name = rule.name
                 type = rule.type
                 isActive = rule.isActive
                 packages = rule.targets.filterIsInstance<Target.App>().map { it.packageName }.toSet()
-                slots = rule.slots
+                if (rule is SlotRule) slots = rule.slots
             }
         }
     }
@@ -117,12 +118,13 @@ class RuleEditorViewModel(
         val rule = when (type) {
             RuleType.AllowOnly -> AllowOnlyRule(ruleId, name.trim(), isActive, targets, slots)
             RuleType.BlockDuring -> BlockDuringRule(ruleId, name.trim(), isActive, targets, slots)
+            RuleType.DoNotDisturb -> DoNotDisturbRule(ruleId, name.trim(), isActive, targets)
         }
         errors = validate(rule, essentialApps.targets)
         if (errors.isNotEmpty()) return
         viewModelScope.launch {
             val id = repository.save(rule)
-            log.info(LogComponent.Rules, "Rule $id saved (${rule.type}, ${rule.targets.size} targets, ${rule.slots.size} slots)")
+            log.info(LogComponent.Rules, "Rule $id saved (${rule.type}, ${rule.targets.size} targets, ${(rule as? SlotRule)?.slots?.size ?: 0} slots)")
             saved = true
         }
     }

@@ -15,7 +15,7 @@ sealed interface Rule {
 }
 
 /** The kinds of rule, named as in CONTEXT.md. */
-enum class RuleType { AllowOnly, BlockDuring }
+enum class RuleType { AllowOnly, BlockDuring, DoNotDisturb }
 
 /** A rule defined by [slots]. */
 sealed interface SlotRule : Rule {
@@ -42,4 +42,14 @@ data class BlockDuringRule(
     override val slots: List<ScheduledSlot>,
 ) : SlotRule {
     override val type: RuleType get() = RuleType.BlockDuring
+}
+
+/** "No molestar": blocks its targets while Android's Do Not Disturb is on, whichever its mode. Has no slots. */
+data class DoNotDisturbRule(
+    override val id: Long,
+    override val name: String,
+    override val isActive: Boolean,
+    override val targets: Set<Target>,
+) : Rule {
+    override val type: RuleType get() = RuleType.DoNotDisturb
 }

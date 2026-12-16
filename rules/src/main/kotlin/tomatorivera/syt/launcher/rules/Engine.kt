@@ -8,6 +8,9 @@ sealed interface BlockCause {
     /** A rule, identified by [ruleId]; its [name] is kept to show it even after the rule is gone. */
     data class ByRule(val ruleId: Long, val name: String) : BlockCause
 
+    /** A "No molestar" rule, identified by [ruleId], while Do Not Disturb is on. */
+    data class ByDoNotDisturb(val ruleId: Long, val name: String) : BlockCause
+
     /** A manual block, which lasts until [end]. */
     data class ByManualBlock(val blockId: Long, val end: LocalDateTime) : BlockCause
 }
@@ -18,34 +21,42 @@ sealed interface Access {
 
     /**
      * [releasesAt] is the first instant the target stops being blocked if nothing else changes, looking
-     * [LOOKAHEAD_DAYS] days ahead; null when it does not release within that time.
+     * [LOOKAHEAD_DAYS] days ahead; null when it does not release within that time. When Do Not Disturb is
+     * among the causes ([awaitsDoNotDisturb]) it is computed as if it were already off: the target is not released
+     * before that, and it is null if nothing else blocks it.
      */
-    data class Blocked(val causes: List<BlockCause>, val releasesAt: LocalDateTime?) : Access
+    data class Blocked(val causes: List<BlockCause>, val releasesAt: LocalDateTime?) : Access {
+        /** Whether the release also waits for Do Not Disturb to be turned off. */
+        val awaitsDoNotDisturb: Boolean get() = causes.any { it is BlockCause.ByDoNotDisturb }
+    }
 }
 
 /** How far ahead [evaluate] looks for the release and [nextChange] for an edge. */
 const val LOOKAHEAD_DAYS = 8L
 
 /**
- * Decides whether [target] can be used at [now]: blocked when some active "Bloquear en" rule is inside a slot,
- * or when it has active "Permitir solo en" rules and none is inside a slot. A target in [essentials] is never
- * blocked. Pure: the time comes in as a parameter.
+ * Decides whether [target] can be used at [now]: blocked when it has an active "No molestar" rule and
+ * [doNotDisturb] is on, or some active "Bloquear en" rule is inside a slot, or it has active "Permitir solo en" rules
+ * and none is inside a slot, or a manual block is in progress. Do Not Disturb wins over the allowed slots. A target
+ * in [essentials] is never blocked. Pure: the time and the Do Not Disturb state come in as parameters.
  */
 fun evaluate(
     restrictions: Restrictions,
     target: Target,
     now: LocalDateTime,
     essentials: Set<Target> = emptySet(),
+    doNotDisturb: Boolean = false,
 ): Access {
     if (target in essentials) return Access.Allowed
-    val causes = causesAt(restrictions, target, now)
+    val causes = causesAt(restrictions, target, now, doNotDisturb)
     if (causes.isEmpty()) return Access.Allowed
     return Access.Blocked(causes, releaseOf(restrictions, target, now))
 }
 
 /**
  * The first instant after [now] at which some active rule starts or ends a slot, or a manual block starts or ends,
- * or null if there is none. Whatever the engine decides can only change at those instants.
+ * or null if there is none. Whatever the engine decides can only change at those instants, except Do Not Disturb,
+ * which is not a time.
  */
 fun nextChange(restrictions: Restrictions, now: LocalDateTime): LocalDateTime? =
     edgesAfter(activeSlotRules(restrictions), restrictions.manualBlocks, now).firstOrNull()
@@ -56,25 +67,34 @@ private fun activeSlotRules(restrictions: Restrictions): List<SlotRule> =
 private fun SlotRule.coversAt(at: LocalDateTime): Boolean = slots.any { it.occurrenceCovering(at) != null }
 
 /** What blocks [target] at [at]: the rules, in their order, then the manual blocks in progress. */
-private fun causesAt(restrictions: Restrictions, target: Target, at: LocalDateTime): List<BlockCause> {
-    val rules = activeSlotRules(restrictions).filter { target in it.targets }
+private fun causesAt(restrictions: Restrictions, target: Target, at: LocalDateTime, doNotDisturb: Boolean): List<BlockCause> {
+    val rules = restrictions.rules.filter { it.isActive && target in it.targets }
     val allowOnly = rules.filterIsInstance<AllowOnlyRule>()
     val denying = if (allowOnly.none { it.coversAt(at) }) allowOnly else emptyList()
-    val blocking = rules.filterIsInstance<BlockDuringRule>().filter { it.coversAt(at) }
-    val byRules = rules.filter { it in denying || it in blocking }.map { BlockCause.ByRule(it.id, it.name) }
+    val byRules = rules.mapNotNull { rule ->
+        when (rule) {
+            is DoNotDisturbRule -> BlockCause.ByDoNotDisturb(rule.id, rule.name).takeIf { doNotDisturb }
+            is AllowOnlyRule -> BlockCause.ByRule(rule.id, rule.name).takeIf { rule in denying }
+            is BlockDuringRule -> BlockCause.ByRule(rule.id, rule.name).takeIf { rule.coversAt(at) }
+        }
+    }
     val byManualBlocks = restrictions.manualBlocksTargeting(target)
         .filter { it.isInProgressAt(at) }
         .map { BlockCause.ByManualBlock(it.id, it.end) }
     return byRules + byManualBlocks
 }
 
-/** The first of the edges of the rules and manual blocks of [target] that blocks nothing, since the state only changes at an edge. */
+/**
+ * The first of the edges of the rules and manual blocks of [target] that blocks nothing, since the state only changes
+ * at an edge. Counted as if Do Not Disturb were off, and null when nothing but it blocks [target] now.
+ */
 private fun releaseOf(restrictions: Restrictions, target: Target, now: LocalDateTime): LocalDateTime? {
+    if (causesAt(restrictions, target, now, doNotDisturb = false).isEmpty()) return null
     val rules = activeSlotRules(restrictions).filter { target in it.targets }
     val limit = now.plusDays(LOOKAHEAD_DAYS)
     return edgesAfter(rules, restrictions.manualBlocksTargeting(target), now)
         .takeWhile { it <= limit }
-        .firstOrNull { causesAt(restrictions, target, it).isEmpty() }
+        .firstOrNull { causesAt(restrictions, target, it, doNotDisturb = false).isEmpty() }
 }
 
 /** Starts and ends of the slots of [rules] and of the [manualBlocks] after [now], in order. */

@@ -34,6 +34,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.BlockDuringRule
+import tomatorivera.syt.launcher.rules.DoNotDisturbRule
 import tomatorivera.syt.launcher.rules.Rule as DomainRule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
 import tomatorivera.syt.launcher.rules.Target
@@ -85,6 +86,31 @@ class RuleEditorTest {
         assertEquals(setOf<Target>(Target.App("com.instagram.android")), rule.targets)
         assertEquals(listOf(TimeSlot(LocalTime.of(22, 0), LocalTime.of(23, 59))), rule.slots.map { it.slot })
         assertEquals(DayOfWeek.entries.toSet(), rule.slots.single().days)
+    }
+
+    @Test
+    fun theDoNotDisturbTypeHidesTheSlotsAndSavesARuleWithoutThem() {
+        compose.onNodeWithText("Nombre").performTextInput("Focus")
+        compose.onNodeWithText("Elegir apps").performScrollTo().performClick()
+        val activity = compose.activity
+        val pickerIntent = shadowOf(activity).nextStartedActivityForResult.intent
+        shadowOf(activity).receiveResult(
+            pickerIntent,
+            Activity.RESULT_OK,
+            Intent().putExtra(AppPickerActivity.EXTRA_PACKAGES, arrayOf("com.instagram.android")),
+        )
+        compose.waitForIdle()
+        compose.onNodeWithText("Agregar franja").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("No molestar").performScrollTo().performClick()
+        compose.onNodeWithText("Agregar franja").assertDoesNotExist()
+        compose.onNodeWithText("Franjas").assertDoesNotExist()
+        compose.onNodeWithText("Mientras No molestar está activo").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("Guardar").performScrollTo().performClick()
+        compose.waitUntil(WAIT_MS) { storedRules().isNotEmpty() }
+
+        assertEquals(DoNotDisturbRule(1, "Focus", true, setOf(Target.App("com.instagram.android"))), storedRules().single())
     }
 
     @Test

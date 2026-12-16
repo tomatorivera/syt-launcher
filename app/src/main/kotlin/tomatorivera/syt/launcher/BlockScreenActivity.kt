@@ -123,7 +123,7 @@ private fun BlockScreen(appLabel: String, request: BlockRequest, now: LocalDateT
         ) {
             Text(stringResource(R.string.block_title, appLabel), style = MaterialTheme.typography.headlineMedium)
             Text(stringResource(R.string.block_cause, request.causeNames.joinToString(", ")))
-            Text(releaseText(request.releasesAt, now))
+            Text(releaseText(request.releasesAt, request.awaitsDoNotDisturb, now))
             Button(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.block_home)) }
         }
     }
@@ -133,12 +133,16 @@ private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM")
 
 @Composable
-private fun releaseText(releasesAt: LocalDateTime?, now: LocalDateTime): String {
-    if (releasesAt == null) return stringResource(R.string.block_no_release)
+private fun releaseText(releasesAt: LocalDateTime?, awaitsDoNotDisturb: Boolean, now: LocalDateTime): String {
+    if (releasesAt == null) {
+        return stringResource(if (awaitsDoNotDisturb) R.string.block_releases_dnd else R.string.block_no_release)
+    }
     val time = releasesAt.format(TIME_FORMAT)
+    val date = releasesAt.format(DATE_FORMAT)
     return when (releasesAt.toLocalDate()) {
-        now.toLocalDate() -> stringResource(R.string.block_releases_today, time)
-        now.toLocalDate().plusDays(1) -> stringResource(R.string.block_releases_tomorrow, time)
-        else -> stringResource(R.string.block_releases_date, releasesAt.format(DATE_FORMAT), time)
+        now.toLocalDate() -> stringResource(if (awaitsDoNotDisturb) R.string.block_releases_dnd_today else R.string.block_releases_today, time)
+        now.toLocalDate().plusDays(1) ->
+            stringResource(if (awaitsDoNotDisturb) R.string.block_releases_dnd_tomorrow else R.string.block_releases_tomorrow, time)
+        else -> stringResource(if (awaitsDoNotDisturb) R.string.block_releases_dnd_date else R.string.block_releases_date, date, time)
     }
 }

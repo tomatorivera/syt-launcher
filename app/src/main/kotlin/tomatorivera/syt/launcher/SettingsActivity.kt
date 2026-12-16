@@ -72,6 +72,7 @@ class SettingsActivity : ComponentActivity() {
                     essentialApps = sytApplication.essentialApps,
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                     isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
+                    isDoNotDisturbActive = { sytApplication.doNotDisturb.read() },
                 )
             }
         }

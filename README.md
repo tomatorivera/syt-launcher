@@ -66,7 +66,7 @@ Desactiva el servicio de accesibilidad de la app (diaria y de prueba) sin tocar 
 
 Solo la versión de prueba ("syt dev") tiene un receptor para cargar y borrar reglas y bloqueos manuales desde la PC, sin tocar la pantalla. Está protegido con el permiso `android.permission.DUMP`, que tiene `adb shell` y ninguna app común. La versión diaria no lo incluye.
 
-Cargar una regla (activa). El formato es `nombre;paquete,paquete;franja,franja[;tipo]`. Cada franja es `HH:mm-HH:mm` (cruza la medianoche si el fin es anterior al inicio), con días opcionales después de `@` separados por `+` (`mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`; sin días vale todos). El tipo es `block` ("Bloquear en", por defecto) o `allow` ("Permitir solo en"):
+Cargar una regla (activa). El formato es `nombre;paquete,paquete;franja,franja[;tipo]`. Cada franja es `HH:mm-HH:mm` (cruza la medianoche si el fin es anterior al inicio), con días opcionales después de `@` separados por `+` (`mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`; sin días vale todos). El tipo es `block` ("Bloquear en", por defecto), `allow` ("Permitir solo en") o `dnd` ("No molestar", que no tiene franjas: la parte de las franjas queda vacía):
 
 ```bash
 adb shell am broadcast -a tomatorivera.syt.launcher.ADD_RULE -p tomatorivera.syt.launcher.dev \
@@ -78,6 +78,14 @@ adb shell am broadcast -a tomatorivera.syt.launcher.ADD_RULE -p tomatorivera.syt
 ```bash
 adb shell am broadcast -a tomatorivera.syt.launcher.ADD_RULE -p tomatorivera.syt.launcher.dev \
     --es rule "'Noches;com.instagram.android;23:00-09:00@fri+sat,13:00-14:00@sun;allow'"
+```
+
+Regla "No molestar" para Instagram (bloquea mientras DND esté activo). Para probarla, `cmd notification set_dnd` prende y apaga DND (`priority`, `alarms`, `none` y `off`; antes guardar el estado con `adb shell settings get global zen_mode` y restaurarlo al terminar):
+
+```bash
+adb shell am broadcast -a tomatorivera.syt.launcher.ADD_RULE -p tomatorivera.syt.launcher.dev \
+    --es rule "'Foco;com.instagram.android;;dnd'"
+adb shell cmd notification set_dnd priority   # bloquea; "off" libera
 ```
 
 Borrar todas las reglas:

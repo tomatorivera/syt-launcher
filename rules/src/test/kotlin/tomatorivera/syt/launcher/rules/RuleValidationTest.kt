@@ -81,4 +81,13 @@ class RuleValidationTest {
             validate(rule, essentials = setOf(Target.App("phone"))),
         )
     }
+
+    @Test
+    fun aDoNotDisturbRuleOnlyNeedsANameAndTargets() {
+        assertEquals(emptyList<RuleError>(), validate(DoNotDisturbRule(0, "Focus", true, setOf(Target.App("a")))))
+        assertEquals(
+            listOf(RuleError.MissingName, RuleError.NoTargets),
+            validate(DoNotDisturbRule(0, " ", true, emptySet())),
+        )
+    }
 }

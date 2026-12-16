@@ -10,7 +10,9 @@ class BlockedAttemptRepository(private val dao: BlockedAttemptDao) {
     suspend fun record(attempt: BlockedAttempt) {
         dao.save(
             BlockedAttemptEntity(0, attempt.target.id, attempt.at.toString()),
-            attempt.causes.filterIsInstance<BlockCause.ByRule>().map { BlockedAttemptCauseEntity(0, it.ruleId, it.name) },
+            // A "No molestar" cause is stored with the rules' causes: it is a rule too, and what is kept is which one.
+            attempt.causes.filterIsInstance<BlockCause.ByRule>().map { BlockedAttemptCauseEntity(0, it.ruleId, it.name) } +
+                attempt.causes.filterIsInstance<BlockCause.ByDoNotDisturb>().map { BlockedAttemptCauseEntity(0, it.ruleId, it.name) },
             attempt.causes.filterIsInstance<BlockCause.ByManualBlock>()
                 .map { BlockedAttemptManualCauseEntity(0, it.blockId, it.end.toString()) },
         )

@@ -7,9 +7,9 @@ import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.BlockDuringRule
+import tomatorivera.syt.launcher.rules.DoNotDisturbRule
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
-import tomatorivera.syt.launcher.rules.SlotRule
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.TimeSlot
 
@@ -17,10 +17,11 @@ import tomatorivera.syt.launcher.rules.TimeSlot
  * Parses a test rule from its one-line form: `name;package,package;slot,slot[;type]`.
  * A slot is `HH:mm-HH:mm` (it crosses midnight when the end is before the start), optionally followed by
  * `@` and its days (`mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`) joined with `+`; without days it applies every day.
- * The type is `block` ("Bloquear en", the default) or `allow` ("Permitir solo en"). The rule is active.
+ * The type is `block` ("Bloquear en", the default), `allow` ("Permitir solo en") or `dnd` ("No molestar", which has no
+ * slots, so its slot part stays empty: `name;package;;dnd`). The rule is active.
  * Returns null if the text doesn't have that shape.
  */
-fun parseTestRule(spec: String): SlotRule? {
+fun parseTestRule(spec: String): Rule? {
     val parts = spec.split(';')
     if (parts.size != MIN_PARTS && parts.size != MIN_PARTS + 1) return null
     val name = parts[0].trim()
@@ -30,6 +31,7 @@ fun parseTestRule(spec: String): SlotRule? {
     return when (type) {
         TYPE_BLOCK -> BlockDuringRule(Rule.NEW_ID, name, true, targets, slots)
         TYPE_ALLOW -> AllowOnlyRule(Rule.NEW_ID, name, true, targets, slots)
+        TYPE_DND -> if (slots.isEmpty()) DoNotDisturbRule(Rule.NEW_ID, name, true, targets) else null
         else -> null
     }
 }
@@ -66,6 +68,7 @@ private val DAY_NAMES = mapOf(
 private const val MIN_PARTS = 3
 private const val TYPE_BLOCK = "block"
 private const val TYPE_ALLOW = "allow"
+private const val TYPE_DND = "dnd"
 
 /** A manual block as the test command gives it: the [targets] and the [minutes] from now until it ends. */
 data class TestManualBlock(val targets: Set<Target>, val minutes: Long)
