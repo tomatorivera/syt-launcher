@@ -10,6 +10,7 @@ import android.telecom.TelecomManager
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -157,6 +158,17 @@ class InitialChoiceScreenTest {
             }
             click(app.getString(R.string.wizard_skip))
             waitFor(app.getString(R.string.wizard_done))
+        }
+    }
+
+    @Test
+    fun theLevelsListShowsTheAppsThatNotifyFirst() {
+        runBlocking { app.configChanges.confirmInitialNotificationChoice(setOf(Target.App(NEWS))) }
+
+        ActivityScenario.launch(NotificationLevelsActivity::class.java).use {
+            waitFor("Clock")
+            val top = { label: String -> compose.onNodeWithText(label).getBoundsInRoot().top }
+            compose.waitUntil(WAIT_MS) { top("X") < top("chrome") }
         }
     }
 }
