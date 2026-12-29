@@ -3,9 +3,10 @@ package tomatorivera.syt.launcher
 import android.app.Activity
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -43,7 +44,10 @@ class ReasonPromptSettingsTest {
 
     @Test
     fun marksAnAppAndASiteAndRemovesOne() {
-        compose.onNodeWithContentDescription("Elegir apps y sitios que piden razón").performScrollTo().assertIsEnabled().performClick()
+        // Enabled once the targets are read.
+        val pick = hasContentDescription("Elegir apps y sitios que piden razón") and isEnabled()
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(pick).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(pick).performScrollTo().performClick()
         val pickerIntent = shadowOf(compose.activity).nextStartedActivityForResult.intent
         assertEquals(AppPickerActivity::class.java.name, pickerIntent.component?.className)
 

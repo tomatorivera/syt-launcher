@@ -85,7 +85,7 @@ class RuleEditorTest {
             Activity.RESULT_OK,
             Intent().putExtra(AppPickerActivity.EXTRA_PACKAGES, arrayOf("com.instagram.android")),
         )
-        compose.waitForIdle()
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Instagram")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Instagram").assertIsDisplayed()
 
         compose.onNodeWithText("Guardar").performScrollTo().performClick()
@@ -215,6 +215,7 @@ class EditRuleTest {
             Intent(context, RuleEditorActivity::class.java).putExtra(RuleEditorActivity.EXTRA_RULE_ID, id),
         )
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Night")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Instagram")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Instagram").assertIsDisplayed()
 
         compose.onNode(hasText("Night")).performTextReplacement("Evening")
@@ -252,6 +253,8 @@ class AppPickerSitesTest {
     val compose = createAndroidComposeRule<AppPickerActivity>()
 
     private fun addSite(text: String) {
+        // The chosen sites are listed with the apps, once those are read.
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Instagram")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Sitio, por ejemplo youtube.com").performTextReplacement(text)
         compose.onNodeWithContentDescription("Agregar sitio").performClick()
     }
