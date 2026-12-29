@@ -122,6 +122,14 @@ adb shell am broadcast -a tomatorivera.syt.launcher.CLEAR_MANUAL_BLOCKS -p tomat
 
 `ADD_RULE` no rechaza las apps esenciales a propósito: sirve para cargar una regla "vieja" con el Teléfono y comprobar que el motor la ignora y deja un `WARN` en el log.
 
+Dar, quitar y restaurar el acceso a uso de la versión de prueba (para las estadísticas del día), y ver lo que registró Android:
+
+```bash
+adb shell appops get tomatorivera.syt.launcher.dev GET_USAGE_STATS        # el estado a restaurar
+adb shell appops set tomatorivera.syt.launcher.dev GET_USAGE_STATS allow  # "default" para quitarlo
+adb shell dumpsys usagestats
+```
+
 El resultado ("rule 1 saved", "invalid rule: ...", "manual block 1 saved until ...") sale en `Broadcast completed: data=...` y en el log (`./logs.sh`). Las fases siguientes suman acá lo que agreguen.
 
 ## Versión diaria
