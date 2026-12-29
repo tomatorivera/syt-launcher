@@ -13,7 +13,7 @@ import tomatorivera.syt.launcher.rules.hostOfAddressBarText
 class ChromeSiteWatcher(private val addressBar: ChromeAddressBar) {
     private var lastHost: String? = null
 
-    /** The host of the last page read from the address bar, or null when that page had none. */
+    /** The host in the address bar at the last read, or null when it had none or couldn't be told. */
     var shownHost: String? = null
         private set
 
@@ -33,9 +33,13 @@ class ChromeSiteWatcher(private val addressBar: ChromeAddressBar) {
         when (val reading = addressBar.read(root)) {
             ChromeAddressBar.Reading.NotFound -> {
                 warnAboutMissingBar()
+                loseSite()
                 return null
             }
-            ChromeAddressBar.Reading.Typing -> return null
+            ChromeAddressBar.Reading.Typing -> {
+                loseSite()
+                return null
+            }
             is ChromeAddressBar.Reading.Address -> {
                 val host = reading.text?.let(::hostOfAddressBarText)
                 shownHost = host
@@ -44,6 +48,15 @@ class ChromeSiteWatcher(private val addressBar: ChromeAddressBar) {
                 return host
             }
         }
+    }
+
+    /**
+     * The site can't be told, so it doesn't count as being used; the next one read is looked at again, even if it is
+     * the same, as its entry may be over by then.
+     */
+    private fun loseSite() {
+        shownHost = null
+        lastHost = null
     }
 
     private fun warnAboutMissingBar() {

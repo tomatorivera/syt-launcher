@@ -306,12 +306,13 @@ class ReasonServiceTest {
         assertNull(startedIntent())
     }
 
-    private fun chromeShows(address: String) {
+    private fun chromeShows(address: String, change: AccessibilityNodeInfo.() -> Unit = {}) {
         val bar = AccessibilityNodeInfo().apply {
             packageName = CHROME
             viewIdResourceName = "$CHROME:id/url_bar"
             isEditable = true
             text = address
+            change()
         }
         val root = AccessibilityNodeInfo().apply { packageName = CHROME }
         shadowOf(root).addChild(bar)
@@ -437,6 +438,28 @@ class ReasonServiceTest {
 
         assertEquals(BlockScreenActivity::class.java.name, startedIntent()?.component?.className)
     }
+
+    private fun comesBackToASiteAfter6MinutesWithTheBar(change: AccessibilityNodeInfo.() -> Unit) {
+        mark(youtube)
+        chromeShows("youtube.com")
+        comesToTheFront(CHROME)
+        giveReasonFor(youtube)
+        comesToTheFront(CHROME)
+        chromeShows("youtube.com", change)
+        send(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, CHROME, ACTIVITY)
+        minutesLater(6)
+
+        navigateTo("youtube.com")
+
+        assertEquals(youtube, askedAbout())
+    }
+
+    @Test
+    fun timeTypingInTheAddressBarCountsAsOutOfTheSite() = comesBackToASiteAfter6MinutesWithTheBar { isFocused = true }
+
+    @Test
+    fun timeWithoutAnAddressBarCountsAsOutOfTheSite() =
+        comesBackToASiteAfter6MinutesWithTheBar { viewIdResourceName = null; isEditable = false }
 
     @Test
     fun theLauncherCountsAsLeavingAMarkedApp() {
