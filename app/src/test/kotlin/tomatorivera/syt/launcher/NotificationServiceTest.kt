@@ -48,6 +48,7 @@ import tomatorivera.syt.launcher.rules.NotificationLevel.Filtered
 import tomatorivera.syt.launcher.rules.NotificationLevel.Ignored
 import tomatorivera.syt.launcher.rules.NotificationLevel.Normal
 import tomatorivera.syt.launcher.rules.NotificationLevels
+import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.Target
 
 private const val WAIT_MS = 10_000L
@@ -217,6 +218,76 @@ class NotificationServiceTest {
         app.sendBroadcast(Intent(Intent.ACTION_PACKAGE_ADDED, Uri.parse("package:$installed")))
 
         await("it was not removed once listed") { panel().isEmpty() }
+    }
+
+    private fun uninstallIconOf(packageName: String) {
+        app.apps = app.apps.filter { it.packageName != packageName }
+        app.sendBroadcast(Intent(Intent.ACTION_PACKAGE_REMOVED, Uri.parse("package:$packageName")))
+        await("the list was not read again") { app.appListCache.apps.value?.none { it.packageName == packageName } == true }
+    }
+
+    private fun submit(packageName: String, level: NotificationLevel) =
+        runBlocking { app.configChanges.submit(SetNotificationLevel(Target.App(packageName), level)) }
+
+    @Test
+    fun filteringAfterTheChoiceSomethingWithoutAnIconFiltersItAndCanBeUndone() {
+        confirm()
+        connect()
+
+        assertTrue(submit("com.android.shell", Filtered) is ChangeResult.Undoable)
+        post(notification("com.android.shell", 1))
+
+        await("it was not removed") { 1 !in panel() }
+    }
+
+    @Test
+    fun anAppThatLostItsIconKeepsTheLevelChosenForIt() {
+        confirm()
+        connect()
+        uninstallIconOf(NEWS)
+
+        submit(NEWS, Filtered)
+        post(notification(NEWS, 1))
+
+        await("it was not removed") { 1 !in panel() }
+    }
+
+    @Test
+    fun undoingForAnAppThatLostItsIconDoesNotShowItMore() {
+        confirm()
+        connect()
+        submit(NEWS, Ignored)
+        val window = runBlocking { app.configChanges.undoWindows.first() }.single()
+        uninstallIconOf(NEWS)
+
+        assertEquals(ChangeResult.Applied, runBlocking { app.configChanges.undo(window.id) })
+        // Once this one goes, the listener has read the levels the undo left.
+        setLevel("com.example.later", Ignored)
+        show(notification("com.example.later", 98))
+        await("the levels were not read again") { 98 !in panel() }
+        post(notification(NEWS, 1))
+
+        await("it was not removed") { 1 !in panel() }
+    }
+
+    @Test
+    fun anUnreadableStoredConversationStartsAgainAndOnlyThatIsLogged() {
+        setLevel(CHAT, Filtered)
+        connect()
+        val posted = show(chat(Sent("Ana", "new", 1)))
+        val now = app.clock.instant().toEpochMilli()
+        runBlocking {
+            app.notificationRepository.saveFiltered(
+                FilteredNotificationEntity(posted.key, CHAT, "Ana", "old", now, now, messages = "[{$SECRET_TEXT"),
+            )
+        }
+
+        service.onNotificationPosted(posted)
+
+        await("the update was not stored") { stored().single().text == "new" }
+        val log = DiagnosticLog.current.readAll()
+        assertTrue("stored conversation" in log)
+        assertFalse(SECRET_TEXT in log)
     }
 
     @Test

@@ -4,8 +4,10 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Bundle
 import android.os.Looper
 import android.provider.AlarmClock
+import android.provider.Settings
 import android.telecom.TelecomManager
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -25,6 +27,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -40,6 +43,7 @@ private const val WAIT_MS = 10_000L
 private const val PHONE = "com.example.phone"
 private const val MESSAGES = "com.example.messages"
 private const val CLOCK = "com.example.clock"
+private const val SETTINGS = "com.android.settings"
 private const val CHAT = "com.instagram.android"
 private const val NEWS = "com.twitter.android"
 
@@ -60,6 +64,13 @@ class InitialChoiceScreenTest {
             InstalledApp(PHONE, "Phone", "$PHONE.Main"),
             InstalledApp(MESSAGES, "Messages", "$MESSAGES.Main"),
             InstalledApp(CLOCK, "Clock", "$CLOCK.Main"),
+            InstalledApp(SETTINGS, "Settings", "$SETTINGS.Main"),
+        )
+        val settings = ComponentName(SETTINGS, "$SETTINGS.Main")
+        shadowOf(app.packageManager).addActivityIfNotPresent(settings)
+        shadowOf(app.packageManager).addIntentFilterForActivity(
+            settings,
+            IntentFilter(Settings.ACTION_SETTINGS).apply { addCategory(Intent.CATEGORY_DEFAULT) },
         )
         shadowOf(app.getSystemService(TelecomManager::class.java)).setDefaultDialer(PHONE)
         ShadowTelephony.ShadowSms.setDefaultSmsPackage(MESSAGES)
@@ -88,12 +99,13 @@ class InitialChoiceScreenTest {
     }
 
     @Test
-    fun comesWithThePhoneMessagesAndClockMarkedAndAppliesWhatIsLeftMarked() {
+    fun comesWithPhoneMessagesSettingsAndClockMarkedAndAppliesWhatIsLeftMarked() {
         ActivityScenario.launch(InitialChoiceActivity::class.java).use {
             waitFor("Clock")
             compose.onNodeWithText("Phone").assertIsOn()
             compose.onNodeWithText("Messages").assertIsOn()
             compose.onNodeWithText("Clock").assertIsOn()
+            compose.onNodeWithText("Settings").assertIsOn()
             compose.onNodeWithText("Instagram").assertIsOff()
             val ownLabel = TestSytApplication.FAKE_APPS.single { it.packageName == app.packageName }.label
             compose.onNodeWithText(ownLabel).assertDoesNotExist()
@@ -107,6 +119,23 @@ class InitialChoiceScreenTest {
             listOf(Normal, Normal, Filtered, Normal, Filtered),
             listOf(PHONE, MESSAGES, CLOCK, CHAT, NEWS).map(::level),
         )
+    }
+
+    @Test
+    fun whatIsMarkedSurvivesTheProcessBeingClosed() {
+        val first = Robolectric.buildActivity(InitialChoiceActivity::class.java).setup()
+        waitFor("Clock")
+        click("Clock")
+        click("Instagram")
+        val saved = Bundle()
+        first.pause().stop().saveInstanceState(saved).destroy()
+
+        // A new controller has no view model left, as after the process is closed.
+        Robolectric.buildActivity(InitialChoiceActivity::class.java).setup(saved).use {
+            waitFor("Clock")
+            compose.onNodeWithText("Clock").assertIsOff()
+            compose.onNodeWithText("Instagram").assertIsOn()
+        }
     }
 
     @Test

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.ConversationMessage
@@ -76,7 +77,7 @@ class NotificationRepository(
 
     /**
      * Stores a notification just taken off the panel, which brings [incoming] messages. As [saveFiltered], except that
-     * the messages of the stored conversation with its key are kept. Throws JSONException if those can't be read.
+     * the messages of the stored conversation with its key are kept. One that can't be read starts again.
      */
     suspend fun savePosted(
         notification: FilteredNotificationEntity,
@@ -118,7 +119,7 @@ class NotificationRepository(
         val cutoff = cutoff()
         val previous = dao.filtered(notification.key)?.takeIf { it.storedAt > cutoff }
         val messages = mergeConversation(
-            stored = decodeConversation(previous?.messages.orEmpty()),
+            stored = storedConversation(previous),
             incoming = incoming,
             plainText = notification.text,
             postedAt = Instant.ofEpochMilli(notification.postedAt),
@@ -126,6 +127,19 @@ class NotificationRepository(
         if (messages.isEmpty()) return notification
         return notification.copy(text = conversationText(messages), messages = encodeConversation(messages))
     }
+
+    // Without it the chat would not be updated again until it expired.
+    private fun storedConversation(previous: FilteredNotificationEntity?): List<ConversationMessage> =
+        try {
+            decodeConversation(previous?.messages.orEmpty())
+        } catch (e: JSONException) {
+            // Without the exception itself: its message can quote the content (RF-64).
+            DiagnosticLog.current.error(
+                LogComponent.Database,
+                "A stored conversation of ${previous?.packageName} could not be read (${e.javaClass.simpleName}), starting it again",
+            )
+            emptyList()
+        }
 
     private suspend fun cutoff(): Long {
         // The first read of the retention goes to disk.

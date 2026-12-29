@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONException
 import tomatorivera.syt.launcher.data.FilteredNotificationEntity
 import tomatorivera.syt.launcher.data.storedName
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
@@ -207,8 +206,6 @@ class NotificationService : NotificationListenerService() {
         } catch (e: BadParcelableException) {
             logUnreadable(what, e)
         } catch (e: ClassCastException) {
-            logUnreadable(what, e)
-        } catch (e: JSONException) {
             logUnreadable(what, e)
         }
 
