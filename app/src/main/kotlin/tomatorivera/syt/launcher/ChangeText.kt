@@ -37,7 +37,8 @@ fun Resources.changeText(request: ChangeRequest, rules: List<Rule>, labels: Map<
         )
         is AddReasonPrompt -> getString(R.string.change_add_reason_prompt, targetText(request.target, labels))
         is RemoveReasonPrompt -> getString(R.string.change_remove_reason_prompt, targetText(request.target, labels))
-        is SetMinReasonLength -> getString(R.string.change_min_reason_length, request.length)
+        is SetMinReasonLength ->
+            getQuantityString(R.plurals.change_min_reason_length, request.length, request.length)
         is CreateManualBlock -> getString(
             R.string.change_create_manual_block,
             request.targets.map { targetText(it, labels) }.sorted().joinToString(),
@@ -71,8 +72,10 @@ fun Context.announceChanges(results: List<ChangeResult>, zone: ZoneId) {
             val due = LocalDateTime.ofInstant(delayed.dueAt, zone)
             getString(R.string.change_delayed, due.format(DATE_FORMAT), due.format(TIME_FORMAT))
         }
-        results.any { it is ChangeResult.Undoable } ->
-            getString(R.string.change_applied_undoable, UNDO_WINDOW.toMinutes())
+        results.any { it is ChangeResult.Undoable } -> {
+            val minutes = UNDO_WINDOW.toMinutes().toInt()
+            resources.getQuantityString(R.plurals.change_applied_undoable, minutes, minutes)
+        }
         else -> getString(R.string.change_applied)
     }
     Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()

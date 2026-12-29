@@ -55,10 +55,16 @@
     <string name="change_deactivate_rule">Desactivar la regla \"%1$s\"</string>
     <string name="change_add_reason_prompt">Pedir razón para %1$s</string>
     <string name="change_remove_reason_prompt">Dejar de pedir razón para %1$s</string>
-    <string name="change_min_reason_length">Cambiar el mínimo de la razón a %1$d caracteres</string>
+    <plurals name="change_min_reason_length">
+        <item quantity="one">Cambiar el mínimo de la razón a %1$d carácter</item>
+        <item quantity="other">Cambiar el mínimo de la razón a %1$d caracteres</item>
+    </plurals>
     <string name="change_create_manual_block">Bloqueo manual de %1$s</string>
     <string name="change_extend_manual_block">Extender un bloqueo manual hasta las %1$s</string>
-    <string name="change_applied_undoable">Aplicado; podés deshacerlo durante %1$d minutos</string>
+    <plurals name="change_applied_undoable">
+        <item quantity="one">Aplicado; podés deshacerlo durante %1$d minuto</item>
+        <item quantity="other">Aplicado; podés deshacerlo durante %1$d minutos</item>
+    </plurals>
     <string name="change_expired">No se pudo: ya pasó el margen para deshacer.</string>
     <string name="settings_undo">Se puede deshacer</string>
     <string name="settings_undo_empty">No hay cambios para deshacer.</string>

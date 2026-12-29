@@ -6,6 +6,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -68,11 +69,14 @@ sealed interface ChangeResult {
     data object Missing : ChangeResult
 }
 
+// A change that started goes on to set the alarm, whatever happens to who asked for it.
+private val CHANGE_CONTEXT = Dispatchers.Default + NonCancellable
+
 /**
  * The single point through which the user's changes to the configuration go: the screens never write it themselves.
  * The domain [decide]s; a change that loosens is stored as pending for [delay] and the others are written at once.
  * Each step happens in one transaction, so a process that dies leaves either all of it or none. After a change,
- * [onChanged] sets the alarm again.
+ * [onChanged] sets the alarm again, even if the screen that asked is closed meanwhile.
  */
 class ConfigChanges(
     private val database: SytDatabase,
@@ -96,7 +100,7 @@ class ConfigChanges(
     val undoWindows: Flow<List<UndoWindow>> by lazy { changeDao.observeUndoWindows().map { rows -> rows.map(::toUndoWindow) } }
 
     /** Applies [request] or leaves it pending, as the domain decides. */
-    suspend fun submit(request: ChangeRequest): ChangeResult = withContext(Dispatchers.Default) {
+    suspend fun submit(request: ChangeRequest): ChangeResult = withContext(CHANGE_CONTEXT) {
         val result = lock.withLock {
             applyDueLocked()
             database.withTransaction { decideAndWrite(request) }
@@ -110,7 +114,7 @@ class ConfigChanges(
     }
 
     /** Takes back the change of an undo window, at once. */
-    suspend fun undo(id: Long): ChangeResult = withContext(Dispatchers.Default) {
+    suspend fun undo(id: Long): ChangeResult = withContext(CHANGE_CONTEXT) {
         var reverted: Operation? = null
         val result = lock.withLock {
             applyDueLocked()
@@ -188,7 +192,7 @@ class ConfigChanges(
     }
 
     /** Drops a pending change: what it would have changed stays as it is. */
-    suspend fun cancel(id: Long) = withContext(Dispatchers.Default) {
+    suspend fun cancel(id: Long) = withContext(CHANGE_CONTEXT) {
         lock.withLock {
             database.withTransaction {
                 val row = changeDao.pending().firstOrNull { it.id == id } ?: return@withTransaction

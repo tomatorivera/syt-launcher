@@ -476,6 +476,32 @@ class PendingChangesScreenTest {
     }
 
     @Test
+    fun savingAnEditThatChangesNoRestrictionJustSaysItWasApplied() {
+        val editor = Intent(app, RuleEditorActivity::class.java).putExtra(RuleEditorActivity.EXTRA_RULE_ID, storeRule())
+
+        ActivityScenario.launch<RuleEditorActivity>(editor).use {
+            waitFor("Day")
+            compose.onNodeWithText("Agregar franja").performScrollTo().performClick()
+            compose.onNodeWithText("Guardar").performScrollTo().performClick()
+            awaitUntil("the result to be told") {
+                shadowOf(Looper.getMainLooper()).idle()
+                ShadowToast.getTextOfLatestToast() != null
+            }
+        }
+
+        assertEquals("Aplicado", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun aNewRestrictionSaysItCanBeUndone() {
+        val results = listOf(submit(SaveRule(allDay())))
+
+        app.announceChanges(results, app.clock.zone)
+
+        assertEquals("Aplicado; podés deshacerlo durante 10 minutos", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
     fun savingALooseningEditSaysWhenItApplies() {
         val id = storeRule()
         val editor = Intent(app, RuleEditorActivity::class.java).putExtra(RuleEditorActivity.EXTRA_RULE_ID, id)
