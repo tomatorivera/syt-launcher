@@ -112,4 +112,8 @@
     <string name="settings_battery_request">Excluir de la optimización</string>
     <string name="settings_open_failed">No se pudo abrir esa pantalla de Android.</string>
     <string name="launcher_open_settings">Abrir configuración</string>
+    <string name="settings_home_screen">Pantalla de inicio</string>
+    <string name="settings_home_screen_is_us">%1$s es la pantalla de inicio.</string>
+    <string name="settings_home_screen_is_not_us">%1$s no es la pantalla de inicio.</string>
+    <string name="settings_home_screen_choose">Elegir pantalla de inicio</string>
 </resources>

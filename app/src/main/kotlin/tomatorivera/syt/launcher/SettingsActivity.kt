@@ -71,6 +71,7 @@ class SettingsActivity : ComponentActivity() {
                     essentialApps = sytApplication.essentialApps,
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                     isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
+                    isHomeScreen = { isHomeScreen(this@SettingsActivity) },
                     doNotDisturbActive = { sytApplication.doNotDisturb.read() },
                     chromeAddressBarRead = { sytApplication.chromeAddressBar.lastReadWorked },
                 )
@@ -109,6 +110,7 @@ class SettingsActivity : ComponentActivity() {
                     onOpenAppInfo = ::openAppInfo,
                     onOpenAccessibility = ::openAccessibilitySettings,
                     onRequestBatteryExclusion = ::requestBatteryExclusion,
+                    onChooseHomeScreen = ::openHomeSettings,
                 )
             }
         }
@@ -131,6 +133,8 @@ class SettingsActivity : ComponentActivity() {
         openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
     private fun openAccessibilitySettings() = openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+
+    private fun openHomeSettings() = openSettings(Intent(Settings.ACTION_HOME_SETTINGS))
 
     private fun requestBatteryExclusion() =
         openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null)))
@@ -195,6 +199,7 @@ private fun SettingsScreen(
     onOpenAppInfo: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onRequestBatteryExclusion: () -> Unit,
+    onChooseHomeScreen: () -> Unit,
 ) {
     var confirmingClear by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -223,6 +228,7 @@ private fun SettingsScreen(
                 text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            HomeScreenSection(viewModel.homeScreen, onChooseHomeScreen)
             RulesSection(rulesViewModel, onEditRule)
             ManualBlocksSection(manualBlocksViewModel, onEditManualBlock)
             Text(
