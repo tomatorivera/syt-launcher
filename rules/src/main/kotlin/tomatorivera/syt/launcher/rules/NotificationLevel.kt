@@ -14,35 +14,40 @@ enum class NotificationLevel {
 
 /**
  * Where the notifications of each app go: the level [chosen] for it or, with none, the [default] one. That is Normal
- * until the initial choice is confirmed and Filtered from then on. What a missing level means is decided only here.
+ * until the initial choice is confirmed and Filtered from then on. The default only reaches the apps the user can
+ * choose a level for, those with a launcher icon ([appsWithIcon]): the system's parts without one stay Normal. What a
+ * missing level means is decided only here.
  */
 data class NotificationLevels(
-    /** The levels kept, those that differed from the default when they were set. */
+    /** The levels kept. Once the initial choice is made, one that is set is kept even if it is the default. */
     val chosen: Map<Target.App, NotificationLevel> = emptyMap(),
     val isInitialChoiceMade: Boolean = false,
+    val appsWithIcon: Set<Target.App> = emptySet(),
 ) {
     val default: NotificationLevel
         get() = if (isInitialChoiceMade) NotificationLevel.Filtered else NotificationLevel.Normal
 
+    /**
+     * The level of [app] as an app that is listed. One without an icon now may have it later, so a change is compared
+     * with this too: showing it more must wait whether or not it has an icon.
+     */
     fun of(app: Target.App): NotificationLevel = chosen[app] ?: default
 
-    /**
-     * The level a notification of [app] is treated with. The default only reaches the apps the user can choose a level
-     * for, those with a launcher icon ([appsWithIcon]): the system's parts without one stay Normal. [syt] is never
-     * hidden.
-     */
-    fun inEffect(app: Target.App, appsWithIcon: Set<Target.App>, syt: Target.App): NotificationLevel =
-        when {
-            app == syt -> NotificationLevel.Normal
-            else -> chosen[app] ?: if (app in appsWithIcon) default else NotificationLevel.Normal
-        }
+    /** The level of [app] as it is installed now. */
+    fun ofInstalled(app: Target.App): NotificationLevel =
+        chosen[app] ?: if (app in appsWithIcon) default else NotificationLevel.Normal
+
+    /** The level a notification of [app] is treated with: [syt] is never hidden. */
+    fun inEffect(app: Target.App, syt: Target.App): NotificationLevel =
+        if (app == syt) NotificationLevel.Normal else ofInstalled(app)
 
     /** Whether the notifications of some app may not stay in the panel. */
     val canHideSome: Boolean
         get() = isInitialChoiceMade || chosen.values.any { it != NotificationLevel.Normal }
 
     fun with(app: Target.App, level: NotificationLevel): NotificationLevels =
-        copy(chosen = if (level == default) chosen - app else chosen + (app to level))
+        // Before the initial choice, Normal is the same as having none.
+        copy(chosen = if (!isInitialChoiceMade && level == default) chosen - app else chosen + (app to level))
 
     /** [app] back to having no level of its own. */
     fun without(app: Target.App): NotificationLevels = copy(chosen = chosen - app)
@@ -54,7 +59,7 @@ data class NotificationLevels(
     fun withInitialChoice(notifying: Set<Target.App>): NotificationLevels? {
         if (isInitialChoiceMade) return null
         val marked = (notifying - chosen.keys).associateWith { NotificationLevel.Normal }
-        return NotificationLevels(chosen + marked, isInitialChoiceMade = true)
+        return copy(chosen = chosen + marked, isInitialChoiceMade = true)
     }
 }
 

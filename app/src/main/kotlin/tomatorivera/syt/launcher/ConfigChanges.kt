@@ -88,6 +88,8 @@ class ConfigChanges(
     private val reasons: ReasonRepository,
     private val manualBlocks: ManualBlockRepository,
     private val notifications: NotificationRepository,
+    /** The apps with a launcher icon, which the default notification level reaches; waits until they are read. */
+    private val appsWithIcon: suspend () -> Set<Target.App>,
     private val clock: Clock,
     private val delay: Duration,
     private val onChanged: suspend (RescheduleReason) -> Unit,
@@ -273,7 +275,7 @@ class ConfigChanges(
         manualBlocks = manualBlocks.getAll(),
         reasonPrompts = reasons.currentPrompts(),
         minReasonLength = reasons.currentMinLength(),
-        notificationLevels = notifications.currentLevels(),
+        notificationLevels = notifications.currentLevels().copy(appsWithIcon = appsWithIcon()),
     )
 
     private suspend fun storedPending(): List<PendingChange> = changeDao.pending().mapNotNull(::toPendingChange)

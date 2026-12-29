@@ -176,15 +176,23 @@ fun revertOf(request: ChangeRequest, before: Restrictions, createdId: Long?): Op
         is AddReasonPrompt -> RemoveReasonPrompt(request.target)
         is RemoveReasonPrompt -> AddReasonPrompt(request.target)
         is SetMinReasonLength -> SetMinReasonLength(before.minReasonLength)
-        is SetNotificationLevel -> before.notificationLevels.chosen[request.app]
-            ?.let { SetNotificationLevel(request.app, it) }
-            ?: ClearNotificationLevel(request.app)
+        is SetNotificationLevel -> revertOfLevel(request.app, before.notificationLevels)
         is CreateManualBlock -> DeleteManualBlock(requireNotNull(createdId))
         is ExtendManualBlock -> SetManualBlockEnd(
             request.blockId,
             requireNotNull(before.manualBlock(request.blockId)) { "The extended block was not there before" }.end,
         )
     }
+}
+
+/**
+ * After the initial choice, the default an app with an icon was at is put back as its own level, so it stays even if the
+ * app loses the icon. With no level to put back, the app goes back to whatever it gets without one.
+ */
+private fun revertOfLevel(app: Target.App, before: NotificationLevels): Operation {
+    val byDefault = before.default.takeIf { before.isInitialChoiceMade && app in before.appsWithIcon }
+    val previous = before.chosen[app] ?: byDefault
+    return if (previous == null) ClearNotificationLevel(app) else SetNotificationLevel(app, previous)
 }
 
 /** Whether an undo can be done. */

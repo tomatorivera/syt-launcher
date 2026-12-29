@@ -43,7 +43,6 @@ class NotificationService : NotificationListenerService() {
     // Only the main thread touches these.
     private var connection: CoroutineScope? = null
     private var levels = NotificationLevels()
-    private var appsWithIcon = emptySet<Target.App>()
 
     // The groups that had something besides their summary, and the pending looks at summaries, both by group key.
     private val groupsWithMembers = mutableSetOf<String>()
@@ -63,10 +62,11 @@ class NotificationService : NotificationListenerService() {
             val apps = sytApplication.appListCache.apps.map { list ->
                 list.orEmpty().mapTo(mutableSetOf()) { Target.App(it.packageName) }
             }
-            combine(sytApplication.notificationRepository.levels, apps, ::Pair).distinctUntilChanged()
-                .collect { (current, withIcon) ->
+            combine(sytApplication.notificationRepository.levels, apps) { stored, withIcon ->
+                stored.copy(appsWithIcon = withIcon)
+            }.distinctUntilChanged()
+                .collect { current ->
                     levels = current
-                    appsWithIcon = withIcon
                     // With nothing to hide there is nothing to do with them, so they aren't even asked for.
                     if (current.canHideSome) panel().forEach(::handle)
                 }
@@ -103,13 +103,12 @@ class NotificationService : NotificationListenerService() {
         connection?.cancel()
         connection = null
         levels = NotificationLevels()
-        appsWithIcon = emptySet()
         groupsWithMembers.clear()
         summaryChecks.clear()
     }
 
     private fun levelOf(posted: StatusBarNotification): NotificationLevel =
-        levels.inEffect(Target.App(posted.packageName), appsWithIcon, syt = Target.App(packageName))
+        levels.inEffect(Target.App(posted.packageName), syt = Target.App(packageName))
 
     private fun handle(posted: StatusBarNotification) {
         val level = levelOf(posted)

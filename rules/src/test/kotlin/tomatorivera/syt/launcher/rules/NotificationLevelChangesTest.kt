@@ -83,24 +83,42 @@ class NotificationLevelChangesTest {
     @Test
     fun theDefaultOnlyReachesTheAppsWithAnIconAndNeverSyt() {
         val syt = Target.App("tomatorivera.syt.launcher")
-        val levels = NotificationLevels(chosen = mapOf(twitter to Ignored), isInitialChoiceMade = true)
         val withIcon = setOf(instagram, syt)
+        val levels = NotificationLevels(chosen = mapOf(twitter to Ignored), isInitialChoiceMade = true, appsWithIcon = withIcon)
 
-        assertEquals(Filtered, levels.inEffect(instagram, withIcon, syt))
-        assertEquals(Normal, levels.inEffect(Target.App("com.android.systemui"), withIcon, syt))
-        assertEquals(Normal, levels.inEffect(syt, withIcon, syt))
+        assertEquals(Filtered, levels.inEffect(instagram, syt))
+        assertEquals(Normal, levels.inEffect(Target.App("com.android.systemui"), syt))
+        assertEquals(Normal, levels.inEffect(syt, syt))
         // A chosen level needs no list of apps.
-        assertEquals(Ignored, levels.inEffect(twitter, emptySet(), syt))
-        assertEquals(Normal, NotificationLevels().inEffect(instagram, withIcon, syt))
+        assertEquals(Ignored, levels.copy(appsWithIcon = emptySet()).inEffect(twitter, syt))
+        assertEquals(Normal, NotificationLevels(appsWithIcon = withIcon).inEffect(instagram, syt))
     }
 
     @Test
-    fun theLevelIsKeptOnlyWhenItDiffersFromTheDefault() {
-        val normal = checkNotNull(filtering.after(SetNotificationLevel(instagram, Normal)))
-        assertEquals(mapOf(instagram to Normal), normal.notificationLevels.chosen)
+    fun afterTheInitialChoiceALevelThatIsSetIsKeptEvenIfItIsTheDefault() {
+        val filtered = checkNotNull(filtering.after(SetNotificationLevel(instagram, Filtered)))
 
-        val filtered = checkNotNull(normal.after(SetNotificationLevel(instagram, Filtered)))
-        assertEquals(emptyMap<Target.App, NotificationLevel>(), filtered.notificationLevels.chosen)
+        assertEquals(mapOf(instagram to Filtered), filtered.notificationLevels.chosen)
+    }
+
+    @Test
+    fun hidingSomethingWithoutAnIconTightensAndShowingItMoreWaits() {
+        // It has no icon, so without a level it is Normal.
+        assertEquals(
+            ChangeDecision.Apply(ChangeKind.Tightening),
+            decide(filtering, SetNotificationLevel(instagram, Filtered), emptyList()),
+        )
+        // Normal as it is now, but not if it gets an icon.
+        assertEquals(ChangeDecision.Delay, decide(filtering, SetNotificationLevel(instagram, Normal), emptyList()))
+    }
+
+    @Test
+    fun undoingPutsBackTheDefaultAsALevelOnlyForAnAppThatHadItByItsIcon() {
+        val listed = filtering.copy(notificationLevels = filtering.notificationLevels.copy(appsWithIcon = setOf(instagram)))
+        val ignore = SetNotificationLevel(instagram, Ignored)
+
+        assertEquals(SetNotificationLevel(instagram, Filtered), revertOf(ignore, listed, null))
+        assertEquals(ClearNotificationLevel(instagram), revertOf(ignore, filtering, null))
     }
 
     @Test
