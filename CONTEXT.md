@@ -66,6 +66,12 @@ _Avoid_: Motivo (es la causa de un bloqueo)
 Llegada a un objetivo después de más de 5 minutos fuera de él. Volver antes continúa el mismo ingreso. Con la pantalla apagada se considera que el usuario está fuera.
 _Avoid_: Apertura, sesión
 
+### Historial
+
+**Historial** (`WeekHistory`):
+Las razones escritas y la cantidad de intentos bloqueados de cada día, semana por semana (de lunes a domingo). Es de solo lectura.
+_Avoid_: Estadísticas, registro (el log es el de diagnóstico)
+
 ### Notificaciones
 
 **Nivel de notificación** (`NotificationLevel`):

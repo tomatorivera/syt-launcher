@@ -63,6 +63,9 @@ data class BlockedAttemptEntity(
 )
 data class BlockedAttemptCauseEntity(val attemptId: Long, val ruleId: Long, val ruleName: String)
 
+/** The target and time of an attempt, for the history. */
+data class BlockedAttemptTimeRow(val kind: String, val value: String, val at: String)
+
 data class BlockedAttemptWithCauses(
     @Embedded val attempt: BlockedAttemptEntity,
     @Relation(parentColumn = "id", entityColumn = "attemptId") val causes: List<BlockedAttemptCauseEntity>,

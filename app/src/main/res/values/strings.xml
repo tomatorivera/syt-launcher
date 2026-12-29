@@ -157,4 +157,14 @@
     <string name="settings_wallpaper_failed">No se pudo usar esa imagen. Queda el fondo anterior.</string>
     <string name="settings_wallpaper_veil">Velo oscuro: %1$d %%</string>
     <string name="settings_wallpaper_veil_description">Velo oscuro</string>
+    <string name="history_title">Historial</string>
+    <string name="settings_open_history">Ver historial</string>
+    <string name="history_previous_week">Anterior</string>
+    <string name="history_next_week">Siguiente</string>
+    <string name="history_week">%1$s – %2$s</string>
+    <string name="history_all_targets">Todos</string>
+    <string name="history_blocked_attempts">Intentos bloqueados</string>
+    <string name="history_reasons">Razones</string>
+    <string name="history_reasons_empty">No hay razones en esta semana.</string>
+    <string name="history_reason_header">%1$s · %2$s</string>
 </resources>

@@ -1,6 +1,10 @@
 package tomatorivera.syt.launcher.data
 
+import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import tomatorivera.syt.launcher.rules.BlockedAttemptTime
 import tomatorivera.syt.launcher.rules.BlockCause
 import tomatorivera.syt.launcher.rules.BlockedAttempt
 
@@ -17,6 +21,12 @@ class BlockedAttemptRepository(private val dao: BlockedAttemptDao) {
                 .map { BlockedAttemptManualCauseEntity(0, it.blockId, it.end.toString()) },
         )
     }
+
+    /** When the attempts from [from] up to before [until] happened, again after every new one. */
+    fun timesBetween(from: LocalDate, until: LocalDate): Flow<List<BlockedAttemptTime>> =
+        dao.observeTimes(from.toString(), until.toString()).map { rows ->
+            rows.map { BlockedAttemptTime(targetOf(it.kind, it.value), LocalDateTime.parse(it.at)) }
+        }
 
     suspend fun all(): List<BlockedAttempt> =
         dao.getAll().map { row ->
