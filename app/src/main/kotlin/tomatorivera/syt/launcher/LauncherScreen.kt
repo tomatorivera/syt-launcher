@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.data.InstalledApp
@@ -40,6 +42,8 @@ const val LAUNCHER_PAGER_TAG = "launcher-pager"
 
 /** A fixed dark veil over the wallpaper, so the white text can be read on any picture. */
 private val VEIL = Color.Black.copy(alpha = 0.55f)
+
+private const val BLOCKED_ALPHA = 0.38f
 
 /** [homeRequests] changes each time the home button is pressed with the launcher already there. */
 @Composable
@@ -68,6 +72,7 @@ fun LauncherScreen(
     }
     val actions = AppActions(
         menuFor = menuFor,
+        blocked = viewModel.blocked,
         onMenu = { menuFor = it },
         onOpen = onOpenApp,
         onOpenInfo = onOpenAppInfo,
@@ -87,6 +92,7 @@ fun LauncherScreen(
 /** What an app in either page does, and which one has its menu open. */
 private class AppActions(
     val menuFor: String?,
+    val blocked: Set<String>,
     val onMenu: (String?) -> Unit,
     val onOpen: (InstalledApp) -> Unit,
     val onOpenInfo: (InstalledApp) -> Unit,
@@ -127,10 +133,13 @@ private fun AllAppsPage(apps: List<InstalledApp>, actions: AppActions) {
 /** An app as the launcher lists it: only its name. A long press opens its menu. */
 @Composable
 private fun AppName(app: InstalledApp, isFavorite: Boolean, actions: AppActions) {
+    // A blocked app keeps its place and still opens: the block screen explains why.
+    val isBlocked = app.packageName in actions.blocked
+    val blockedDescription = stringResource(R.string.launcher_app_blocked)
     Box {
         Text(
             text = app.label,
-            color = Color.White,
+            color = if (isBlocked) Color.White.copy(alpha = BLOCKED_ALPHA) else Color.White,
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier
                 .fillMaxWidth()
@@ -139,6 +148,7 @@ private fun AppName(app: InstalledApp, isFavorite: Boolean, actions: AppActions)
                     onLongClick = { actions.onMenu(app.packageName) },
                     onClick = { actions.onOpen(app) },
                 )
+                .semantics { if (isBlocked) stateDescription = blockedDescription }
                 .padding(horizontal = 24.dp, vertical = 12.dp),
         )
         DropdownMenu(expanded = actions.menuFor == app.packageName, onDismissRequest = { actions.onMenu(null) }) {

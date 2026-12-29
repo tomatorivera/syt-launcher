@@ -5,6 +5,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 
@@ -25,6 +28,18 @@ class DoNotDisturb(private val context: Context) {
 
     /** Reads the state from the system now, without touching [isActive]. */
     fun read(): Boolean = isActive(notificationManager.currentInterruptionFilter)
+
+    /** The state now and after each change, for whoever follows it while visible; it doesn't touch [watch]. */
+    fun states(): Flow<Boolean> = callbackFlow {
+        val watcher = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                trySend(read())
+            }
+        }
+        context.registerReceiver(watcher, IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED), Context.RECEIVER_NOT_EXPORTED)
+        trySend(read())
+        awaitClose { context.unregisterReceiver(watcher) }
+    }
 
     /**
      * Reads the initial state, then calls [onChanged] on the main thread each time it changes, until [stop].

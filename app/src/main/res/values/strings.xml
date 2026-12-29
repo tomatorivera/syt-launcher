@@ -126,4 +126,5 @@
     <string name="settings_favorite_down">Bajar</string>
     <string name="settings_favorite_up_of">Subir %1$s</string>
     <string name="settings_favorite_down_of">Bajar %1$s</string>
+    <string name="launcher_app_blocked">Bloqueada</string>
 </resources>

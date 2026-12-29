@@ -21,6 +21,9 @@ import tomatorivera.syt.launcher.data.FavoriteRepository
 import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.data.favoriteApps
 import tomatorivera.syt.launcher.data.launcherApps
+import tomatorivera.syt.launcher.rules.Restrictions
+import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.blockedTargets
 
 /**
  * What the launcher shows. [observe] keeps it current, and runs only while the launcher is visible: what it showed
@@ -30,6 +33,11 @@ import tomatorivera.syt.launcher.data.launcherApps
 class LauncherViewModel(
     private val apps: Flow<List<InstalledApp>?>,
     private val favoriteRepository: FavoriteRepository,
+    private val restrictions: Flow<Restrictions>,
+    private val doNotDisturb: Flow<Boolean>,
+    // Something that emits when what is blocked may have changed with time.
+    private val timeChanges: Flow<Int>,
+    private val essentialApps: () -> Set<Target>,
     private val ownPackage: String,
     private val clock: Clock,
     private val minuteTicks: Flow<Unit>,
@@ -42,6 +50,10 @@ class LauncherViewModel(
         private set
 
     var allApps by mutableStateOf(emptyList<InstalledApp>())
+        private set
+
+    /** The packages with an active block, to show them dimmed. */
+    var blocked by mutableStateOf(emptySet<String>())
         private set
 
     fun addFavorite(packageName: String) {
@@ -61,6 +73,15 @@ class LauncherViewModel(
                 favorites = chosen
                 allApps = rest
             }
+        }
+        launch {
+            combine(apps.filterNotNull(), restrictions, doNotDisturb, timeChanges) { installed, current, dnd, _ ->
+                val targets = installed.map { Target.App(it.packageName) }
+                blockedTargets(current, targets, LocalDateTime.now(clock), essentialApps(), dnd)
+                    .filterIsInstance<Target.App>()
+                    .map { it.packageName }
+                    .toSet()
+            }.flowOn(Dispatchers.Default).collect { blocked = it }
         }
     }
 

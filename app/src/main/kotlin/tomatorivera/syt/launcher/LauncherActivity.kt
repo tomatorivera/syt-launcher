@@ -37,6 +37,10 @@ class LauncherActivity : ComponentActivity() {
                 LauncherViewModel(
                     apps = app.appListCache.apps,
                     favoriteRepository = app.favoriteRepository,
+                    restrictions = app.restrictions,
+                    doNotDisturb = app.doNotDisturb.states(),
+                    timeChanges = app.alarmScheduler.reschedules,
+                    essentialApps = app.essentialApps::refresh,
                     ownPackage = app.packageName,
                     clock = app.clock,
                     minuteTicks = app.minuteTicks(),
