@@ -204,6 +204,10 @@
     <string name="notification_level_ignored">Ignorada</string>
     <string name="notification_level_of">%1$s para %2$s</string>
     <string name="change_set_notification_level">Pasar las notificaciones de %1$s a %2$s</string>
+    <string name="notification_service_name">SaveYourTime L: notificaciones</string>
+    <string name="settings_notification_access_off">Sin acceso a las notificaciones: las apps Filtradas e Ignoradas siguen llegando.</string>
+    <string name="settings_notification_access_hint">Como la app no viene de la Play Store, puede que primero tengas que permitir la "configuración restringida" desde la info de la app (menú de tres puntos).</string>
+    <string name="settings_notification_access_give">Dar acceso</string>
     <string name="history_title">Historial</string>
     <string name="settings_open_history">Ver historial</string>
     <string name="history_previous_week">Anterior</string>

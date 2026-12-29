@@ -18,4 +18,11 @@ interface NotificationDao {
 
     @Query("DELETE FROM notification_levels WHERE packageName = :packageName")
     suspend fun deleteLevel(packageName: String)
+
+    @Upsert
+    suspend fun saveFiltered(notification: FilteredNotificationEntity)
+
+    /** The stored notifications, the newest first. */
+    @Query("SELECT * FROM filtered_notifications ORDER BY postedAt DESC, `key`")
+    fun observeFiltered(): Flow<List<FilteredNotificationEntity>>
 }

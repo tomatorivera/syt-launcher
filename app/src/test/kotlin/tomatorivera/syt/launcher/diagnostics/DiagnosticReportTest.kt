@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tomatorivera.syt.launcher.rules.BlockDuringRule
+import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.RuleType
 import tomatorivera.syt.launcher.rules.Target
 
@@ -39,6 +40,8 @@ class DiagnosticReportTest {
         reasonPromptCount: Int = 0,
         domainTargets: Int = 0,
         chromeAddressBarRead: Boolean? = null,
+        notificationListener: NotificationListenerStatus = NotificationListenerStatus(accessGranted = false, connected = false),
+        notificationLevels: Map<NotificationLevel, Int> = emptyMap(),
     ) = buildReport(
         ReportData(
             info,
@@ -49,6 +52,8 @@ class DiagnosticReportTest {
             doNotDisturbActive = doNotDisturbActive,
             nextReevaluation = nextReevaluation,
             rules = rules,
+            notificationListener = notificationListener,
+            notificationLevels = notificationLevels,
             essentialPackages = essentialPackages,
             domainTargets = domainTargets,
             chromeAddressBarRead = chromeAddressBarRead,
@@ -62,6 +67,20 @@ class DiagnosticReportTest {
             fullLog = fullLog,
         ),
     )
+
+    @Test
+    fun countsTheAppsByNotificationLevelAndSaysWhetherTheListenerIsConnected() {
+        val text = report(
+            notificationListener = NotificationListenerStatus(accessGranted = true, connected = true),
+            notificationLevels = mapOf(NotificationLevel.Filtered to 2, NotificationLevel.Ignored to 1),
+        )
+
+        assertTrue(text.contains("Acceso a notificaciones: otorgado"))
+        assertTrue(text.contains("Servicio de notificaciones: conectado"))
+        assertTrue(text.contains("Apps con notificaciones filtradas: 2"))
+        assertTrue(text.contains("Apps con notificaciones ignoradas: 1"))
+        assertTrue(report().contains("Servicio de notificaciones: desconectado"))
+    }
 
     @Test
     fun countsTheDomainTargetsWithoutNamingThem() {

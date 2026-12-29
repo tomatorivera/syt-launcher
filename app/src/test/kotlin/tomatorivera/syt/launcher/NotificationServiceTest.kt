@@ -1,0 +1,259 @@
+package tomatorivera.syt.launcher
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.os.Looper
+import android.os.Process
+import android.provider.Settings
+import android.service.notification.StatusBarNotification
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+import tomatorivera.syt.launcher.data.FilteredNotificationEntity
+import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.rules.NotificationLevel
+import tomatorivera.syt.launcher.rules.NotificationLevel.Filtered
+import tomatorivera.syt.launcher.rules.NotificationLevel.Ignored
+import tomatorivera.syt.launcher.rules.NotificationLevel.Normal
+import tomatorivera.syt.launcher.rules.Target
+
+private const val WAIT_MS = 10_000L
+private const val CHAT = "com.instagram.android"
+private const val NEWS = "com.twitter.android"
+private const val SECRET_TITLE = "Secret title"
+private const val SECRET_TEXT = "Secret text"
+
+private val app get() = ApplicationProvider.getApplicationContext<TestSytApplication>()
+
+private fun setLevel(packageName: String, level: NotificationLevel) =
+    runBlocking { app.notificationRepository.setLevel(Target.App(packageName), level) }
+
+private fun stored(): List<FilteredNotificationEntity> = runBlocking { app.notificationRepository.filtered.first() }
+
+/** A notification to put in the panel. */
+private class Posted(val packageName: String, val id: Int, val notification: Notification)
+
+private fun notification(
+    packageName: String,
+    id: Int,
+    title: String = SECRET_TITLE,
+    text: String = SECRET_TEXT,
+    flags: Int = 0,
+): Posted {
+    val built = Notification.Builder(app, "channel").setContentTitle(title).setContentText(text).build()
+    built.flags = built.flags or flags
+    return Posted(packageName, id, built)
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestSytApplication::class)
+class NotificationServiceTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private lateinit var controller: ServiceController<NotificationService>
+    private val service get() = controller.get()
+
+    @Before
+    fun createService() {
+        DiagnosticLog.current.isVerbose = true
+        controller = Robolectric.buildService(NotificationService::class.java).create()
+    }
+
+    @After
+    fun destroyService() {
+        controller.destroy()
+    }
+
+    private fun panel(): Set<Int> = service.activeNotifications.map { it.id }.toSet()
+
+    /** Puts [posted] in the panel, without telling the service. */
+    private fun show(posted: Posted): StatusBarNotification {
+        val key = shadowOf(service).addActiveNotification(posted.packageName, posted.id, posted.notification)
+        return service.activeNotifications.last { it.key == key }
+    }
+
+    private fun post(posted: Posted): StatusBarNotification = show(posted).also(service::onNotificationPosted)
+
+    private fun await(message: String, condition: () -> Boolean) = awaitUntil(message) {
+        shadowOf(Looper.getMainLooper()).idle()
+        condition()
+    }
+
+    /** Connects, and waits until the levels are read: a notification of this app, which is ignored, goes away. */
+    private fun connect() {
+        setLevel("com.example.marker", Ignored)
+        show(notification("com.example.marker", 99))
+        service.onListenerConnected()
+        await("the levels were not read") { 99 !in panel() }
+    }
+
+    @Test
+    fun eachLevelKeepsStoresOrDiscards() {
+        setLevel(CHAT, Filtered)
+        setLevel(NEWS, Ignored)
+        connect()
+
+        post(notification("com.android.chrome", 1))
+        post(notification(NEWS, 2))
+        val message = post(notification(CHAT, 3))
+
+        await("the filtered one was not removed") { panel() == setOf(1) }
+        val saved = stored().single()
+        assertEquals(listOf(CHAT, SECRET_TITLE, SECRET_TEXT), listOf(saved.packageName, saved.title, saved.text))
+        assertEquals(message.postTime, saved.postedAt)
+    }
+
+    @Test
+    fun whatCanNotBeDismissedIsLeftAlone() {
+        setLevel(CHAT, Filtered)
+        setLevel(NEWS, Ignored)
+        connect()
+
+        post(notification(CHAT, 1, flags = Notification.FLAG_ONGOING_EVENT))
+        post(notification(NEWS, 2, flags = Notification.FLAG_NO_CLEAR))
+        post(notification(CHAT, 3))
+
+        await("the last one was not removed") { 3 !in panel() }
+        assertEquals(setOf(1, 2), panel())
+        assertEquals(1, stored().size)
+    }
+
+    @Test
+    fun aGroupSummaryIsRemovedButNotStored() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        post(notification(CHAT, 1, title = "Summary", flags = Notification.FLAG_GROUP_SUMMARY))
+        post(notification(CHAT, 2, title = "One message"))
+
+        await("they were not removed") { panel().isEmpty() }
+        assertEquals(listOf("One message"), stored().map { it.title })
+    }
+
+    @Test
+    fun anUpdateReplacesWhatWasStored() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        post(notification(CHAT, 1, text = "one"))
+        post(notification(CHAT, 1, text = "two"))
+
+        await("the update was not stored") { stored().map { it.text } == listOf("two") && panel().isEmpty() }
+    }
+
+    @Test
+    fun whatWasAlreadyThereIsProcessedWhenItConnectsAndWhenALevelChanges() {
+        setLevel(CHAT, Filtered)
+        show(notification(CHAT, 1))
+        show(notification(NEWS, 2))
+
+        service.onListenerConnected()
+
+        await("the one already there was not removed") { panel() == setOf(2) }
+        assertEquals(1, stored().size)
+
+        setLevel(NEWS, Ignored)
+
+        await("the one of the new level was not removed") { panel().isEmpty() }
+        assertEquals(1, stored().size)
+    }
+
+    @Test
+    fun theLogSaysAppLevelAndResultButNeverTitleOrText() {
+        setLevel(CHAT, Filtered)
+        setLevel(NEWS, Ignored)
+        connect()
+
+        post(notification(CHAT, 1))
+        post(notification(NEWS, 2))
+        post(notification(CHAT, 3, flags = Notification.FLAG_ONGOING_EVENT))
+        await("they were not removed") { panel() == setOf(3) }
+
+        val log = DiagnosticLog.current.readAll()
+        assertTrue(log.contains("Notification of $CHAT, level filtered: stored and removed"))
+        assertTrue(log.contains("Notification of $NEWS, level ignored: removed"))
+        assertTrue(log.contains("Notification of $CHAT, level filtered: left"))
+        assertFalse(log.contains(SECRET_TITLE))
+        assertFalse(log.contains(SECRET_TEXT))
+        assertFalse(stored().toString().contains("Secret"))
+    }
+
+    @Test
+    fun itTellsTheAppWhetherItIsConnected() {
+        service.onListenerConnected()
+        assertTrue(app.isNotificationListenerConnected)
+
+        service.onListenerDisconnected()
+
+        assertFalse(app.isNotificationListenerConnected)
+    }
+
+    @Test
+    fun aStyleWithOnlyMessagesGivesTheLastOne() {
+        val person = android.app.Person.Builder().setName("Ana").build()
+        val style = Notification.MessagingStyle(person).addMessage("first", 1, person).addMessage("last", 2, person)
+        val built = Notification.Builder(app, "channel").setStyle(style).build()
+        built.extras.remove(Notification.EXTRA_TEXT)
+
+        assertEquals("last", built.bodyText())
+    }
+
+    private fun settingsShowsTheNotice(): Boolean {
+        val notice = hasText(app.getString(R.string.settings_notification_access_off))
+        return compose.onAllNodes(notice).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test
+    fun settingsWarnsAboutTheMissingAccessOnlyWhileSomeAppIsNotNormal() {
+        setLevel(CHAT, Filtered)
+
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            compose.waitUntil(WAIT_MS) { settingsShowsTheNotice() }
+            compose.onNode(hasText(app.getString(R.string.settings_notification_access_give))).performScrollTo().performClick()
+
+            val asked = shadowOf(app).nextStartedActivity
+            assertEquals(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS, asked.action)
+
+            setLevel(CHAT, Normal)
+            compose.waitUntil(WAIT_MS) { !settingsShowsTheNotice() }
+        }
+    }
+
+    @Test
+    fun thereIsNoNoticeWithTheAccessGiven() {
+        setLevel(CHAT, Filtered)
+        shadowOf(app.getSystemService(NotificationManager::class.java))
+            .setNotificationListenerAccessGranted(ComponentName(app, NotificationService::class.java), true)
+
+        assertFalse(Notice.NotificationAccessOff in pendingNotices(app, DiagnosticLog.current, mapOf(Target.App(CHAT) to Filtered)))
+    }
+
+    @Test
+    fun theLauncherWarnsAboutTheMissingAccess() {
+        setLevel(CHAT, Ignored)
+
+        ActivityScenario.launch(LauncherActivity::class.java).use {
+            compose.waitUntil(WAIT_MS) { settingsShowsTheNotice() }
+        }
+    }
+}

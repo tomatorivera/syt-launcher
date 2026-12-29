@@ -98,6 +98,10 @@ open class SytApplication : Application() {
     @Volatile
     var controlService: ControlService? = null
 
+    /** Whether Android has the notification listener connected. */
+    @Volatile
+    var isNotificationListenerConnected = false
+
     val blockedAttempts: BlockedAttemptRepository by lazy { BlockedAttemptRepository(database.blockedAttemptDao()) }
 
     /** Follows the phone's time zone as it changes: the slots are in local time. */

@@ -64,7 +64,7 @@ Desactiva el servicio de accesibilidad de la app (diaria y de prueba) sin tocar 
 
 ## Pruebas por comando
 
-Solo la versión de prueba ("syt dev") tiene un receptor para cargar y borrar reglas, bloqueos manuales y pedidos de razón desde la PC, sin tocar la pantalla. Está protegido con el permiso `android.permission.DUMP`, que tiene `adb shell` y ninguna app común. La versión diaria no lo incluye.
+Solo la versión de prueba ("syt dev") tiene un receptor para cargar y borrar reglas, bloqueos manuales y pedidos de razón, y fijar niveles de notificación, desde la PC, sin tocar la pantalla. Está protegido con el permiso `android.permission.DUMP`, que tiene `adb shell` y ninguna app común. La versión diaria no lo incluye.
 
 Cargar una regla (activa). El formato es `nombre;objetivo,objetivo;franja,franja[;tipo]`. Un objetivo es un paquete, o un sitio escrito `site:youtube.com` (se normaliza como en la app: sin esquema, `www.` ni ruta). Cada franja es `HH:mm-HH:mm` (cruza la medianoche si el fin es anterior al inicio), con días opcionales después de `@` separados por `+` (`mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`; sin días vale todos). El tipo es `block` ("Bloquear en", por defecto), `allow` ("Permitir solo en") o `dnd` ("No molestar", que no tiene franjas: la parte de las franjas queda vacía):
 
@@ -133,6 +133,24 @@ adb shell am broadcast -a tomatorivera.syt.launcher.ADD_REASON_PROMPT -p tomator
     --es targets "'com.instagram.android,site:youtube.com'"
 adb shell am broadcast -a tomatorivera.syt.launcher.SET_MIN_REASON_LENGTH -p tomatorivera.syt.launcher.dev --ei length 20
 adb shell am broadcast -a tomatorivera.syt.launcher.CLEAR_REASON_PROMPTS -p tomatorivera.syt.launcher.dev
+```
+
+Fijar el nivel de notificación de una app sin espera (`paquete;normal|filtered|ignored`; rechaza a la propia syt):
+
+```bash
+adb shell am broadcast -a tomatorivera.syt.launcher.SET_NOTIFICATION_LEVEL -p tomatorivera.syt.launcher.dev \
+    --es level "'com.android.shell;filtered'"
+```
+
+Para probar el filtrado, dar el acceso a las notificaciones (y retirarlo al terminar), publicar una como `com.android.shell` y mirar el panel y la base (copiada a la PC con su `-wal`):
+
+```bash
+adb shell cmd notification allow_listener tomatorivera.syt.launcher.dev/tomatorivera.syt.launcher.NotificationService
+adb shell "cmd notification post -t Titulo prueba Texto"
+adb shell "dumpsys notification --noredact | grep 'pkg=com.android.shell'"
+for f in syt.db syt.db-wal; do adb exec-out run-as tomatorivera.syt.launcher.dev cat databases/$f > /tmp/$f; done
+sqlite3 /tmp/syt.db 'SELECT packageName, title, text FROM filtered_notifications'
+adb shell cmd notification disallow_listener tomatorivera.syt.launcher.dev/tomatorivera.syt.launcher.NotificationService
 ```
 
 `ADD_RULE` no rechaza las apps esenciales a propósito: sirve para cargar una regla "vieja" con el Teléfono y comprobar que el motor la ignora y deja un `WARN` en el log.

@@ -1,6 +1,7 @@
 package tomatorivera.syt.launcher.diagnostics
 
 import java.time.LocalDateTime
+import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.RuleType
 
@@ -27,6 +28,9 @@ fun summarize(rules: List<Rule>) = RulesSummary(
     active = rules.count { it.isActive },
 )
 
+/** Whether the user gave access to the notifications and Android has the listener connected. */
+data class NotificationListenerStatus(val accessGranted: Boolean, val connected: Boolean)
+
 /** Everything the report is made of. */
 data class ReportData(
     val appInfo: AppInfo,
@@ -39,6 +43,9 @@ data class ReportData(
     /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
     val nextReevaluation: LocalDateTime?,
     val rules: RulesSummary,
+    val notificationListener: NotificationListenerStatus,
+    /** How many apps have each level other than Normal; never which. */
+    val notificationLevels: Map<NotificationLevel, Int>,
     /** The packages that can never be blocked, as detected now. They are apps, not targets of the user's rules. */
     val essentialPackages: Set<String>,
     /** How many different web domains the rules and manual blocks target; never which. */
@@ -81,6 +88,8 @@ fun buildReport(data: ReportData): String {
         appendLine()
         appendLine("== Permisos y servicios ==")
         appendLine("Servicio de control: ${if (data.controlServiceActive) "activo" else "desactivado"}")
+        appendLine("Acceso a notificaciones: ${if (data.notificationListener.accessGranted) "otorgado" else "no otorgado"}")
+        appendLine("Servicio de notificaciones: ${if (data.notificationListener.connected) "conectado" else "desconectado"}")
         appendLine("Alarmas exactas: ${if (data.exactAlarmsAllowed) "permitidas" else "no permitidas"}")
         appendLine("No molestar: ${if (data.doNotDisturbActive) "activo" else "inactivo"}")
         appendLine("Optimización de batería: ${if (data.batteryOptimizationIgnored) "desactivada para syt" else "activa para syt"}")
@@ -95,6 +104,8 @@ fun buildReport(data: ReportData): String {
         appendLine("Cambios que se pueden deshacer: ${data.undoableChangeCount}")
         appendLine("Objetivos con pedido de razón: ${data.reasonPromptCount}")
         appendLine("Mínimo de caracteres de la razón: ${data.minReasonLength}")
+        appendLine("Apps con notificaciones filtradas: ${data.notificationLevels[NotificationLevel.Filtered] ?: 0}")
+        appendLine("Apps con notificaciones ignoradas: ${data.notificationLevels[NotificationLevel.Ignored] ?: 0}")
         appendLine("Sitios como objetivo: ${data.domainTargets}")
         appendLine("Barra de direcciones de Chrome: ${chromeBarText(data.chromeAddressBarRead)}")
         appendLine("Apps esenciales: ${data.essentialPackages.sorted().joinToString().ifEmpty { "ninguna" }}")

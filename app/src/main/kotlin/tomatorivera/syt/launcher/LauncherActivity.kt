@@ -23,6 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
@@ -47,7 +48,9 @@ class LauncherActivity : ComponentActivity() {
                     is24HourFormat = { DateFormat.is24HourFormat(app) },
                     usageTotals = app.dayUsageTracker.usage,
                     countUsage = app.dayUsageTracker::observe,
-                    readNotices = { pendingNotices(app, DiagnosticLog.current) },
+                    readNotices = {
+                        pendingNotices(app, DiagnosticLog.current, app.notificationRepository.levels.first())
+                    },
                     wallpapers = app.wallpaperStore.wallpaper,
                 )
             }
@@ -103,6 +106,7 @@ class LauncherActivity : ComponentActivity() {
         when (notice) {
             Notice.Crash -> openCrashReport()
             Notice.ControlServiceOff -> openAndroidSetting(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            Notice.NotificationAccessOff -> openAndroidSetting(notificationAccessSettings(this))
             Notice.BatteryOptimized -> openAndroidSetting(batteryExclusionRequest(this))
         }
     }

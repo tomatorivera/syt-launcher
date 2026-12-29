@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import tomatorivera.syt.launcher.data.storedName
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.DeleteRule
@@ -17,7 +18,7 @@ import tomatorivera.syt.launcher.rules.validate
 import tomatorivera.syt.launcher.rules.validateManualBlock
 
 /**
- * Test build only: loads and clears rules, manual blocks and reason prompts from `adb shell am broadcast` (see "Pruebas por comando" in the README).
+ * Test build only: loads and clears rules, manual blocks and reason prompts, and sets notification levels, from `adb shell am broadcast` (see "Pruebas por comando" in the README).
  * The manifest protects it with `android.permission.DUMP`, which `adb shell` has and ordinary apps don't.
  */
 class TestRulesReceiver : BroadcastReceiver() {
@@ -54,6 +55,8 @@ class TestRulesReceiver : BroadcastReceiver() {
                     }
                     ACTION_SET_MIN_REASON_LENGTH ->
                         message = setMinReasonLength(context.sytApplication, intent.getIntExtra(EXTRA_LENGTH, 0))
+                    ACTION_SET_NOTIFICATION_LEVEL ->
+                        message = setNotificationLevel(context.sytApplication, intent.getStringExtra(EXTRA_LEVEL))
                     ACTION_REQUEST_DELETE_RULES -> message = requestDeletion(context.sytApplication)
                     ACTION_CLEAR_RULES -> {
                         val rules = repository.rules.first()
@@ -92,6 +95,14 @@ class TestRulesReceiver : BroadcastReceiver() {
         return "minimum reason length $length"
     }
 
+    /** Sets the notification level of an app at once, whatever it was. */
+    private suspend fun setNotificationLevel(app: SytApplication, spec: String?): String {
+        val (target, level) = spec?.let(::parseTestNotificationLevel) ?: return "invalid notification level: unreadable"
+        if (target.packageName == app.packageName) return "invalid notification level: syt itself"
+        app.notificationRepository.setLevel(target, level)
+        return "notification level of ${target.packageName} set to ${level.storedName}"
+    }
+
     /** Starts a manual block as the real screen does, with its validation; the test build can also delete them. */
     private suspend fun addManualBlock(app: SytApplication, spec: String?): String {
         val block = spec?.let(::parseTestManualBlock) ?: return "invalid manual block: unreadable"
@@ -112,6 +123,8 @@ class TestRulesReceiver : BroadcastReceiver() {
         const val ACTION_ADD_REASON_PROMPT = "tomatorivera.syt.launcher.ADD_REASON_PROMPT"
         const val ACTION_CLEAR_REASON_PROMPTS = "tomatorivera.syt.launcher.CLEAR_REASON_PROMPTS"
         const val ACTION_SET_MIN_REASON_LENGTH = "tomatorivera.syt.launcher.SET_MIN_REASON_LENGTH"
+        const val ACTION_SET_NOTIFICATION_LEVEL = "tomatorivera.syt.launcher.SET_NOTIFICATION_LEVEL"
+        const val EXTRA_LEVEL = "level"
         const val EXTRA_TARGETS = "targets"
         const val EXTRA_LENGTH = "length"
         const val EXTRA_RULE = "rule"

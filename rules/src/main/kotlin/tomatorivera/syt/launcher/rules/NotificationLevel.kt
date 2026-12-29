@@ -11,3 +11,29 @@ enum class NotificationLevel {
     /** They are discarded. */
     Ignored,
 }
+
+/** What to do with a notification that is in Android's panel. */
+enum class NotificationAction {
+    /** Leave it as it is. */
+    Keep,
+
+    /** Store it for the screen of filtered notifications and take it off the panel. */
+    SaveAndRemove,
+
+    /** Take it off the panel without storing it. */
+    Remove,
+}
+
+/**
+ * What to do with a notification of an app of [level]. One that can't be dismissed (ongoing, a call, playback) is
+ * left alone. The summary of a group is not stored: the notifications it sums up are.
+ */
+fun notificationAction(level: NotificationLevel, isClearable: Boolean, isGroupSummary: Boolean): NotificationAction =
+    when {
+        !isClearable -> NotificationAction.Keep
+        else -> when (level) {
+            NotificationLevel.Normal -> NotificationAction.Keep
+            NotificationLevel.Filtered -> if (isGroupSummary) NotificationAction.Remove else NotificationAction.SaveAndRemove
+            NotificationLevel.Ignored -> NotificationAction.Remove
+        }
+    }

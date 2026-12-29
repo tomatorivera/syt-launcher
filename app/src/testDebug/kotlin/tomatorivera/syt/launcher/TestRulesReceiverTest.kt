@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import tomatorivera.syt.launcher.rules.NotificationLevel
 import android.os.Looper
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
@@ -239,6 +240,27 @@ class TestRulesReceiverTest {
             "invalid minimum length: 5",
         )
         assertEquals(emptyList<Target>(), markedTargets())
+    }
+
+    @Test
+    fun broadcastsSetTheNotificationLevelAtOnceButNotSytsOwn() {
+        val level = { spec: String -> Intent(TestRulesReceiver.ACTION_SET_NOTIFICATION_LEVEL).putExtra(TestRulesReceiver.EXTRA_LEVEL, spec) }
+        val levels = { runBlocking { app.notificationRepository.levels.first() } }
+        fun send(spec: String, expected: String) {
+            app.sendBroadcast(level(spec).setPackage(app.packageName))
+            awaitUntil("no result for $spec") {
+                shadowOf(Looper.getMainLooper()).idle()
+                logged("${TestRulesReceiver.ACTION_SET_NOTIFICATION_LEVEL}: $expected")
+            }
+        }
+
+        send("com.android.shell;filtered", "notification level of com.android.shell set to filtered")
+        assertEquals(mapOf(Target.App("com.android.shell") to NotificationLevel.Filtered), levels())
+        send("com.android.shell;normal", "notification level of com.android.shell set to normal")
+        send("${app.packageName};ignored", "invalid notification level: syt itself")
+        send("com.android.shell;loud", "invalid notification level: unreadable")
+
+        assertEquals(emptyMap<Target.App, NotificationLevel>(), levels())
     }
 
     private fun logged(text: String) = DiagnosticLog.current.readAll().contains(text)

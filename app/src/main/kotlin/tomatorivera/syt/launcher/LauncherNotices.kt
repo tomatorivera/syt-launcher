@@ -21,6 +21,7 @@ fun LauncherNotices(notices: List<Notice>, onOpen: (Notice) -> Unit) {
             text = stringResource(
                 when (notice) {
                     Notice.ControlServiceOff -> R.string.settings_service_off
+                    Notice.NotificationAccessOff -> R.string.settings_notification_access_off
                     Notice.BatteryOptimized -> R.string.settings_battery_optimized
                     Notice.Crash -> R.string.settings_crash_notice
                 },

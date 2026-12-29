@@ -5,7 +5,10 @@ import kotlinx.coroutines.flow.map
 import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.Target
 
-/** Stores where the notifications of each app go; an app without a row is [NotificationLevel.Normal]. */
+/**
+ * Stores where the notifications of each app go, an app without a row being [NotificationLevel.Normal], and the
+ * filtered notifications, whose title and text go nowhere but the database (RF-64).
+ */
 class NotificationRepository(private val dao: NotificationDao) {
     val levels: Flow<Map<Target.App, NotificationLevel>> = dao.observeLevels().map(::toLevels)
 
@@ -18,6 +21,14 @@ class NotificationRepository(private val dao: NotificationDao) {
         } else {
             dao.saveLevel(NotificationLevelEntity(app.packageName, level.storedName))
         }
+    }
+
+    /** The filtered notifications, the newest first. */
+    val filtered: Flow<List<FilteredNotificationEntity>> = dao.observeFiltered()
+
+    /** Stores [notification], replacing the one with the same key. */
+    suspend fun saveFiltered(notification: FilteredNotificationEntity) {
+        dao.saveFiltered(notification)
     }
 
     private fun toLevels(rows: List<NotificationLevelEntity>): Map<Target.App, NotificationLevel> =

@@ -21,10 +21,12 @@ import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.diagnostics.NotificationListenerStatus
 import tomatorivera.syt.launcher.diagnostics.ReportData
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
 import tomatorivera.syt.launcher.diagnostics.buildReport
 import tomatorivera.syt.launcher.diagnostics.summarize
+import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.PendingChange
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
@@ -43,20 +45,34 @@ class SettingsViewModel(
     private val isControlServiceEnabled: () -> Boolean,
     private val isIgnoringBatteryOptimizations: () -> Boolean,
     private val isHomeScreen: () -> Boolean,
-    private val readNotices: () -> List<Notice>,
+    notificationLevels: Flow<Map<Target.App, NotificationLevel>>,
+    private val readNotices: (Map<Target.App, NotificationLevel>) -> List<Notice>,
+    private val notificationListener: () -> NotificationListenerStatus,
     private val doNotDisturbActive: () -> Boolean,
     private val chromeAddressBarRead: () -> Boolean?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     /** What the user has to attend to; read again each time Settings comes back to the foreground. */
-    var notices by mutableStateOf(readNotices())
+    // Empty until they are read, off the main thread.
+    private var levels = emptyMap<Target.App, NotificationLevel>()
+
+    var notices by mutableStateOf(readNotices(levels))
         private set
+
+    init {
+        viewModelScope.launch {
+            notificationLevels.collect {
+                levels = it
+                notices = readNotices(it)
+            }
+        }
+    }
 
     var homeScreen by mutableStateOf(isHomeScreen())
         private set
 
     fun refreshPlatformState() {
-        notices = readNotices()
+        notices = readNotices(levels)
         homeScreen = isHomeScreen()
     }
 
@@ -115,6 +131,8 @@ class SettingsViewModel(
                         undoableChangeCount = undoable,
                         reasonPromptCount = restrictions.reasonPrompts.size,
                         minReasonLength = restrictions.minReasonLength,
+                        notificationListener = notificationListener(),
+                        notificationLevels = restrictions.notificationLevels.values.groupingBy { it }.eachCount(),
                         essentialPackages = essentials.filterIsInstance<Target.App>().map { it.packageName }.toSet(),
                         lastCrash = log.readLastCrash(),
                         logLines = if (full) log.readAllLines() else log.readLastLines(REPORT_LINES),

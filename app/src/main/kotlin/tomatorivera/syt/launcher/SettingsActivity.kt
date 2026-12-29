@@ -62,6 +62,7 @@ import java.time.Clock
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.diagnostics.NotificationListenerStatus
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
 import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
@@ -90,7 +91,14 @@ class SettingsActivity : ComponentActivity() {
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                     isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
                     isHomeScreen = { isHomeScreen(this@SettingsActivity) },
-                    readNotices = { pendingNotices(this@SettingsActivity, DiagnosticLog.current) },
+                    notificationLevels = sytApplication.notificationRepository.levels,
+                    readNotices = { pendingNotices(this@SettingsActivity, DiagnosticLog.current, it) },
+                    notificationListener = {
+                        NotificationListenerStatus(
+                            accessGranted = isNotificationAccessGranted(this@SettingsActivity),
+                            connected = sytApplication.isNotificationListenerConnected,
+                        )
+                    },
                     doNotDisturbActive = { sytApplication.doNotDisturb.read() },
                     chromeAddressBarRead = { sytApplication.chromeAddressBar.lastReadWorked },
                 )
@@ -192,6 +200,7 @@ class SettingsActivity : ComponentActivity() {
                     onOpenAccessibility = ::openAccessibilitySettings,
                     onRequestBatteryExclusion = ::requestBatteryExclusion,
                     onChooseHomeScreen = ::openHomeSettings,
+                    onOpenNotificationAccess = ::openNotificationAccessSettings,
                 )
             }
         }
@@ -229,6 +238,8 @@ class SettingsActivity : ComponentActivity() {
         openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
     private fun openAccessibilitySettings() = openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+
+    private fun openNotificationAccessSettings() = openSettings(notificationAccessSettings(this))
 
     private fun openHomeSettings() = openSettings(Intent(Settings.ACTION_HOME_SETTINGS))
 
@@ -301,6 +312,7 @@ private fun SettingsScreen(
     onOpenAccessibility: () -> Unit,
     onRequestBatteryExclusion: () -> Unit,
     onChooseHomeScreen: () -> Unit,
+    onOpenNotificationAccess: () -> Unit,
 ) {
     var confirmingClear by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -311,6 +323,7 @@ private fun SettingsScreen(
             viewModel.notices.forEach { notice ->
                 when (notice) {
                     Notice.ControlServiceOff -> ControlServiceNotice(onOpenAppInfo, onOpenAccessibility)
+                    Notice.NotificationAccessOff -> NotificationAccessNotice(onOpenNotificationAccess)
                     Notice.BatteryOptimized -> BatteryOptimizationNotice(onRequestBatteryExclusion)
                     Notice.Crash -> Text(
                         text = stringResource(R.string.settings_crash_notice),
