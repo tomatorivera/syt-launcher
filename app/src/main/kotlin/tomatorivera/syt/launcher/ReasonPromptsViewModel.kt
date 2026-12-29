@@ -26,7 +26,7 @@ import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.isValidMinReasonLength
 import tomatorivera.syt.launcher.rules.lockedEntities
 
-/** The "Pedido de razón" section of Settings: the marked targets and the minimum length of a reason. */
+/** The "Pedido de razón" screen: the marked targets and the minimum length of a reason. */
 class ReasonPromptsViewModel(
     private val repository: ReasonRepository,
     installedApps: InstalledApps,
@@ -54,9 +54,12 @@ class ReasonPromptsViewModel(
     var labels by mutableStateOf(emptyMap<String, String>())
         private set
 
+    /** The stored minimum as last heard of, and what the user typed over it and has not saved. */
+    private var storedMinLength by mutableStateOf<Int?>(null)
+    private var minLengthDraft by mutableStateOf<String?>(null)
+
     /** What is in the minimum length field. */
-    var minLengthText by mutableStateOf("")
-        private set
+    val minLengthText: String get() = minLengthDraft ?: storedMinLength?.toString().orEmpty()
 
     /** Whether the last value the user tried to save was not accepted. */
     var minLengthRejected by mutableStateOf(false)
@@ -65,7 +68,10 @@ class ReasonPromptsViewModel(
     init {
         // Whatever changes the minimum (a save, an undo, a pending change applying) shows in the field.
         viewModelScope.launch {
-            repository.minLength.distinctUntilChanged().collect(::showMinLength)
+            repository.minLength.distinctUntilChanged().collect {
+                storedMinLength = it
+                discardMinLengthDraft()
+            }
         }
         viewModelScope.launch {
             labels = withContext(ioDispatcher) { installedApps.list().associate { it.packageName to it.label } }
@@ -90,7 +96,7 @@ class ReasonPromptsViewModel(
     }
 
     fun onMinLengthTextChange(value: String) {
-        minLengthText = value
+        minLengthDraft = value
         minLengthRejected = false
     }
 
@@ -102,13 +108,14 @@ class ReasonPromptsViewModel(
         }
         viewModelScope.launch {
             announce(listOf(changes.submit(SetMinReasonLength(length))))
-            // A change that waits leaves the minimum as it was.
-            showMinLength(repository.minLength.first())
+            // Not the stored value read here: it may be undone before it is shown. A change that waits leaves the
+            // minimum as it was.
+            discardMinLengthDraft()
         }
     }
 
-    private fun showMinLength(length: Int) {
-        minLengthText = length.toString()
+    private fun discardMinLengthDraft() {
+        minLengthDraft = null
         minLengthRejected = false
     }
 
