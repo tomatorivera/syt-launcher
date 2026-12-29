@@ -439,13 +439,14 @@ class ReasonServiceTest {
         assertEquals(BlockScreenActivity::class.java.name, startedIntent()?.component?.className)
     }
 
-    private fun comesBackToASiteAfter6MinutesWithTheBar(change: AccessibilityNodeInfo.() -> Unit) {
+    @Test
+    fun timeTypingInTheAddressBarCountsAsOutOfTheSite() {
         mark(youtube)
         chromeShows("youtube.com")
         comesToTheFront(CHROME)
         giveReasonFor(youtube)
         comesToTheFront(CHROME)
-        chromeShows("youtube.com", change)
+        chromeShows("youtube.com") { isFocused = true }
         send(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, CHROME, ACTIVITY)
         minutesLater(6)
 
@@ -454,12 +455,38 @@ class ReasonServiceTest {
         assertEquals(youtube, askedAbout())
     }
 
-    @Test
-    fun timeTypingInTheAddressBarCountsAsOutOfTheSite() = comesBackToASiteAfter6MinutesWithTheBar { isFocused = true }
+    /** Chrome hides the bar in fullscreen and when scrolling down, for as long as the page is used. */
+    private fun hidesTheBarFor6Minutes() {
+        chromeShows("youtube.com")
+        comesToTheFront(CHROME)
+        giveReasonFor(youtube)
+        comesToTheFront(CHROME)
+        chromeShows("youtube.com") { viewIdResourceName = null; isEditable = false }
+        send(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, CHROME, ACTIVITY)
+        minutesLater(6)
+        send(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, CHROME, ACTIVITY)
+    }
 
     @Test
-    fun timeWithoutAnAddressBarCountsAsOutOfTheSite() =
-        comesBackToASiteAfter6MinutesWithTheBar { viewIdResourceName = null; isEditable = false }
+    fun aHiddenAddressBarDoesNotLeaveTheSite() {
+        mark(youtube)
+        hidesTheBarFor6Minutes()
+
+        navigateTo("youtube.com")
+
+        assertNull(startedIntent())
+    }
+
+    @Test
+    fun anotherSiteAfterAHiddenAddressBarIsEvaluated() {
+        val reddit = Target.Domain("reddit.com")
+        mark(youtube, reddit)
+        hidesTheBarFor6Minutes()
+
+        navigateTo("reddit.com")
+
+        assertEquals(reddit, askedAbout())
+    }
 
     @Test
     fun theLauncherCountsAsLeavingAMarkedApp() {
