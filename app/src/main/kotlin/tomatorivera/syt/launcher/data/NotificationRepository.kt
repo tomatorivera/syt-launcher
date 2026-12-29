@@ -64,6 +64,9 @@ class NotificationRepository(
     private val links = ConcurrentHashMap<String, PendingIntent>()
     private val changing = Mutex()
 
+    // Off the caller's thread, so that the change under way never waits for a busy main thread to let the next one in.
+    private suspend fun oneAtATime(change: suspend () -> Unit) = withContext(Dispatchers.IO) { changing.withLock { change() } }
+
     /** What opens the content of the stored notification [key], if it is still known. */
     fun linkOf(key: String): PendingIntent? = links[key]
 
@@ -72,7 +75,7 @@ class NotificationRepository(
 
     /** Stores [notification] as it is, replacing the one with the same key, and deletes the expired ones. */
     suspend fun saveFiltered(notification: FilteredNotificationEntity, link: PendingIntent? = null) {
-        changing.withLock { replace(notification, link) }
+        oneAtATime { replace(notification, link) }
     }
 
     /**
@@ -84,7 +87,7 @@ class NotificationRepository(
         incoming: List<ConversationMessage>,
         link: PendingIntent? = null,
     ) {
-        changing.withLock { replace(withConversation(notification, incoming), link) }
+        oneAtATime { replace(withConversation(notification, incoming), link) }
     }
 
     private suspend fun replace(notification: FilteredNotificationEntity, link: PendingIntent?) {
@@ -100,7 +103,7 @@ class NotificationRepository(
 
     /** Discards the notifications in [shown], each a key and when it was stored: not one stored again since. */
     suspend fun discardAll(shown: List<Pair<String, Long>>) {
-        changing.withLock {
+        oneAtATime {
             shown.forEach { (key, storedAt) -> dao.deleteFilteredStoredAt(key, storedAt) }
             forgetLinksOfDeleted()
         }
@@ -108,7 +111,7 @@ class NotificationRepository(
 
     /** Deletes what has been kept for longer than the retention chosen. */
     suspend fun purgeExpired() {
-        changing.withLock { deleteExpired() }
+        oneAtATime { deleteExpired() }
     }
 
     private suspend fun withConversation(
