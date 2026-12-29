@@ -16,13 +16,22 @@ import tomatorivera.syt.launcher.data.NotificationRepository
 import tomatorivera.syt.launcher.data.NotificationRetentionStore
 import tomatorivera.syt.launcher.rules.ChangedEntity
 import tomatorivera.syt.launcher.rules.NotificationLevel
-import tomatorivera.syt.launcher.rules.NotificationLevels
 import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.lockedEntities
 
 /** An app with where its notifications go; [isLocked] while a change of it is waiting. */
 data class AppNotificationLevel(val app: Target.App, val label: String, val level: NotificationLevel, val isLocked: Boolean)
+
+/**
+ * What both screens show about the levels. [apps] are all of them; [changed], those whose level isn't the default one
+ * (before the initial choice, those that don't notify; after it, those that do) or is waiting to change.
+ */
+data class NotificationLevelsState(
+    val isInitialChoiceMade: Boolean,
+    val apps: List<AppNotificationLevel>,
+    val changed: List<AppNotificationLevel>,
+)
 
 /** The notification level of each app, for Settings and for the screen where they are chosen. */
 class NotificationLevelsViewModel(
@@ -38,20 +47,16 @@ class NotificationLevelsViewModel(
 
     fun setRetentionDays(days: Int) = retention.setDays(days)
 
-    /** The levels as stored, `null` until the first read. */
-    val levels: StateFlow<NotificationLevels?> =
-        repository.levels.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
-
     /**
-     * Every installed app but syt, and those that have a level and are gone, by name. Essential apps are among them:
-     * they can't be blocked, but their notifications can be hidden. Those that notify come first. `null` until the first
-     * read.
+     * `null` until both the installed apps and the levels are read. Its apps are every installed app but syt, and those
+     * that have a level and are gone, by name. Essential apps are among them: they can't be blocked, but their
+     * notifications can be hidden. Those that notify come first.
      */
-    val apps: StateFlow<List<AppNotificationLevel>?> =
+    val state: StateFlow<NotificationLevelsState?> =
         combine(apps.filterNotNull(), repository.levels, changes.pending) { installed, levels, pending ->
             val labels = installed.associate { Target.App(it.packageName) to it.label }
             val locked = lockedEntities(pending)
-            (labels.keys + levels.chosen.keys)
+            val all = (labels.keys + levels.chosen.keys)
                 .filter { it.packageName != ownPackage }
                 .map {
                     AppNotificationLevel(
@@ -62,6 +67,11 @@ class NotificationLevelsViewModel(
                     )
                 }
                 .sortedWith(compareBy<AppNotificationLevel> { it.level }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+            NotificationLevelsState(
+                isInitialChoiceMade = levels.isInitialChoiceMade,
+                apps = all,
+                changed = all.filter { it.level != levels.default || it.isLocked },
+            )
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)

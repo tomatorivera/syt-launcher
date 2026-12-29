@@ -20,22 +20,20 @@ import androidx.compose.ui.unit.dp
 import tomatorivera.syt.launcher.rules.RETENTION_DAY_OPTIONS
 
 /**
- * The apps whose level isn't the default one (before the initial choice, those that don't notify; after it, those that
- * do) or is waiting to change, the way to choose the level of each and, until it is made, the initial choice.
+ * The apps whose level says something (see [NotificationLevelsState.changed]), the way to choose the level of each and,
+ * until it is made, the initial choice.
  */
 @Composable
 fun NotificationsSection(viewModel: NotificationLevelsViewModel) {
-    val apps by viewModel.apps.collectAsState()
+    val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     Text(
         text = stringResource(R.string.settings_notifications),
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.padding(top = 12.dp),
     )
-    val levels by viewModel.levels.collectAsState()
-    levels?.let { current ->
-        val listed = apps.orEmpty().filter { it.level != current.default || it.isLocked }
-        if (listed.isEmpty()) {
+    state?.let { current ->
+        if (current.changed.isEmpty()) {
             val allAtDefault = if (current.isInitialChoiceMade) {
                 R.string.settings_notifications_all_filtered
             } else {
@@ -48,10 +46,10 @@ fun NotificationsSection(viewModel: NotificationLevelsViewModel) {
                 Text(stringResource(R.string.settings_notifications_initial_choice))
             }
         }
-        listed
-    }.orEmpty().forEach { app ->
-        Text(stringResource(R.string.settings_notifications_app, app.label, stringResource(app.level.label)))
-        if (app.isLocked) Text(stringResource(R.string.settings_rule_pending), color = MaterialTheme.colorScheme.error)
+        current.changed.forEach { app ->
+            Text(stringResource(R.string.settings_notifications_app, app.label, stringResource(app.level.label)))
+            if (app.isLocked) Text(stringResource(R.string.settings_rule_pending), color = MaterialTheme.colorScheme.error)
+        }
     }
     Text(stringResource(R.string.settings_notifications_silence_hint), style = MaterialTheme.typography.bodySmall)
     OutlinedButton(onClick = { context.startActivity(Intent(context, NotificationLevelsActivity::class.java)) }) {

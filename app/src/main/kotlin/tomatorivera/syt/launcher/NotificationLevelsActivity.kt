@@ -45,7 +45,7 @@ class NotificationLevelsActivity : ComponentActivity() {
 
 @Composable
 private fun NotificationLevelsScreen(viewModel: NotificationLevelsViewModel) {
-    val apps by viewModel.apps.collectAsState()
+    val state by viewModel.state.collectAsState()
     Surface(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.safeDrawingPadding().padding(horizontal = 24.dp),
@@ -58,7 +58,7 @@ private fun NotificationLevelsScreen(viewModel: NotificationLevelsViewModel) {
                     modifier = Modifier.padding(top = 24.dp),
                 )
             }
-            items(apps.orEmpty(), key = { it.app.packageName }) { app ->
+            items(state?.apps.orEmpty(), key = { it.app.packageName }) { app ->
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(app.label)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
