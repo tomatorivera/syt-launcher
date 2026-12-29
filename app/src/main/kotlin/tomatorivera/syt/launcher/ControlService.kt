@@ -250,7 +250,7 @@ class ControlService : AccessibilityService() {
         }
         val rules = current.rulesTargeting(target)
         val manualBlocks = current.manualBlocksTargeting(target)
-        if (rules.isEmpty() && manualBlocks.isEmpty()) return false
+        if (rules.isEmpty() && manualBlocks.isEmpty() && current.reasonPromptsCovering(target).isEmpty()) return false
         val now = LocalDateTime.now(app.clock)
         val ruleIds = rules.joinToString { it.id.toString() }
         val manualIds = manualBlocks.joinToString { it.id.toString() }
@@ -259,7 +259,7 @@ class ControlService : AccessibilityService() {
             is Target.Domain -> "site ${named.name}"
         }
         return when (val access = evaluate(current, target, now, app.essentialApps.targets, app.doNotDisturb.isActive)) {
-            Access.Allowed -> {
+            Access.Allowed, is Access.NeedsReason -> {
                 log.debug(LogComponent.Rules, "Evaluated $description against rules [$ruleIds] and manual blocks [$manualIds]: allowed")
                 false
             }
