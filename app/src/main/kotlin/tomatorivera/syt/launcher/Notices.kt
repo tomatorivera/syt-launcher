@@ -8,7 +8,7 @@ enum class Notice { ControlServiceOff, BatteryOptimized, Crash }
 
 /** The notices that apply right now, the most important first. */
 fun pendingNotices(context: Context, log: DiagnosticLog): List<Notice> = buildList {
-    if (!isControlServiceEnabled(context)) add(Notice.ControlServiceOff)
-    if (!isIgnoringBatteryOptimizations(context)) add(Notice.BatteryOptimized)
+    if (SystemPermission.Accessibility.state(context) == PermissionState.Missing) add(Notice.ControlServiceOff)
+    if (SystemPermission.Battery.state(context) == PermissionState.Missing) add(Notice.BatteryOptimized)
     if (log.hasUnseenCrash) add(Notice.Crash)
 }

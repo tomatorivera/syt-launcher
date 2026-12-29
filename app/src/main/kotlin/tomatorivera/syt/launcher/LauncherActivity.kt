@@ -102,15 +102,15 @@ class LauncherActivity : ComponentActivity() {
     private fun openNotice(notice: Notice) {
         when (notice) {
             Notice.Crash -> openCrashReport()
-            Notice.ControlServiceOff -> openAndroidSetting(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            Notice.BatteryOptimized -> openAndroidSetting(batteryExclusionRequest(this))
+            Notice.ControlServiceOff -> openAndroidSetting(SystemPermission.Accessibility.settingsIntent(this))
+            Notice.BatteryOptimized -> openAndroidSetting(SystemPermission.Battery.settingsIntent(this))
         }
     }
 
-    // CLEAR_TOP and SINGLE_TOP so the report is asked for even if Configuración is already open.
+    // CLEAR_TOP and SINGLE_TOP so the report is asked for even if Diagnóstico is already open.
     private fun openCrashReport() = startActivity(
-        Intent(this, SettingsActivity::class.java)
-            .putExtra(SettingsActivity.EXTRA_SHOW_REPORT, true)
+        Intent(this, DiagnosticsActivity::class.java)
+            .putExtra(DiagnosticsActivity.EXTRA_SHOW_REPORT, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
     )
 

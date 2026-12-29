@@ -27,13 +27,15 @@ fun summarize(rules: List<Rule>) = RulesSummary(
     active = rules.count { it.isActive },
 )
 
+/** A permission or service as the report names it, and how it stands. */
+data class PermissionReport(val name: String, val state: String)
+
 /** Everything the report is made of. */
 data class ReportData(
     val appInfo: AppInfo,
     val verbose: Boolean,
-    val controlServiceActive: Boolean,
+    val permissions: List<PermissionReport>,
     val exactAlarmsAllowed: Boolean,
-    val batteryOptimizationIgnored: Boolean,
     /** Whether Android's Do Not Disturb is on right now, in any mode. */
     val doNotDisturbActive: Boolean,
     /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
@@ -76,10 +78,9 @@ fun buildReport(data: ReportData): String {
         appendLine("Android: ${app.androidVersion} (API ${app.apiLevel})")
         appendLine()
         appendLine("== Permisos y servicios ==")
-        appendLine("Servicio de control: ${if (data.controlServiceActive) "activo" else "desactivado"}")
+        data.permissions.forEach { appendLine("${it.name}: ${it.state}") }
         appendLine("Alarmas exactas: ${if (data.exactAlarmsAllowed) "permitidas" else "no permitidas"}")
         appendLine("No molestar: ${if (data.doNotDisturbActive) "activo" else "inactivo"}")
-        appendLine("Optimización de batería: ${if (data.batteryOptimizationIgnored) "desactivada para syt" else "activa para syt"}")
         appendLine()
         appendLine("== Configuración ==")
         appendLine("Modo detallado: ${if (data.verbose) "sí" else "no"}")

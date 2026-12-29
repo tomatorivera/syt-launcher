@@ -310,8 +310,8 @@ class RulesSectionTest {
         compose.onAllNodes(aSwitch)[0].assertIsOn().performClick()
 
         compose.waitUntil(WAIT_MS) { !storedRules().single().isActive }
-        // Both the rule's switch and the verbose mode's are off once the list shows the change.
-        compose.waitUntil(WAIT_MS) { compose.onAllNodes(aSwitch and isOff()).fetchSemanticsNodes().size == 2 }
+        // The rule's switch is off once the list shows the change.
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(aSwitch and isOff()).fetchSemanticsNodes().size == 1 }
     }
 
     @Test

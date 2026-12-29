@@ -123,9 +123,9 @@ class LauncherNoticesTest {
 
         compose.onNodeWithText(crashNotice).performClick()
         val intent = startedIntent()
-        assertEquals(SettingsActivity::class.java.name, intent.component?.className)
+        assertEquals(DiagnosticsActivity::class.java.name, intent.component?.className)
 
-        ActivityScenario.launch<SettingsActivity>(intent).use {
+        ActivityScenario.launch<DiagnosticsActivity>(intent).use {
             compose.waitUntil(5_000) { compose.onAllNodes(hasText("Reporte")).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Reporte").assertIsDisplayed()
             assertTrue(compose.onAllNodes(hasText("java.lang.RuntimeException: boom", substring = true))
@@ -134,10 +134,23 @@ class LauncherNoticesTest {
     }
 
     @Test
-    fun configuracionAlreadyOpenAlsoShowsTheReport() {
+    fun theCrashNoticeOfSettingsAlsoLeadsToTheReport() {
+        DiagnosticLog.current.recordCrash(Thread.currentThread(), RuntimeException("boom"))
         ActivityScenario.launch(SettingsActivity::class.java).use { settings ->
-            val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SHOW_REPORT, true)
-            settings.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent) }
+            compose.onNodeWithText(crashNotice).performClick()
+
+            var intent: Intent? = null
+            settings.onActivity { intent = shadowOf(it).nextStartedActivity }
+            assertEquals(DiagnosticsActivity::class.java.name, intent?.component?.className)
+            assertTrue(intent?.getBooleanExtra(DiagnosticsActivity.EXTRA_SHOW_REPORT, false) == true)
+        }
+    }
+
+    @Test
+    fun diagnosticsAlreadyOpenAlsoShowsTheReport() {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use { diagnostics ->
+            val intent = Intent(app, DiagnosticsActivity::class.java).putExtra(DiagnosticsActivity.EXTRA_SHOW_REPORT, true)
+            diagnostics.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent) }
 
             compose.waitUntil(5_000) { compose.onAllNodes(hasText("Reporte")).fetchSemanticsNodes().isNotEmpty() }
         }

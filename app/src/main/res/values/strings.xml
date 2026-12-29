@@ -167,4 +167,24 @@
     <string name="history_reasons">Razones</string>
     <string name="history_reasons_empty">No hay razones en esta semana.</string>
     <string name="history_reason_header">%1$s · %2$s</string>
+
+    <string name="permission_accessibility">Servicio de control</string>
+    <string name="permission_accessibility_purpose">Accesibilidad: detecta qué app o sitio está en pantalla para bloquearlo o pedir una razón.</string>
+    <string name="permission_battery">Exclusión de la optimización de batería</string>
+    <string name="permission_battery_purpose">Evita que Android detenga el control y no avise cuándo empieza un bloqueo.</string>
+    <string name="permission_home_screen">Pantalla de inicio</string>
+    <string name="permission_home_screen_purpose">Hace que el botón de inicio abra el launcher.</string>
+    <string name="permission_missing">Falta</string>
+    <string name="permission_not_running">Otorgado, sin conectar</string>
+    <string name="permission_active">Activo</string>
+    <string name="permission_open_setting">Abrir ajuste</string>
+
+    <string name="settings_open_diagnostics">Abrir diagnóstico</string>
+    <string name="diagnostics_permissions">Permisos y servicios</string>
+    <string name="diagnostics_rules">Reglas activas ahora</string>
+    <string name="diagnostics_rules_empty">Ninguna regla está bloqueando ahora.</string>
+    <string name="diagnostics_blocks">Bloqueados ahora</string>
+    <string name="diagnostics_blocks_empty">No hay nada bloqueado ahora.</string>
+    <string name="diagnostics_block_cause">Motivo: %1$s</string>
+    <string name="diagnostics_report">Reporte y log</string>
 </resources>

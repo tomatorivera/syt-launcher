@@ -1,5 +1,7 @@
 package tomatorivera.syt.launcher
 
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.onNodeWithTag
 import android.content.ClipboardManager
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
@@ -111,10 +113,12 @@ class ReasonScreenTest {
             compose.waitUntil(WAIT_MS) { isFinishing(scenario) }
         }
 
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use {
+            compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToNode(hasText("Generar reporte"))
             compose.onNodeWithText("Generar reporte").performScrollTo().performClick()
             compose.waitUntil(WAIT_MS) { nodes("Copiar").isNotEmpty() }
-            compose.onNodeWithText("Copiar").performScrollTo().performClick()
+            compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToNode(hasText("Copiar"))
+            compose.onNodeWithText("Copiar").performClick()
         }
 
         val report = requireNotNull(app.getSystemService(ClipboardManager::class.java).primaryClip).getItemAt(0).text.toString()
