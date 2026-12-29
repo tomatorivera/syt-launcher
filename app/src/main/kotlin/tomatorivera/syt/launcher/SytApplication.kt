@@ -9,6 +9,7 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import tomatorivera.syt.launcher.data.AppListCache
 import tomatorivera.syt.launcher.data.BlockedAttemptRepository
 import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.LauncherInstalledApps
@@ -69,6 +70,9 @@ open class SytApplication : Application() {
     val chromeAddressBar: ChromeAddressBar by lazy { ChromeAddressBar(chromeNodeSearch) }
 
     open val installedApps: InstalledApps by lazy { LauncherInstalledApps(this) }
+
+    /** The installed apps, kept in memory for the launcher. */
+    val appListCache: AppListCache by lazy { AppListCache(this, installedApps, DiagnosticLog.current) }
 
     override fun onCreate() {
         super.onCreate()

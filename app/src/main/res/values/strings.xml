@@ -111,4 +111,5 @@
     <string name="settings_battery_hint">Si SaveYourTime L no queda fuera de la optimización de batería, Android puede dejar de avisarle cuándo empieza un bloqueo.</string>
     <string name="settings_battery_request">Excluir de la optimización</string>
     <string name="settings_open_failed">No se pudo abrir esa pantalla de Android.</string>
+    <string name="launcher_open_settings">Abrir configuración</string>
 </resources>
