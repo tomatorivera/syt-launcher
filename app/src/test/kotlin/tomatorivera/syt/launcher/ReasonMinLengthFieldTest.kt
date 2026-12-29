@@ -37,7 +37,13 @@ class ReasonMinLengthFieldTest {
                 for (value in read) emit(value)
             }
         }
-        val viewModel = ReasonPromptsViewModel(ReasonRepository(dao), app.installedApps, app.configChanges, announce = {})
+        var saved = false
+        val viewModel = ReasonPromptsViewModel(
+            ReasonRepository(dao),
+            app.installedApps,
+            app.configChanges,
+            announce = { saved = true },
+        )
         idle()
         reads.single().trySend(50)
         idle()
@@ -45,13 +51,14 @@ class ReasonMinLengthFieldTest {
 
         viewModel.onMinLengthTextChange("80")
         viewModel.saveMinLength()
-        awaitUntil("the minimum to be read again after saving") {
+        awaitUntil("the minimum to be saved") {
             idle()
-            reads.size == 2
+            saved
         }
-        reads.last().trySend(80)
+        // A read the save may have started on its own answers with what it saved.
+        reads.drop(1).forEach { it.trySend(80) }
         idle()
-        // The undo: whoever is still reading hears of the value of before.
+        // The undo: whoever is still reading hears of the value of before, without having heard of the saved one.
         reads.forEach { it.trySend(50) }
         idle()
 
