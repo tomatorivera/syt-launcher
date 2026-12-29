@@ -1,0 +1,134 @@
+package tomatorivera.syt.launcher.rules
+
+import java.time.Instant
+import java.time.ZoneId
+
+/** An edit of the configuration of the control, applied to one [entity]. */
+sealed interface Operation
+
+/** An [Operation] the user can ask for. */
+sealed interface ChangeRequest : Operation
+
+/** Creates [rule] (when its id is [Rule.NEW_ID]) or replaces the stored one with the same id. */
+data class SaveRule(val rule: Rule) : ChangeRequest
+
+data class DeleteRule(val ruleId: Long) : ChangeRequest
+
+data class SetRuleActive(val ruleId: Long, val isActive: Boolean) : ChangeRequest
+
+/** What an operation changes. Only one change at a time can be waiting for it. */
+sealed interface ChangedEntity {
+    data class OfRule(val ruleId: Long) : ChangedEntity
+}
+
+/** Null for the creation of something that does not exist yet. */
+val Operation.entity: ChangedEntity?
+    get() = when (this) {
+        is SaveRule -> rule.id.takeIf { it != Rule.NEW_ID }?.let(ChangedEntity::OfRule)
+        is DeleteRule -> ChangedEntity.OfRule(ruleId)
+        is SetRuleActive -> ChangedEntity.OfRule(ruleId)
+    }
+
+/** The restrictions with [operation] applied, or null when what it changes no longer exists. */
+fun Restrictions.after(operation: Operation): Restrictions? =
+    when (operation) {
+        is SaveRule -> withSaved(operation.rule)
+        is DeleteRule -> rule(operation.ruleId)?.let { old -> copy(rules = rules - old) }
+        is SetRuleActive -> rule(operation.ruleId)?.let { withSaved(it.withActive(operation.isActive)) }
+    }
+
+fun Restrictions.rule(id: Long): Rule? = rules.firstOrNull { it.id == id }
+
+private fun Restrictions.withSaved(saved: Rule): Restrictions? =
+    when {
+        // A rule that isn't stored yet gets a stand-in id that no stored one has.
+        saved.id == Rule.NEW_ID -> copy(rules = rules + saved.withId(minOf(0, rules.minOfOrNull { it.id } ?: 0) - 1))
+        rule(saved.id) == null -> null
+        else -> copy(rules = rules.map { if (it.id == saved.id) saved else it })
+    }
+
+private fun Rule.withId(newId: Long): Rule =
+    when (this) {
+        is AllowOnlyRule -> copy(id = newId)
+        is BlockDuringRule -> copy(id = newId)
+        is DoNotDisturbRule -> copy(id = newId)
+    }
+
+private fun Rule.withActive(active: Boolean): Rule =
+    when (this) {
+        is AllowOnlyRule -> copy(isActive = active)
+        is BlockDuringRule -> copy(isActive = active)
+        is DoNotDisturbRule -> copy(isActive = active)
+    }
+
+/** A change that loosens and waits until [dueAt] to be applied. */
+data class PendingChange(val id: Long, val request: ChangeRequest, val requestedAt: Instant, val dueAt: Instant)
+
+/** What to do with a request. */
+sealed interface ChangeDecision {
+    /** What it changes already has a change waiting; nothing can be done until it is applied or cancelled. */
+    data object Locked : ChangeDecision
+
+    /** What it changes no longer exists. */
+    data object Missing : ChangeDecision
+
+    /** It loosens: it waits. */
+    data object Delay : ChangeDecision
+
+    /** It applies at once; [kind] is never [ChangeKind.Loosening]. */
+    data class Apply(val kind: ChangeKind) : ChangeDecision
+}
+
+/** Decides what to do with [request] on [current], knowing what is still [pending]. */
+fun decide(current: Restrictions, request: ChangeRequest, pending: List<PendingChange>): ChangeDecision {
+    val after = current.after(request) ?: return ChangeDecision.Missing
+    val entity = request.entity
+    if (entity != null && pending.any { it.request.entity == entity }) return ChangeDecision.Locked
+    if (loosensSomeReachable(current, request, pending.map { it.request })) return ChangeDecision.Delay
+    return when (val kind = classify(current, after)) {
+        ChangeKind.Loosening -> ChangeDecision.Delay
+        else -> ChangeDecision.Apply(kind)
+    }
+}
+
+/**
+ * The restrictions can still move by [alternatives] (a pending change applying) without the user waiting for this
+ * request. It must not loosen on any of those, or part of it would take effect before its own 24 hours: a new
+ * "Permitir solo en" rule that changes nothing today adds free time once a pending change lets another one rule the
+ * target. Only the alternatives about the same targets matter; with too many to try, it counts as loosening.
+ */
+private fun loosensSomeReachable(current: Restrictions, request: ChangeRequest, alternatives: List<Operation>): Boolean {
+    val touched = current.targetsTouchedBy(request)
+    val related = alternatives.filter { alternative ->
+        current.targetsTouchedBy(alternative).any { other -> touched.any { it.covers(other) || other.covers(it) } }
+    }
+    if (related.size > MAX_RELATED_ALTERNATIVES) return true
+    return (1 until (1 shl related.size)).any { chosen ->
+        val base = related.filterIndexed { index, _ -> chosen and (1 shl index) != 0 }
+            .fold(current) { restrictions, alternative -> restrictions.after(alternative) ?: restrictions }
+        val after = base.after(request)
+        after != null && classify(base, after) == ChangeKind.Loosening
+    }
+}
+
+/** Every combination of the related alternatives is tried, so there is a limit to how many. */
+private const val MAX_RELATED_ALTERNATIVES = 10
+
+/** The targets whose restrictions [operation] can change: those before it and those after it. */
+private fun Restrictions.targetsTouchedBy(operation: Operation): Set<Target> =
+    when (operation) {
+        is SaveRule -> operation.rule.targets + rule(operation.rule.id)?.targets.orEmpty()
+        is DeleteRule -> rule(operation.ruleId)?.targets.orEmpty()
+        is SetRuleActive -> rule(operation.ruleId)?.targets.orEmpty()
+    }
+
+/**
+ * The first instant after [now] at which the control service has something to do: a slot or a manual block starts or
+ * ends (in the local time of [zone]), or a pending change is due. Null if there is none. A pending change already due
+ * doesn't count: it is applied before asking.
+ */
+fun nextWakeUp(restrictions: Restrictions, pending: List<PendingChange>, now: Instant, zone: ZoneId): Instant? {
+    val edge = nextChange(restrictions, now.atZone(zone).toLocalDateTime())?.atZone(zone)?.toInstant()
+    val due = pending.map { it.dueAt }.filter { it > now }.minOrNull()
+    return listOfNotNull(edge, due).minOrNull()
+}
