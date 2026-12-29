@@ -1,11 +1,14 @@
 package tomatorivera.syt.launcher
 
+import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertHeightIsEqualTo
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -20,11 +23,17 @@ import tomatorivera.syt.launcher.ui.SytType
 @Config(application = TestSytApplication::class)
 class SytBaseTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createEmptyComposeRule()
+
+    // Any activity of the app hosts the content: the release build has no empty one.
+    private fun show(content: @Composable () -> Unit) {
+        ActivityScenario.launch(NotificationLevelsActivity::class.java).onActivity { it.setContent { content() } }
+        compose.waitForIdle()
+    }
 
     @Test
     fun aLineTakesTheHeightOfTheDesignAlsoWhenItIsTheOnlyOne() {
-        compose.setContent { SytTheme { Text("One line", style = SytType.Body) } }
+        show { SytTheme { Text("One line", style = SytType.Body) } }
 
         compose.onNodeWithText("One line").assertHeightIsEqualTo(22.dp)
     }
@@ -33,8 +42,7 @@ class SytBaseTest {
     @Test
     fun everyColorOfTheThemeIsAGrayOrTheBlueOfTheDesignOrTheRedOfErrors() {
         var scheme = ""
-        compose.setContent { SytTheme { scheme = MaterialTheme.colorScheme.toString() } }
-        compose.waitForIdle()
+        show { SytTheme { scheme = MaterialTheme.colorScheme.toString() } }
 
         val colors = Regex("""(\w+)=Color\(([\d.]+), ([\d.]+), ([\d.]+),""").findAll(scheme).toList()
         assertTrue(scheme, colors.size > 30)
