@@ -82,6 +82,7 @@ class SettingsActivity : ComponentActivity() {
                     isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
                     isHomeScreen = { isHomeScreen(this@SettingsActivity) },
                     isUsageAccessGranted = { hasUsageAccess(this@SettingsActivity) },
+                    readNotices = { pendingNotices(this@SettingsActivity, DiagnosticLog.current) },
                     doNotDisturbActive = { sytApplication.doNotDisturb.read() },
                     chromeAddressBarRead = { sytApplication.chromeAddressBar.lastReadWorked },
                 )
@@ -235,18 +236,16 @@ private fun SettingsScreen(
             modifier = Modifier.safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (!viewModel.controlServiceEnabled) {
-                ControlServiceNotice(onOpenAppInfo, onOpenAccessibility)
-            }
-            if (!viewModel.ignoringBatteryOptimizations) {
-                BatteryOptimizationNotice(onRequestBatteryExclusion)
-            }
-            if (viewModel.hasUnseenCrash) {
-                Text(
-                    text = stringResource(R.string.settings_crash_notice),
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = viewModel::generateReport),
-                )
+            viewModel.notices.forEach { notice ->
+                when (notice) {
+                    Notice.ControlServiceOff -> ControlServiceNotice(onOpenAppInfo, onOpenAccessibility)
+                    Notice.BatteryOptimized -> BatteryOptimizationNotice(onRequestBatteryExclusion)
+                    Notice.Crash -> Text(
+                        text = stringResource(R.string.settings_crash_notice),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = viewModel::generateReport),
+                    )
+                }
             }
             Text(
                 text = stringResource(R.string.settings_title),

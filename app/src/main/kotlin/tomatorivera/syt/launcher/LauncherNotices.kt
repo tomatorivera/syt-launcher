@@ -1,6 +1,5 @@
 package tomatorivera.syt.launcher
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,21 +11,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
-/** Something the user has to attend to, shown on the home page until it is solved. */
-enum class LauncherNotice(@StringRes val text: Int) {
-    Crash(R.string.settings_crash_notice),
-    ControlServiceOff(R.string.settings_service_off),
-    BatteryOptimized(R.string.settings_battery_optimized),
-}
-
 /** The error color of a dark scheme: the notices sit on the dark veil whatever the system's theme. */
 private val NOTICE_COLOR = Color(0xFFFFB4AB)
 
 @Composable
-fun LauncherNotices(notices: List<LauncherNotice>, onOpen: (LauncherNotice) -> Unit) {
+fun LauncherNotices(notices: List<Notice>, onOpen: (Notice) -> Unit) {
     notices.forEach { notice ->
         Text(
-            text = stringResource(notice.text),
+            text = stringResource(
+                when (notice) {
+                    Notice.ControlServiceOff -> R.string.settings_service_off
+                    Notice.BatteryOptimized -> R.string.settings_battery_optimized
+                    Notice.Crash -> R.string.settings_crash_notice
+                },
+            ),
             color = NOTICE_COLOR,
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.fillMaxWidth().clickable { onOpen(notice) }.padding(horizontal = 24.dp, vertical = 12.dp),

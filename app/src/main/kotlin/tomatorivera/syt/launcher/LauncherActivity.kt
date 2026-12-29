@@ -2,7 +2,6 @@ package tomatorivera.syt.launcher
 
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -96,17 +95,17 @@ class LauncherActivity : ComponentActivity() {
         try {
             startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
-            DiagnosticLog.current.error(LogComponent.Launcher, "Could not open an Android settings screen", e)
+            DiagnosticLog.current.error(LogComponent.Launcher, "Could not open ${intent.action} ${intent.data}", e)
         }
     }
 
     private fun openUsageAccess() = openAndroidSetting(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
 
-    private fun openNotice(notice: LauncherNotice) {
+    private fun openNotice(notice: Notice) {
         when (notice) {
-            LauncherNotice.Crash -> openCrashReport()
-            LauncherNotice.ControlServiceOff -> openAndroidSetting(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            LauncherNotice.BatteryOptimized -> openAndroidSetting(batteryExclusionRequest(this))
+            Notice.Crash -> openCrashReport()
+            Notice.ControlServiceOff -> openAndroidSetting(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            Notice.BatteryOptimized -> openAndroidSetting(batteryExclusionRequest(this))
         }
     }
 
@@ -150,20 +149,10 @@ class LauncherActivity : ComponentActivity() {
 
     private fun openAppInfo(app: InstalledApp) {
         val uri = Uri.fromParts("package", app.packageName, null)
-        try {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: ActivityNotFoundException) {
-            DiagnosticLog.current.error(LogComponent.Launcher, "Could not open the app info of ${app.packageName}", e)
-        }
+        openAndroidSetting(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
     }
 
     // In its own task: in the launcher's, the home button would destroy it with whatever was being edited.
     private fun openSettings() =
         startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-}
-
-private fun pendingNotices(context: Context, log: DiagnosticLog) = buildList {
-    if (log.hasUnseenCrash) add(LauncherNotice.Crash)
-    if (!isControlServiceEnabled(context)) add(LauncherNotice.ControlServiceOff)
-    if (!isIgnoringBatteryOptimizations(context)) add(LauncherNotice.BatteryOptimized)
 }

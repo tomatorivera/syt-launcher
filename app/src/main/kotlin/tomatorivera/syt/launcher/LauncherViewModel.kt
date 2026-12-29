@@ -55,14 +55,14 @@ class LauncherViewModel(
     private val unlocks: Flow<Unit>,
     private val is24HourFormat: () -> Boolean,
     private val readUsage: () -> DayUsage?,
-    private val readNotices: () -> List<LauncherNotice>,
+    private val readNotices: () -> List<Notice>,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     /** Today's statistics; null until they are first read. */
     var statistics by mutableStateOf<Statistics?>(null)
         private set
 
-    var notices by mutableStateOf(emptyList<LauncherNotice>())
+    var notices by mutableStateOf(emptyList<Notice>())
         private set
 
     private var refreshing: Job? = null

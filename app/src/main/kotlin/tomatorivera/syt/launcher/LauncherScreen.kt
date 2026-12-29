@@ -54,7 +54,7 @@ fun LauncherScreen(
     onOpenAppInfo: (InstalledApp) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenUsageAccess: () -> Unit,
-    onOpenNotice: (LauncherNotice) -> Unit,
+    onOpenNotice: (Notice) -> Unit,
 ) {
     val pager = rememberPagerState { LauncherPage.entries.size }
     val scope = rememberCoroutineScope()
