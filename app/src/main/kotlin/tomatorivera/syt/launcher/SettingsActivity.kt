@@ -292,6 +292,7 @@ private fun SettingsScreen(
             RulesSection(rulesViewModel, onEditRule)
             ManualBlocksSection(manualBlocksViewModel, onEditManualBlock)
             ReasonPromptsSection(reasonPromptsViewModel, onPickReasonTargets)
+            HistorySection()
             Text(
                 text = stringResource(R.string.settings_diagnostics),
                 style = MaterialTheme.typography.titleMedium,

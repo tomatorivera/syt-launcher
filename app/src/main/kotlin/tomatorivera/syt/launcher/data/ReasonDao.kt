@@ -33,4 +33,8 @@ interface ReasonDao {
     /** The reasons whose date and time start with [datePrefix] (a date in ISO-8601), oldest first. */
     @Query("SELECT * FROM reasons WHERE at LIKE :datePrefix || '%' ORDER BY id")
     suspend fun reasonsStartingWith(datePrefix: String): List<ReasonEntity>
+
+    /** The reasons written from the date [from] up to before the date [until], both in ISO-8601, oldest first. */
+    @Query("SELECT * FROM reasons WHERE at >= :from AND at < :until ORDER BY id")
+    fun observeReasons(from: String, until: String): Flow<List<ReasonEntity>>
 }

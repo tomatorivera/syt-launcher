@@ -43,7 +43,11 @@ class ReasonRepository(private val dao: ReasonDao) {
 
     /** The reasons written on [date], for any target. */
     suspend fun reasonsOn(date: LocalDate): List<Reason> =
-        dao.reasonsStartingWith(date.toString()).map {
-            Reason(targetOf(it.kind, it.value), it.text, LocalDateTime.parse(it.at))
-        }
+        dao.reasonsStartingWith(date.toString()).map { it.toReason() }
+
+    /** The reasons written from [from] up to before [until], for any target, again after every new one. */
+    fun reasonsBetween(from: LocalDate, until: LocalDate): Flow<List<Reason>> =
+        dao.observeReasons(from.toString(), until.toString()).map { rows -> rows.map { it.toReason() } }
+
+    private fun ReasonEntity.toReason() = Reason(targetOf(kind, value), text, LocalDateTime.parse(at))
 }
