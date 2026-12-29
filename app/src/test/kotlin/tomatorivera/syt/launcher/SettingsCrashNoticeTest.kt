@@ -3,6 +3,7 @@ package tomatorivera.syt.launcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import org.junit.Rule
 import org.junit.Test
@@ -23,7 +24,7 @@ class SettingsCrashNoticeTest {
         DiagnosticLog.current.recordCrash(Thread.currentThread(), RuntimeException("boom"))
 
         ActivityScenario.launch(SettingsActivity::class.java).use {
-            compose.onNodeWithText(notice).assertIsDisplayed()
+            compose.onNodeWithText(notice).performScrollTo().assertIsDisplayed()
         }
     }
 
