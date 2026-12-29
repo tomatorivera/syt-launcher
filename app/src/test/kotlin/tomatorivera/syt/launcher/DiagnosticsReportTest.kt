@@ -254,6 +254,8 @@ class DiagnosticsReportTest {
                 generateReport()
                 compose.onNodeWithText("Compartir").performScrollTo().performClick()
                 compose.waitUntil(timeoutMillis = 5_000) { sharedIntent(scenario) != null }
+                // Taken off the queue, so the next round waits for its own share and not for this one.
+                scenario.onActivity { shadowOf(it).nextStartedActivity }
             }
         }
 
