@@ -125,6 +125,15 @@ class FilteredNotificationsTest {
     }
 
     @Test
+    fun oneWithNeitherTitleNorTextSaysSo() {
+        save("a", INSTAGRAM, "", "")
+
+        openList()
+
+        waitForText("Sin texto.")
+    }
+
+    @Test
     fun oneIsDiscarded() {
         save("a", INSTAGRAM, "Stays", "one", age = Duration.ofMinutes(1))
         save("b", INSTAGRAM, "Goes", "two")

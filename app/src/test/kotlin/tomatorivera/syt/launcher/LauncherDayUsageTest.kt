@@ -88,6 +88,8 @@ class LauncherDayUsageTest {
     private fun killTheProcess() {
         shadowOf(app).registeredReceivers.map { it.broadcastReceiver }
             .filter { it.javaClass.name.startsWith(DayUsageTracker::class.java.name) }
+            // Registered once per filter, and unregistering it drops both.
+            .distinct()
             .forEach(app::unregisterReceiver)
     }
 

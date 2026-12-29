@@ -33,6 +33,13 @@ import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.evaluate
 import tomatorivera.syt.launcher.rules.rulesWithEssentialTargets
 
+private val ESSENTIALS_CHANGES = setOf(
+    Intent.ACTION_USER_PRESENT,
+    Intent.ACTION_PACKAGE_ADDED,
+    Intent.ACTION_PACKAGE_REPLACED,
+    Intent.ACTION_PACKAGE_REMOVED,
+)
+
 /**
  * The control service: when an app comes to the foreground and it is blocked, it opens the block screen, and when it
  * is allowed but an entry into it needs a reason, the reason screen. The same for a site in Chrome, read from its
@@ -66,17 +73,18 @@ class ControlService : AccessibilityService() {
 
     private val essentialsChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action !in ESSENTIALS_CHANGES) return
             scope.launch { refreshEssentials() }
         }
     }
 
     private val screenChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF) {
-                reasons.onLeft()
-            } else if (!getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> reasons.onLeft()
                 // Coming back doesn't always announce a window: the app may have been there all along.
-                reevaluateForeground()
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT ->
+                    if (!getSystemService(KeyguardManager::class.java).isKeyguardLocked) reevaluateForeground()
             }
         }
     }
@@ -147,7 +155,7 @@ class ControlService : AccessibilityService() {
     }
 
     private fun registerEssentialsReceivers() {
-        registerReceiver(essentialsChanged, IntentFilter(Intent.ACTION_USER_PRESENT), RECEIVER_NOT_EXPORTED)
+        registerForUnlock(essentialsChanged)
         val packages = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REPLACED)
@@ -161,9 +169,9 @@ class ControlService : AccessibilityService() {
         val screen = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
-            addAction(Intent.ACTION_USER_PRESENT)
         }
         registerReceiver(screenChanged, screen, RECEIVER_NOT_EXPORTED)
+        registerForUnlock(screenChanged)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
