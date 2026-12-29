@@ -3,6 +3,7 @@ package tomatorivera.syt.launcher
 import android.content.Intent
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -23,6 +24,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.RETENTION_DAY_OPTIONS
@@ -36,7 +38,16 @@ import tomatorivera.syt.launcher.ui.rememberTimeFormatter
 @Composable
 fun SettingsRow(@DrawableRes icon: Int, title: String, value: String?, onClick: () -> Unit) {
     ItemRow(title = title, onClick = onClick, minHeight = 56.dp, leading = { SytIcon(icon) }) {
-        value?.let { Text(it, color = SytColors.Tertiary, style = SytType.Secondary) }
+        // Bounded, so that with a large font a long value doesn't squeeze the title.
+        value?.let {
+            Text(
+                it,
+                Modifier.widthIn(max = 130.dp),
+                color = SytColors.Tertiary,
+                style = SytType.Secondary,
+                textAlign = TextAlign.End,
+            )
+        }
     }
 }
 

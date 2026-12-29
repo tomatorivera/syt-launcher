@@ -196,15 +196,19 @@ private fun BlocksInProgress(viewModel: ManualBlocksViewModel, changes: ChangesV
     if (loaded.isEmpty()) Hint(stringResource(R.string.settings_manual_blocks_empty))
     loaded.forEach { block ->
         val window = windows.firstOrNull { it.isOpenAt(now) && it.revert == DeleteManualBlock(block.id) }
+        // The buttons go under the text, which keeps the whole width with a large font.
         ItemRow(
             title = block.targets.map { resources.targetText(it, viewModel.labels) }.sorted().joinToString(),
-            details = { Hint(untilText(block.end, viewModel.isToday(block.end), resources, time)) },
-        ) {
-            window?.let {
-                TextButton(onClick = { changes.undo(it) }) { Text(stringResource(R.string.settings_cancel_manual_block)) }
-            }
-            TextButton(onClick = { onExtend(block.id) }) { Text(stringResource(R.string.settings_extend_manual_block)) }
-        }
+            details = {
+                Hint(untilText(block.end, viewModel.isToday(block.end), resources, time))
+                Row {
+                    window?.let {
+                        TextButton(onClick = { changes.undo(it) }) { Text(stringResource(R.string.settings_cancel_manual_block)) }
+                    }
+                    TextButton(onClick = { onExtend(block.id) }) { Text(stringResource(R.string.settings_extend_manual_block)) }
+                }
+            },
+        )
     }
 }
 
