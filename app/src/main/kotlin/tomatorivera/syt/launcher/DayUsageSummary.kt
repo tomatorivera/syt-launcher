@@ -12,16 +12,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import tomatorivera.syt.launcher.rules.DayUsage
 
-/** Today's unlocks and screen time. */
+/** Today's unlocks and usage time. */
 @Composable
 fun DayUsageSummary(usage: DayUsage) {
     val style = MaterialTheme.typography.bodyLarge
     Column(Modifier.padding(horizontal = 24.dp)) {
         Text(
             text = stringResource(
-                R.string.launcher_screen_time,
-                usage.screenTime.toHours().toInt(),
-                usage.screenTime.toMinutesPart(),
+                R.string.launcher_usage_time,
+                usage.usageTime.toHours().toInt(),
+                usage.usageTime.toMinutesPart(),
             ),
             color = Color.White,
             style = style,

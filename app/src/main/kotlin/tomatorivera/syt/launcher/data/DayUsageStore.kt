@@ -18,7 +18,7 @@ class DayUsageStore(context: Context) {
         val day = preferences.getString(DAY, null) ?: return null
         return DayUsage(
             LocalDate.parse(day),
-            Duration.ofMillis(preferences.getLong(SCREEN_TIME_MILLIS, 0)),
+            Duration.ofMillis(preferences.getLong(USAGE_TIME_MILLIS, 0)),
             preferences.getInt(UNLOCKS, 0),
         )
     }
@@ -26,14 +26,14 @@ class DayUsageStore(context: Context) {
     fun write(usage: DayUsage) {
         preferences.edit {
             putString(DAY, usage.day.toString())
-            putLong(SCREEN_TIME_MILLIS, usage.screenTime.toMillis())
+            putLong(USAGE_TIME_MILLIS, usage.usageTime.toMillis())
             putInt(UNLOCKS, usage.unlocks)
         }
     }
 
     private companion object {
         const val DAY = "day"
-        const val SCREEN_TIME_MILLIS = "screen_time_millis"
+        const val USAGE_TIME_MILLIS = "usage_time_millis"
         const val UNLOCKS = "unlocks"
     }
 }
