@@ -14,6 +14,9 @@ sealed interface UsageEvent {
     /** An activity left the foreground. */
     data class Paused(override val at: Instant, val packageName: String, val activity: String) : UsageEvent
 
+    /** An activity is no longer visible. It normally follows the [Paused] of the same activity. */
+    data class Stopped(override val at: Instant, val packageName: String, val activity: String) : UsageEvent
+
     data class ScreenOn(override val at: Instant) : UsageEvent
 
     data class ScreenOff(override val at: Instant) : UsageEvent
@@ -27,6 +30,9 @@ data class DayUsage(val screenTime: Duration, val unlocks: Int)
 /** Local midnight of the day of [now], where the statistics start (RF-11). */
 fun startOfDay(now: ZonedDateTime): Instant = now.toLocalDate().atStartOfDay(now.zone).toInstant()
 
+/** From when the events are needed: a day before midnight, to see what was already open at midnight. */
+fun usageEventsStart(now: ZonedDateTime): Instant = startOfDay(now).minus(Duration.ofDays(1))
+
 /**
  * The time with an app in the foreground and the screen on, and the unlocks, from local midnight to [now].
  * The [events] may start before midnight, so that an app opened the day before counts from midnight.
@@ -36,6 +42,8 @@ fun dayUsage(events: List<UsageEvent>, now: ZonedDateTime, excludedPackage: Stri
     val midnight = startOfDay(now)
     val until = now.toInstant()
     val foreground = mutableSetOf<Pair<String, String>>()
+    // Paused and still to be stopped: that stop is late news, and may arrive after another screen of the same class.
+    val stopPending = mutableSetOf<Pair<String, String>>()
     var screenOn = true
     var usingSince: Instant? = null
     var screenTime = Duration.ZERO
@@ -52,7 +60,15 @@ fun dayUsage(events: List<UsageEvent>, now: ZonedDateTime, excludedPackage: Stri
         when (event) {
             is UsageEvent.Resumed ->
                 if (event.packageName != excludedPackage) foreground += event.packageName to event.activity
-            is UsageEvent.Paused -> foreground -= event.packageName to event.activity
+            is UsageEvent.Paused -> {
+                val screen = event.packageName to event.activity
+                foreground -= screen
+                stopPending += screen
+            }
+            is UsageEvent.Stopped -> {
+                val screen = event.packageName to event.activity
+                if (!stopPending.remove(screen)) foreground -= screen
+            }
             is UsageEvent.ScreenOn -> screenOn = true
             is UsageEvent.ScreenOff -> {
                 screenOn = false

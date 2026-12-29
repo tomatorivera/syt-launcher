@@ -8,13 +8,12 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Process
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 import java.time.ZonedDateTime
 import tomatorivera.syt.launcher.rules.DayUsage
 import tomatorivera.syt.launcher.rules.UsageEvent
 import tomatorivera.syt.launcher.rules.dayUsage
-import tomatorivera.syt.launcher.rules.startOfDay
+import tomatorivera.syt.launcher.rules.usageEventsStart
 
 /** Whether the user has given syt access to the usage of the phone, in Android's settings. */
 fun hasUsageAccess(context: Context): Boolean {
@@ -32,8 +31,7 @@ class DayUsageReader(private val context: Context, private val clock: Clock) {
     fun read(): DayUsage? {
         if (!hasUsageAccess(context)) return null
         val now = ZonedDateTime.now(clock)
-        // From a day before midnight, to see what was already open at midnight.
-        val begin = startOfDay(now).minus(Duration.ofDays(1))
+        val begin = usageEventsStart(now)
         val manager = context.getSystemService(UsageStatsManager::class.java)
         val recorded = manager.queryEvents(begin.toEpochMilli(), now.toInstant().toEpochMilli())
         val events = mutableListOf<UsageEvent>()
@@ -48,8 +46,8 @@ class DayUsageReader(private val context: Context, private val clock: Clock) {
         val at = Instant.ofEpochMilli(event.timeStamp)
         return when (event.eventType) {
             UsageEvents.Event.ACTIVITY_RESUMED -> UsageEvent.Resumed(at, event.packageName, event.className.orEmpty())
-            UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED ->
-                UsageEvent.Paused(at, event.packageName, event.className.orEmpty())
+            UsageEvents.Event.ACTIVITY_PAUSED -> UsageEvent.Paused(at, event.packageName, event.className.orEmpty())
+            UsageEvents.Event.ACTIVITY_STOPPED -> UsageEvent.Stopped(at, event.packageName, event.className.orEmpty())
             UsageEvents.Event.SCREEN_INTERACTIVE -> UsageEvent.ScreenOn(at)
             // A shutdown ends whatever was on screen, like the screen going off.
             UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.DEVICE_SHUTDOWN -> UsageEvent.ScreenOff(at)

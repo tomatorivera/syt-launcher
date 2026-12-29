@@ -58,6 +58,18 @@ class DayUsageTest {
         assertEquals(30, minutes(*events))
     }
 
+    private fun stopped(time: String, app: String = "a") = UsageEvent.Stopped(at(time), app, "$app.Main")
+
+    @Test
+    fun `the late stop of a screen does not close the next one of the same class`() {
+        assertEquals(30, minutes(resumed("08:00"), paused("08:10"), resumed("08:10"), stopped("08:11"), paused("08:30")))
+    }
+
+    @Test
+    fun `a stop closes a screen whose pause never arrived`() {
+        assertEquals(10, minutes(resumed("08:00"), stopped("08:10")))
+    }
+
     @Test
     fun `the screen going off ends the interval even without a pause`() {
         assertEquals(10, minutes(resumed("08:00"), UsageEvent.ScreenOff(at("08:10")), UsageEvent.ScreenOn(at("09:00"))))
@@ -77,6 +89,11 @@ class DayUsageTest {
     @Test
     fun `the launcher does not count`() {
         assertEquals(10, minutes(resumed("08:00", "syt"), paused("09:00", "syt"), resumed("09:00"), paused("09:10")))
+    }
+
+    @Test
+    fun `the events are needed from a day before midnight`() {
+        assertEquals(at("00:00", "2026-12-14"), usageEventsStart(now))
     }
 
     @Test
