@@ -134,6 +134,11 @@
     <string name="settings_favorite_down_of">Bajar %1$s</string>
     <string name="launcher_app_blocked">Bloqueada</string>
     <string name="settings_wallpaper">Fondo de pantalla</string>
+    <string name="settings_wallpaper_system">Fondo del sistema.</string>
+    <string name="settings_wallpaper_own">Imagen propia.</string>
+    <string name="settings_wallpaper_choose">Elegir imagen</string>
+    <string name="settings_wallpaper_use_system">Usar el fondo del sistema</string>
+    <string name="settings_wallpaper_failed">No se pudo usar esa imagen. Queda el fondo anterior.</string>
     <string name="settings_wallpaper_veil">Velo oscuro: %1$d %%</string>
     <string name="settings_wallpaper_veil_description">Velo oscuro</string>
 </resources>

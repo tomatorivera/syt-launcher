@@ -41,7 +41,10 @@ open class SytApplication : Application() {
 
     val favoriteRepository: FavoriteRepository by lazy { FavoriteRepository(database.favoriteDao()) }
 
-    val wallpaperStore: WallpaperStore by lazy { WallpaperStore(getSharedPreferences("wallpaper", MODE_PRIVATE)) }
+    val wallpaperStore: WallpaperStore by lazy {
+        val preferences = getSharedPreferences("wallpaper", MODE_PRIVATE)
+        WallpaperStore(File(filesDir, "wallpaper.jpg"), preferences, contentResolver, DiagnosticLog.current)
+    }
 
     /** What the engine evaluates: the rules and the manual blocks, again after every change to either. */
     val restrictions: Flow<Restrictions> by lazy {

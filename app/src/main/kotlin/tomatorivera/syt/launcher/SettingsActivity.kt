@@ -110,7 +110,7 @@ class SettingsActivity : ComponentActivity() {
 
     private val wallpaperViewModel: WallpaperViewModel by viewModels {
         viewModelFactory {
-            initializer { WallpaperViewModel(sytApplication.wallpaperStore) }
+            initializer { WallpaperViewModel(sytApplication.wallpaperStore, DiagnosticLog.current) }
         }
     }
 
