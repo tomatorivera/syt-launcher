@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import android.content.ClipboardManager
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -100,6 +101,26 @@ class ReasonScreenTest {
             assertTrue(log.contains("Reason accepted for com.instagram.android (${REASON.length} characters)"))
             assertFalse(log.contains(REASON))
         }
+    }
+
+    @Test
+    fun theReportNeverHasTheTextOfAReason() {
+        open().use { scenario ->
+            write(REASON)
+            compose.onNodeWithText("Entrar").performScrollTo().performClick()
+            compose.waitUntil(WAIT_MS) { isFinishing(scenario) }
+        }
+
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            compose.onNodeWithText("Generar reporte").performScrollTo().performClick()
+            compose.waitUntil(WAIT_MS) { nodes("Copiar").isNotEmpty() }
+            compose.onNodeWithText("Copiar").performScrollTo().performClick()
+        }
+
+        val report = requireNotNull(app.getSystemService(ClipboardManager::class.java).primaryClip).getItemAt(0).text.toString()
+        assertTrue(report.contains("Objetivos con pedido de razón: 0"))
+        assertTrue(report.contains("Reason accepted for com.instagram.android"))
+        assertFalse(report.contains(REASON))
     }
 
     @Test
