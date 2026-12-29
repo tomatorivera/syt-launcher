@@ -25,7 +25,7 @@ class TestSytApplication : SytApplication() {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         super.onCreate()
         // The tests open Settings to look at it; the ones of the wizard forget this first.
-        markPermissionWizardOffered(this)
+        permissionWizardStore.markOffered()
     }
 
     // Robolectric's synthetic nodes are not sealed, so the platform's search by view id can't run on them.

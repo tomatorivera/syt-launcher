@@ -2,6 +2,7 @@ package tomatorivera.syt.launcher
 
 import android.app.role.RoleManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import android.provider.Settings
@@ -166,6 +167,47 @@ class DiagnosticsTest {
             compose.onNodeWithText("Sitio: youtube.com").assertExists()
             compose.onNodeWithText("Motivo: Bloqueo manual").assertExists()
             compose.onNodeWithText("X").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun aRuleOnEssentialAppsOnlyIsListedSayingThatItBlocksNothing() {
+        runBlocking { app.ruleRepository.save(blockRule("Self", 9, 17, Target.App(app.packageName))) }
+
+        diagnostics {
+            waitFor("Self")
+            compose.onNodeWithText("No bloquea: sus objetivos son apps esenciales.").assertExists()
+            compose.onNodeWithText("Ninguna regla está bloqueando ahora.").assertDoesNotExist()
+            compose.onNodeWithText("No hay nada bloqueado ahora.").assertExists()
+        }
+    }
+
+    @Test
+    fun aFailureReadingTheBlocksIsShownInsteadOfTheOldOnes() {
+        runBlocking { app.ruleRepository.save(blockRule("Work", 9, 17, Target.App("com.instagram.android"))) }
+
+        diagnostics {
+            waitFor("Work")
+
+            moveToState(Lifecycle.State.STARTED)
+            app.openOrCreateDatabase("syt.db", Context.MODE_PRIVATE, null).use { it.execSQL("DROP TABLE manual_blocks") }
+            moveToState(Lifecycle.State.RESUMED)
+
+            waitFor("No se pudieron leer los bloqueos. El detalle está en el log.")
+            compose.onNodeWithText("Work").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun theServiceConnectingWithTheScreenInFrontMakesAccessibilityActive() {
+        enableAccessibility(true)
+
+        diagnostics {
+            waitForState(SystemPermission.Accessibility, "Otorgado, sin conectar")
+
+            Robolectric.setupService(ControlService::class.java).onServiceConnected()
+
+            waitForState(SystemPermission.Accessibility, "Activo")
         }
     }
 

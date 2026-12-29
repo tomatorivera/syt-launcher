@@ -80,7 +80,15 @@ fun DiagnosticsScreen(
                     OutlinedButton(onClick = onOpenWizard) { Text(stringResource(R.string.diagnostics_open_wizard)) }
                 }
             }
-            item { Section { viewModel.current?.let { Blocks(it) } } }
+            item {
+                Section {
+                    viewModel.current?.let { Blocks(it) }
+                    if (viewModel.currentFailed) {
+                        SectionTitle(R.string.diagnostics_blocks)
+                        Text(stringResource(R.string.diagnostics_blocks_failed), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
             item { Section { ReportControls(reportViewModel, onCleared = viewModel::refresh) } }
             if (report != null) {
                 item {
@@ -145,10 +153,13 @@ private fun Blocks(current: CurrentBlocks) {
     val resources = LocalResources.current
     SectionTitle(R.string.diagnostics_rules)
     if (current.rules.isEmpty()) Text(stringResource(R.string.diagnostics_rules_empty))
-    current.rules.forEach { rule ->
+    current.rules.forEach { (rule, onlyEssentialTargets) ->
         Column {
             Text(rule.name)
             Text(stringResource(rule.type.label), style = MaterialTheme.typography.bodySmall)
+            if (onlyEssentialTargets) {
+                Text(stringResource(R.string.diagnostics_rule_only_essentials), style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
     SectionTitle(R.string.diagnostics_blocks)

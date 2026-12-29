@@ -81,6 +81,12 @@ class DiagnosticsActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { reportViewModel.shareRequests.collect(::startShare) }
         }
+        // The service can connect after the screen is already showing it as not connected.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                sytApplication.controlServiceChanges.collect { viewModel.refresh() }
+            }
+        }
         setContent {
             SytTheme {
                 DiagnosticsScreen(

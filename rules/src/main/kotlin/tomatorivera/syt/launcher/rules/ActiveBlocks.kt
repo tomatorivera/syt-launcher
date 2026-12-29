@@ -23,8 +23,30 @@ fun activeBlocks(
     }
 }
 
-/** The rules that are behind some of the [blocks], in the order of the rules. */
-fun rulesBehind(restrictions: Restrictions, blocks: List<ActiveBlock>): List<Rule> {
-    val ids = blocks.flatMap { it.causes }.filterIsInstance<BlockCause.OfRule>().map { it.ruleId }.toSet()
-    return restrictions.rules.filter { it.id in ids }
+/** A rule that applies right now. [onlyEssentialTargets] ones block nothing, since essential apps can't be blocked. */
+data class ActiveRule(val rule: Rule, val onlyEssentialTargets: Boolean)
+
+/**
+ * The rules behind some of the [blocks], and the ones that would block now if their targets weren't all essential, in
+ * the order of the rules.
+ */
+fun activeRules(
+    restrictions: Restrictions,
+    blocks: List<ActiveBlock>,
+    now: LocalDateTime,
+    essentials: Set<Target> = emptySet(),
+    doNotDisturb: Boolean = false,
+): List<ActiveRule> {
+    val blocking = blocks.flatMap { it.causes }.ruleIds()
+    return restrictions.rules.mapNotNull { rule ->
+        val wouldBlockEssentials = rule.targets.all { it in essentials } &&
+            rule.targets.any { rule.id in causesAt(restrictions, it, now, doNotDisturb).ruleIds() }
+        when {
+            rule.id in blocking -> ActiveRule(rule, onlyEssentialTargets = false)
+            wouldBlockEssentials -> ActiveRule(rule, onlyEssentialTargets = true)
+            else -> null
+        }
+    }
 }
+
+private fun List<BlockCause>.ruleIds(): Set<Long> = filterIsInstance<BlockCause.OfRule>().map { it.ruleId }.toSet()

@@ -39,7 +39,7 @@ class ActiveBlocksTest {
             ),
             blocks,
         )
-        assertEquals(listOf("Work", "Evenings"), rulesBehind(restrictions, blocks).map { it.name })
+        assertEquals(listOf("Work", "Evenings"), activeRules(restrictions, blocks, now).map { it.rule.name })
     }
 
     @Test
@@ -54,5 +54,23 @@ class ActiveBlocksTest {
 
         assertEquals(emptyList<ActiveBlock>(), activeBlocks(restrictions, now, essentials = setOf(x)))
         assertEquals(listOf(youtube), activeBlocks(restrictions, now, setOf(x), doNotDisturb = true).map { it.target })
+    }
+
+    @Test
+    fun aRuleInForceOnEssentialsOnlyIsActiveButBlocksNothing() {
+        val restrictions = Restrictions(
+            listOf(
+                BlockDuringRule(1, "Essential", true, setOf(x), listOf(slot(9, 17))),
+                BlockDuringRule(2, "Later", true, setOf(x), listOf(slot(22, 23))),
+                BlockDuringRule(3, "Mixed", true, setOf(x, instagram), listOf(slot(9, 17))),
+                DoNotDisturbRule(4, "Quiet", true, setOf(x)),
+            ),
+        )
+        fun active(doNotDisturb: Boolean) =
+            activeRules(restrictions, activeBlocks(restrictions, now, setOf(x), doNotDisturb), now, setOf(x), doNotDisturb)
+                .map { it.rule.name to it.onlyEssentialTargets }
+
+        assertEquals(listOf("Essential" to true, "Mixed" to false), active(doNotDisturb = false))
+        assertEquals(listOf("Essential" to true, "Mixed" to false, "Quiet" to true), active(doNotDisturb = true))
     }
 }

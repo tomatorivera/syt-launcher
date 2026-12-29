@@ -26,24 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 
-private const val PREFERENCES = "permission_wizard"
-private const val KEY_OFFERED = "offered"
-
-/** Remembers that the wizard was offered, so it doesn't come up by itself again. */
-fun markPermissionWizardOffered(context: Context) {
-    context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit { putBoolean(KEY_OFFERED, true) }
-}
-
-/** Whether to bring up the wizard: only the first time it is asked, and only if some permission is missing. */
-fun takePermissionWizardOffer(context: Context): Boolean {
-    if (context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean(KEY_OFFERED, false)) return false
-    markPermissionWizardOffered(context)
-    return missingPermissions(context).isNotEmpty()
-}
-
-private fun missingPermissions(context: Context): List<SystemPermission> =
+fun missingPermissions(context: Context): List<SystemPermission> =
     permissionStatuses(context).filter { it.state == PermissionState.Missing }.map { it.permission }
 
 /** Goes through the missing permissions one at a time. Each step can be skipped, and is left once it is granted. */

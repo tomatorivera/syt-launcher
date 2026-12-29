@@ -23,14 +23,14 @@ import tomatorivera.syt.launcher.diagnostics.LogLevel
 import tomatorivera.syt.launcher.diagnostics.latestEntries
 import tomatorivera.syt.launcher.diagnostics.parseLog
 import tomatorivera.syt.launcher.rules.ActiveBlock
+import tomatorivera.syt.launcher.rules.ActiveRule
 import tomatorivera.syt.launcher.rules.Restrictions
-import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.activeBlocks
-import tomatorivera.syt.launcher.rules.rulesBehind
+import tomatorivera.syt.launcher.rules.activeRules
 
 /** What is blocked at one moment, with the rules behind it and the names of the apps. */
-data class CurrentBlocks(val rules: List<Rule>, val blocks: List<ActiveBlock>, val labels: Map<String, String>)
+data class CurrentBlocks(val rules: List<ActiveRule>, val blocks: List<ActiveBlock>, val labels: Map<String, String>)
 
 /** State of the Diagnostics screen, read again each time it comes back to the foreground. All reading is off main. */
 class DiagnosticsViewModel(
@@ -48,6 +48,10 @@ class DiagnosticsViewModel(
 
     /** Null until the first read. */
     var current by mutableStateOf<CurrentBlocks?>(null)
+        private set
+
+    /** Whether the last read of the current blocks failed, in which case there is nothing to show of them. */
+    var currentFailed by mutableStateOf(false)
         private set
 
     private var entries = emptyList<LogEntry>()
@@ -93,7 +97,10 @@ class DiagnosticsViewModel(
             filterLog()
             try {
                 current = withContext(ioDispatcher) { readCurrentBlocks() }
+                currentFailed = false
             } catch (e: SQLiteException) {
+                current = null
+                currentFailed = true
                 DiagnosticLog.current.error(LogComponent.Database, "Could not read the current blocks", e)
             }
         }
@@ -101,8 +108,11 @@ class DiagnosticsViewModel(
 
     private suspend fun readCurrentBlocks(): CurrentBlocks {
         val restrictions = restrictionsFlow.first()
-        val blocks = activeBlocks(restrictions, LocalDateTime.now(clock), readEssentials(), doNotDisturbActive())
+        val now = LocalDateTime.now(clock)
+        val essentials = readEssentials()
+        val doNotDisturb = doNotDisturbActive()
+        val blocks = activeBlocks(restrictions, now, essentials, doNotDisturb)
         val labels = installedApps.list().associate { it.packageName to it.label }
-        return CurrentBlocks(rulesBehind(restrictions, blocks), blocks, labels)
+        return CurrentBlocks(activeRules(restrictions, blocks, now, essentials, doNotDisturb), blocks, labels)
     }
 }

@@ -164,6 +164,8 @@
     <string name="settings_battery_optimized">Android puede detener el control para ahorrar batería.</string>
     <string name="settings_battery_hint">Si SaveYourTime L no queda fuera de la optimización de batería, Android puede dejar de avisarle cuándo empieza un bloqueo.</string>
     <string name="settings_battery_request">Excluir de la optimización</string>
+    <string name="diagnostics_rule_only_essentials">No bloquea: sus objetivos son apps esenciales.</string>
+    <string name="diagnostics_blocks_failed">No se pudieron leer los bloqueos. El detalle está en el log.</string>
     <string name="settings_open_failed">No se pudo abrir esa pantalla de Android.</string>
     <string name="launcher_open_settings">Abrir configuración</string>
     <string name="settings_home_screen">Pantalla de inicio</string>

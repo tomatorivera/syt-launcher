@@ -39,9 +39,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.DeleteManualBlock
@@ -54,7 +54,6 @@ class SettingsActivity : ComponentActivity() {
     // Read again each time Settings comes back to the foreground.
     private var notices by mutableStateOf(emptyList<Notice>())
     private var homeScreen by mutableStateOf(false)
-
 
     private val rulesViewModel: RulesViewModel by viewModels {
         viewModelFactory {
@@ -121,7 +120,7 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (takePermissionWizardOffer(this)) startActivity(Intent(this, PermissionWizardActivity::class.java))
+        offerPermissionWizard()
         setContent {
             SytTheme {
                 SettingsScreen(
@@ -142,6 +141,14 @@ class SettingsActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    // By itself only the first time Settings is opened, and only if some permission is missing.
+    private fun offerPermissionWizard() {
+        val store = sytApplication.permissionWizardStore
+        if (store.wasOffered) return
+        store.markOffered()
+        if (missingPermissions(this).isNotEmpty()) startActivity(Intent(this, PermissionWizardActivity::class.java))
     }
 
     override fun onResume() {
