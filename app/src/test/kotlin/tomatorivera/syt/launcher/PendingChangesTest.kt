@@ -31,7 +31,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
+import tomatorivera.syt.launcher.data.PendingChangeEntity
 import tomatorivera.syt.launcher.data.SytDatabase
+import tomatorivera.syt.launcher.data.UndoWindowEntity
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.Access
 import tomatorivera.syt.launcher.rules.BlockDuringRule
@@ -48,6 +50,7 @@ import tomatorivera.syt.launcher.rules.ScheduledSlot
 import tomatorivera.syt.launcher.rules.SetRuleActive
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.TimeSlot
+import tomatorivera.syt.launcher.rules.UndoWindow
 import tomatorivera.syt.launcher.rules.evaluate
 
 private const val WAIT_MS = 10_000L
@@ -268,6 +271,32 @@ class ConfigChangesTest {
 
         assertEquals(false, DiagnosticLog.current.readAll().contains("Applied pending change"))
         assertEquals(1, rules().size)
+    }
+
+    @Test
+    fun aStoredChangeThatCannotBeReadIsIgnoredAndTheRestGoesOn() {
+        submit(DeleteRule(storeRule()))
+        val database = SytDatabase.open(app)
+        runBlocking {
+            // A newer format, a cut row and a date that isn't one.
+            listOf("2|delete_rule|1", "1|save_rule", "1|extend_manual_block|1|soon").forEach {
+                database.changeDao().insertPending(PendingChangeEntity(0, it, 0, 0))
+                database.changeDao().insertUndoWindow(UndoWindowEntity(0, it, it, Long.MAX_VALUE))
+            }
+        }
+        database.close()
+        passTheWait()
+
+        runBlocking { app.alarmScheduler.reschedule(RescheduleReason.AlarmFired) }
+
+        assertEquals(emptyList<DomainRule>(), rules())
+        assertEquals(emptyList<PendingChange>(), pending())
+        assertEquals(emptyList<UndoWindow>(), runBlocking { app.configChanges.undoWindows.first() })
+        assertEquals(ChangeResult.Undoable(app.clock.instant() + Duration.ofMinutes(10)), submit(SaveRule(allDay())))
+        val log = DiagnosticLog.current.readAll()
+        assertEquals(true, log.contains("Ignored pending change"))
+        assertEquals(true, log.contains("Ignored undo window"))
+        assertEquals(true, log.contains("because the alarm fired"))
     }
 
     /** Makes the database refuse [event], so the transaction it is part of is rolled back. */

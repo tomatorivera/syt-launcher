@@ -93,10 +93,10 @@ class ConfigChanges(
     private val lock = Mutex()
 
     /** The changes waiting, the first to apply first. */
-    val pending: Flow<List<PendingChange>> by lazy { changeDao.observePending().map { rows -> rows.map(::toPendingChange) } }
+    val pending: Flow<List<PendingChange>> by lazy { changeDao.observePending().map { rows -> rows.mapNotNull(::toPendingChange) } }
 
     /** The tightening changes whose window hasn't been cleaned up; whether it is still open depends on the time. */
-    val undoWindows: Flow<List<UndoWindow>> by lazy { changeDao.observeUndoWindows().map { rows -> rows.map(::toUndoWindow) } }
+    val undoWindows: Flow<List<UndoWindow>> by lazy { changeDao.observeUndoWindows().map { rows -> rows.mapNotNull(::toUndoWindow) } }
 
     /** What a transaction did, to be logged once it is committed. */
     private data class Outcome(val result: ChangeResult, val message: String, val isRejection: Boolean = false)
@@ -198,10 +198,10 @@ class ConfigChanges(
     suspend fun cancel(id: Long) = withContext(CHANGE_CONTEXT) {
         lock.withLock {
             database.withTransaction {
-                val row = changeDao.pending().firstOrNull { it.id == id } ?: return@withTransaction
+                val change = storedPending().firstOrNull { it.id == id } ?: return@withTransaction null
                 changeDao.deletePending(id)
-                log.info(LogComponent.Rules, "Cancelled pending change $id (${describe(toPendingChange(row).request)})")
-            }
+                change
+            }?.let { log.info(LogComponent.Rules, "Cancelled pending change $id (${describe(it.request)})") }
         }
         onChanged(RescheduleReason.PendingChangesUpdated)
     }
@@ -246,11 +246,11 @@ class ConfigChanges(
         minReasonLength = reasons.currentMinLength(),
     )
 
-    private suspend fun storedPending(): List<PendingChange> = changeDao.pending().map(::toPendingChange)
+    private suspend fun storedPending(): List<PendingChange> = changeDao.pending().mapNotNull(::toPendingChange)
 
     private suspend fun openUndoWindows(): List<UndoWindow> = storedUndoWindows().filter { it.isOpenAt(clock.instant()) }
 
-    private suspend fun storedUndoWindows(): List<UndoWindow> = changeDao.undoWindows().map(::toUndoWindow)
+    private suspend fun storedUndoWindows(): List<UndoWindow> = changeDao.undoWindows().mapNotNull(::toUndoWindow)
 
     /** Stores what [operation] does and returns the id of what it created, if it created something. */
     private suspend fun write(operation: Operation): Long? {
@@ -270,19 +270,36 @@ class ConfigChanges(
         return null
     }
 
-    private fun toUndoWindow(row: UndoWindowEntity) = UndoWindow(
-        row.id,
-        OperationCodec.decodeRequest(row.request),
-        OperationCodec.decode(row.revert),
-        Instant.ofEpochMilli(row.expiresAt),
-    )
+    private fun toUndoWindow(row: UndoWindowEntity): UndoWindow? = readable("undo window ${row.id}") {
+        UndoWindow(
+            row.id,
+            OperationCodec.decodeRequest(row.request),
+            OperationCodec.decode(row.revert),
+            Instant.ofEpochMilli(row.expiresAt),
+        )
+    }
 
-    private fun toPendingChange(row: PendingChangeEntity) = PendingChange(
-        row.id,
-        OperationCodec.decodeRequest(row.operation),
-        Instant.ofEpochMilli(row.requestedAt),
-        Instant.ofEpochMilli(row.dueAt),
-    )
+    private fun toPendingChange(row: PendingChangeEntity): PendingChange? = readable("pending change ${row.id}") {
+        PendingChange(
+            row.id,
+            OperationCodec.decodeRequest(row.operation),
+            Instant.ofEpochMilli(row.requestedAt),
+            Instant.ofEpochMilli(row.dueAt),
+        )
+    }
+
+    /**
+     * A row that can't be read is as if it weren't there, so the others go on working. That never loosens: its change
+     * is not applied or undone.
+     */
+    private fun <T> readable(what: String, read: () -> T): T? =
+        try {
+            read()
+        } catch (e: RuntimeException) {
+            // Whatever the parsing of a damaged row throws.
+            log.error(LogComponent.Database, "Ignored $what, which can't be read", e)
+            null
+        }
 
     private fun local(instant: Instant): LocalDateTime = LocalDateTime.ofInstant(instant, clock.zone)
 
