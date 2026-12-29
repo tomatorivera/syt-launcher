@@ -4,8 +4,10 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.Settings
 import android.text.format.DateFormat
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
@@ -34,6 +36,7 @@ class LauncherActivity : ComponentActivity() {
                 val app = sytApplication
                 LauncherViewModel(
                     apps = app.appListCache.apps,
+                    favoriteRepository = app.favoriteRepository,
                     ownPackage = app.packageName,
                     clock = app.clock,
                     minuteTicks = app.minuteTicks(),
@@ -54,7 +57,13 @@ class LauncherActivity : ComponentActivity() {
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.observe() } }
         setContent {
             SytTheme {
-                LauncherScreen(viewModel, homeRequests, onOpenApp = ::openApp, onOpenSettings = ::openSettings)
+                LauncherScreen(
+                    viewModel,
+                    homeRequests,
+                    onOpenApp = ::openApp,
+                    onOpenAppInfo = ::openAppInfo,
+                    onOpenSettings = ::openSettings,
+                )
             }
         }
         logFirstFrame("created", startedAt)
@@ -95,6 +104,15 @@ class LauncherActivity : ComponentActivity() {
             DiagnosticLog.current.error(LogComponent.Launcher, "Could not open ${app.packageName}", e)
         } catch (e: SecurityException) {
             DiagnosticLog.current.error(LogComponent.Launcher, "Not allowed to open ${app.packageName}", e)
+        }
+    }
+
+    private fun openAppInfo(app: InstalledApp) {
+        val uri = Uri.fromParts("package", app.packageName, null)
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            DiagnosticLog.current.error(LogComponent.Launcher, "Could not open the app info of ${app.packageName}", e)
         }
     }
 

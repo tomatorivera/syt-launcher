@@ -93,6 +93,20 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migratingFrom4To5KeepsTheDataAndAddsTheFavorites() {
+        helper.createDatabase(DATABASE, 4).use { db ->
+            db.execSQL("INSERT INTO rules (id, name, type, isActive) VALUES (1, 'Night', 'block_during', 1)")
+            db.execSQL("INSERT INTO rule_targets (ruleId, kind, value) VALUES (1, 'app', 'com.instagram.android')")
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 5, true).use { db ->
+            db.query("SELECT * FROM rule_targets").use { assertEquals(1, it.count) }
+            db.execSQL("INSERT INTO favorites (packageName, position) VALUES ('com.instagram.android', 0)")
+            db.query("SELECT * FROM favorites").use { assertEquals(1, it.count) }
+        }
+    }
+
     private companion object {
         const val DATABASE = "migration-test"
     }

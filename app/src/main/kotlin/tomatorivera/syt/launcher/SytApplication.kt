@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import tomatorivera.syt.launcher.data.AppListCache
 import tomatorivera.syt.launcher.data.BlockedAttemptRepository
+import tomatorivera.syt.launcher.data.FavoriteRepository
 import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.LauncherInstalledApps
 import tomatorivera.syt.launcher.data.ManualBlockRepository
@@ -36,6 +37,8 @@ open class SytApplication : Application() {
     val manualBlockRepository: ManualBlockRepository by lazy {
         ManualBlockRepository(database.manualBlockDao()) { alarmScheduler.reschedule(RescheduleReason.ManualBlockChanged) }
     }
+
+    val favoriteRepository: FavoriteRepository by lazy { FavoriteRepository(database.favoriteDao()) }
 
     /** What the engine evaluates: the rules and the manual blocks, again after every change to either. */
     val restrictions: Flow<Restrictions> by lazy {

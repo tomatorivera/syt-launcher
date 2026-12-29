@@ -91,6 +91,12 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    private val favoritesViewModel: FavoritesViewModel by viewModels {
+        viewModelFactory {
+            initializer { FavoritesViewModel(sytApplication.favoriteRepository, sytApplication.appListCache.apps) }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -103,6 +109,7 @@ class SettingsActivity : ComponentActivity() {
                     viewModel,
                     rulesViewModel,
                     manualBlocksViewModel,
+                    favoritesViewModel,
                     onCopy = ::copyReport,
                     onShare = viewModel::shareReport,
                     onEditRule = ::editRule,
@@ -192,6 +199,7 @@ private fun SettingsScreen(
     viewModel: SettingsViewModel,
     rulesViewModel: RulesViewModel,
     manualBlocksViewModel: ManualBlocksViewModel,
+    favoritesViewModel: FavoritesViewModel,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     onEditRule: (Long) -> Unit,
@@ -229,6 +237,7 @@ private fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
             )
             HomeScreenSection(viewModel.homeScreen, onChooseHomeScreen)
+            FavoritesSection(favoritesViewModel)
             RulesSection(rulesViewModel, onEditRule)
             ManualBlocksSection(manualBlocksViewModel, onEditManualBlock)
             Text(
