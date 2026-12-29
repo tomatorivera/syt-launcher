@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -103,7 +104,7 @@ private fun FilteredRow(item: FilteredItem, onOpen: () -> Unit, onDiscard: () ->
                 // Every message of a chat is shown: a cut one couldn't be read.
                 val maxLines = if (item.isConversation) Int.MAX_VALUE else TEXT_LINES
                 Text(
-                    text = body(item),
+                    text = remember(item) { body(item) },
                     color = SytColors.Secondary,
                     style = SytType.Secondary,
                     maxLines = maxLines,

@@ -35,7 +35,7 @@ import tomatorivera.syt.launcher.rules.ConversationMessage
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.evaluate
 import tomatorivera.syt.launcher.rules.expiryCutoff
-import tomatorivera.syt.launcher.ui.localizedFormatter
+import tomatorivera.syt.launcher.ui.dateAndTimeFormatter
 import tomatorivera.syt.launcher.ui.timeFormatter
 
 /**
@@ -114,7 +114,7 @@ class FilteredNotificationsViewModel(
         val apps = installed.associateBy { it.packageName }
         val today = LocalDate.now(clock)
         val time = timeFormatter(is24HourFormat())
-        val dateAndTime = localizedFormatter(if (is24HourFormat()) "MMMdHm" else "MMMdhm")
+        val dateAndTime = dateAndTimeFormatter(is24HourFormat())
         return stored.map { notification ->
             val posted = Instant.ofEpochMilli(notification.postedAt).atZone(clock.zone)
             val app = apps[notification.packageName]

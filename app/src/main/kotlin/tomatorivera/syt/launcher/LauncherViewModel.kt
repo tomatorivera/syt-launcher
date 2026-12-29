@@ -27,7 +27,7 @@ import tomatorivera.syt.launcher.rules.DayUsage
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.blockedTargets
-import tomatorivera.syt.launcher.ui.timeFormatter
+import tomatorivera.syt.launcher.ui.clockFormatter
 
 /**
  * What the launcher shows. [observe] keeps it current, and runs only while the launcher is visible: what it showed
@@ -121,6 +121,6 @@ class LauncherViewModel(
     }
 
     private fun currentTime(): String {
-        return timeFormatter(is24HourFormat()).format(LocalDateTime.now(clock))
+        return clockFormatter(is24HourFormat()).format(LocalDateTime.now(clock))
     }
 }

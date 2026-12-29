@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,8 +54,9 @@ fun AppIcon(packageName: String, activityName: String?, size: Dp, modifier: Modi
         key(request) {
             val icon by produceState(cache.cached(request), version) { value = cache.load(request) }
             icon?.let {
+                val image = remember(it) { it.asImageBitmap() }
                 Image(
-                    it.asImageBitmap(),
+                    image,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize().testTag(appIconTag(packageName)),
                     colorFilter = BLACK_AND_WHITE,
