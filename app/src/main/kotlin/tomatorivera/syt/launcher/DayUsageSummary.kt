@@ -1,8 +1,6 @@
 package tomatorivera.syt.launcher
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,35 +10,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import tomatorivera.syt.launcher.rules.DayUsage
 
-/** Today's unlocks and screen time, or the way to give the access they need. */
+/** Today's unlocks and screen time. */
 @Composable
-fun DayUsageSummary(state: DayUsageState, onOpenUsageAccess: () -> Unit) {
+fun DayUsageSummary(usage: DayUsage) {
     val style = MaterialTheme.typography.bodyLarge
-    when (state) {
-        DayUsageState.NoAccess -> Text(
-            text = stringResource(R.string.launcher_usage_access),
+    Column(Modifier.padding(horizontal = 24.dp)) {
+        Text(
+            text = stringResource(
+                R.string.launcher_screen_time,
+                usage.screenTime.toHours().toInt(),
+                usage.screenTime.toMinutesPart(),
+            ),
             color = Color.White,
             style = style,
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenUsageAccess)
-                .padding(horizontal = 24.dp, vertical = 12.dp),
         )
-        is DayUsageState.Available -> Column(Modifier.padding(horizontal = 24.dp)) {
-            val usage = state.usage
-            Text(
-                text = stringResource(
-                    R.string.launcher_screen_time,
-                    usage.screenTime.toHours().toInt(),
-                    usage.screenTime.toMinutesPart(),
-                ),
-                color = Color.White,
-                style = style,
-            )
-            Text(
-                text = pluralStringResource(R.plurals.launcher_unlocks, usage.unlocks, usage.unlocks),
-                color = Color.White,
-                style = style,
-            )
-        }
+        Text(
+            text = pluralStringResource(R.plurals.launcher_unlocks, usage.unlocks, usage.unlocks),
+            color = Color.White,
+            style = style,
+        )
     }
 }

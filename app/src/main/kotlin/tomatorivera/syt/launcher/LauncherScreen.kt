@@ -53,7 +53,6 @@ fun LauncherScreen(
     onOpenApp: (InstalledApp) -> Unit,
     onOpenAppInfo: (InstalledApp) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenUsageAccess: () -> Unit,
     onOpenNotice: (Notice) -> Unit,
 ) {
     val pager = rememberPagerState { LauncherPage.entries.size }
@@ -85,7 +84,7 @@ fun LauncherScreen(
         HorizontalPager(pager, Modifier.fillMaxSize().testTag(LAUNCHER_PAGER_TAG)) { page ->
             when (LauncherPage.entries[page]) {
                 LauncherPage.Home -> HomePage(viewModel.time, viewModel.favorites, actions, onOpenSettings) {
-                    viewModel.dayUsage?.let { DayUsageSummary(it, onOpenUsageAccess) }
+                    viewModel.dayUsage?.let { DayUsageSummary(it) }
                     LauncherNotices(viewModel.notices, onOpenNotice)
                 }
                 LauncherPage.AllApps -> AllAppsPage(viewModel.allApps, actions)

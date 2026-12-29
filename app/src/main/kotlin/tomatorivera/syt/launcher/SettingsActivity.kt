@@ -87,7 +87,6 @@ class SettingsActivity : ComponentActivity() {
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                     isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
                     isHomeScreen = { isHomeScreen(this@SettingsActivity) },
-                    isUsageAccessGranted = { hasUsageAccess(this@SettingsActivity) },
                     readNotices = { pendingNotices(this@SettingsActivity, DiagnosticLog.current) },
                     doNotDisturbActive = { sytApplication.doNotDisturb.read() },
                     chromeAddressBarRead = { sytApplication.chromeAddressBar.lastReadWorked },

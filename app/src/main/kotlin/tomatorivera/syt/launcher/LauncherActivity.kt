@@ -44,9 +44,9 @@ class LauncherActivity : ComponentActivity() {
                     ownPackage = app.packageName,
                     clock = app.clock,
                     minuteTicks = app.minuteTicks(),
-                    unlocks = app.unlocks(),
                     is24HourFormat = { DateFormat.is24HourFormat(app) },
-                    readUsage = DayUsageReader(app, app.clock)::read,
+                    usageTotals = app.dayUsageTracker.usage,
+                    countUsage = app.dayUsageTracker::observe,
                     readNotices = { pendingNotices(app, DiagnosticLog.current) },
                 )
             }
@@ -70,7 +70,6 @@ class LauncherActivity : ComponentActivity() {
                     onOpenApp = ::openApp,
                     onOpenAppInfo = ::openAppInfo,
                     onOpenSettings = ::openSettings,
-                    onOpenUsageAccess = ::openUsageAccess,
                     onOpenNotice = ::openNotice,
                 )
             }
@@ -98,8 +97,6 @@ class LauncherActivity : ComponentActivity() {
             DiagnosticLog.current.error(LogComponent.Launcher, "Could not open ${intent.action} ${intent.data}", e)
         }
     }
-
-    private fun openUsageAccess() = openAndroidSetting(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
 
     private fun openNotice(notice: Notice) {
         when (notice) {
