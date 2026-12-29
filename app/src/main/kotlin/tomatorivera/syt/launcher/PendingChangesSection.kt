@@ -1,6 +1,5 @@
 package tomatorivera.syt.launcher
 
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -8,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -17,7 +17,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.delay
-import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.RestoreRule
 import tomatorivera.syt.launcher.rules.entity
 import tomatorivera.syt.launcher.rules.isLocked
@@ -27,6 +26,7 @@ import tomatorivera.syt.launcher.ui.SytColors
 import tomatorivera.syt.launcher.ui.SytIcon
 import tomatorivera.syt.launcher.ui.SytIconButton
 import tomatorivera.syt.launcher.ui.rememberTimeFormatter
+import tomatorivera.syt.launcher.ui.toEdge
 
 /** The changes waiting to be applied, each with how long is left and a way to cancel it. */
 @Composable
@@ -48,6 +48,7 @@ fun PendingChanges(viewModel: ChangesViewModel) {
                 R.drawable.ic_x,
                 stringResource(R.string.settings_cancel_change),
                 { viewModel.cancel(change) },
+                Modifier.toEdge(),
                 tint = SytColors.Blue,
                 iconSize = 22.dp,
             )
@@ -64,8 +65,7 @@ fun UndoableChanges(viewModel: ChangesViewModel) {
     val resources = LocalResources.current
     val time = rememberTimeFormatter()
     val now = countdownNow(viewModel::now, ticking = windows.isNotEmpty())
-    // The creation of a manual block is cancelled from its own row.
-    windows.filter { it.isOpenAt(now) && it.revert !is DeleteManualBlock }.forEach { window ->
+    windows.filter { it.isOpenAt(now) }.forEach { window ->
         val locked = isLocked(window.revert.entity, pending)
         // A deleted rule is only named by what would bring it back.
         val names = rules + listOfNotNull((window.revert as? RestoreRule)?.rule)
@@ -79,14 +79,15 @@ fun UndoableChanges(viewModel: ChangesViewModel) {
                 if (locked) Hint(stringResource(R.string.undo_locked))
             },
         ) {
-            val description = stringResource(R.string.settings_undo_change)
-            IconButton(onClick = { viewModel.undo(window) }, enabled = !locked) {
-                SytIcon(
-                    R.drawable.ic_undo_2,
-                    tint = if (locked) SytColors.Outline else SytColors.Blue,
-                    description = description,
-                )
-            }
+            SytIconButton(
+                R.drawable.ic_undo_2,
+                stringResource(R.string.settings_undo_change),
+                { viewModel.undo(window) },
+                Modifier.toEdge(),
+                tint = SytColors.Blue,
+                iconSize = 22.dp,
+                enabled = !locked,
+            )
         }
     }
 }

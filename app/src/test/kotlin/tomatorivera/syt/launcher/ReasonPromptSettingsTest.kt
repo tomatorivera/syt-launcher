@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import androidx.compose.ui.test.assertIsEnabled
 import android.app.Activity
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
@@ -143,5 +144,31 @@ class ReasonPromptSettingsTest {
         runBlocking { app.configChanges.undo(app.configChanges.undoWindows.first().single().id) }
 
         compose.waitUntil(WAIT_MS) { nodes("50").isNotEmpty() && nodes("80").isEmpty() }
+    }
+
+    private fun saveButton() = compose.onNodeWithText("Guardar mínimo").performScrollTo()
+
+    @Test
+    fun theMinimumCanOnlyBeSavedWhileItDiffersFromTheOneInForce() {
+        compose.waitUntil(WAIT_MS) { nodes("50").isNotEmpty() }
+        saveButton().assertIsNotEnabled()
+
+        compose.onNodeWithContentDescription("Subir el mínimo").performScrollTo().performClick()
+        saveButton().assertIsEnabled()
+        compose.onNodeWithContentDescription("Bajar el mínimo").performScrollTo().performClick()
+        saveButton().assertIsNotEnabled()
+    }
+
+    @Test
+    fun theButtonsMoveTheMinimumByFive() {
+        compose.waitUntil(WAIT_MS) { nodes("50").isNotEmpty() }
+
+        compose.onNodeWithContentDescription("Subir el mínimo").performScrollTo().performClick()
+        compose.onNodeWithText("55").assertExists()
+        compose.onNodeWithContentDescription("Bajar el mínimo").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Bajar el mínimo").performScrollTo().performClick()
+
+        compose.onNodeWithText("45").assertExists()
+        assertEquals(50, minLength())
     }
 }

@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -22,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -79,6 +83,13 @@ fun DiagnosticsScreen(
         Modifier.testTag(DIAGNOSTICS_LIST_TAG),
         state = list,
         bottom = {
+            // Here, so the progress and what went wrong show without scrolling.
+            if (reportViewModel.generatingReport) {
+                CircularProgressIndicator(Modifier.padding(bottom = 12.dp).align(Alignment.CenterHorizontally))
+            }
+            reportViewModel.message?.let {
+                Text(stringResource(it), Modifier.padding(bottom = 12.dp), color = MaterialTheme.colorScheme.error)
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = 2) {
                 SytButton(
                     stringResource(R.string.settings_generate_report),
@@ -103,7 +114,7 @@ fun DiagnosticsScreen(
                 SytIconButton(
                     R.drawable.ic_share_2,
                     stringResource(R.string.diagnostics_share_report),
-                    { report?.let(reportViewModel::shareReport) ?: reportViewModel.generateReport(thenShare = true) },
+                    reportViewModel::shareNewReport,
                     tint = SytColors.Blue,
                     iconSize = 22.dp,
                 )
@@ -132,7 +143,6 @@ fun DiagnosticsScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ReportPreview(report, onCopy, reportViewModel::shareReport)
-                    reportViewModel.message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                 }
             }
         }
@@ -165,21 +175,31 @@ private fun Permissions(permissions: List<PermissionStatus>, onOpen: (SystemPerm
         Column(modifier = Modifier.fillMaxWidth().testTag(permissionTag(permission))) {
             val openLabel = stringResource(R.string.permission_open_setting)
             val isActive = state == PermissionState.Active
+            // The icon and the action line up with the name, whatever is said under it.
             ItemRow(
                 title = stringResource(permission.title),
-                modifier = Modifier.clickable(onClickLabel = openLabel, role = Role.Button) { onOpen(permission) },
-                minHeight = 52.dp,
+                modifier = Modifier.clickable(onClickLabel = openLabel, role = Role.Button) { onOpen(permission) }
+                    .padding(vertical = 11.dp),
+                minHeight = 0.dp,
+                verticalAlignment = Alignment.Top,
                 leading = { SytIcon(permission.icon) },
                 details = {
-                    if (!isActive) Hint(stringResource(state.label), color = MaterialTheme.colorScheme.error)
-                    Hint(stringResource(permission.purpose))
+                    // What it is for only matters while it isn't granted and working.
+                    if (!isActive) {
+                        Hint(stringResource(state.label), color = MaterialTheme.colorScheme.error)
+                        Hint(stringResource(permission.purpose))
+                    }
                 },
             ) {
                 if (isActive) {
                     SytIcon(R.drawable.ic_check, description = stringResource(state.label))
                 } else {
                     val action = if (state == PermissionState.Missing) R.string.permission_activate else R.string.permission_open_setting
-                    TextButton(onClick = { onOpen(permission) }) { Text(stringResource(action)) }
+                    TextButton(
+                        onClick = { onOpen(permission) },
+                        // As tall as the name for the layout, and no smaller to touch.
+                        modifier = Modifier.offset(x = 12.dp).height(22.dp).wrapContentHeight(unbounded = true),
+                    ) { Text(stringResource(action)) }
                 }
             }
             if (permission.isRestrictedSetting && state == PermissionState.Missing) {
@@ -241,7 +261,6 @@ private fun LogControls(viewModel: ReportViewModel) {
             modifier = Modifier.testTag(FULL_LOG_TAG),
         )
     }
-    if (viewModel.generatingReport) CircularProgressIndicator()
     CrashTestButton()
 }
 

@@ -146,6 +146,20 @@ class DiagnosticsTest {
     }
 
     @Test
+    fun onlyAPermissionThatIsNotActiveSaysWhatItIsFor() {
+        excludeFromBatteryOptimizations(true)
+
+        diagnostics {
+            waitForActive(SystemPermission.Battery)
+
+            compose.onNode(inEntry(SystemPermission.Battery, app.getString(SystemPermission.Battery.purpose)))
+                .assertDoesNotExist()
+            compose.onNode(inEntry(SystemPermission.HomeScreen, app.getString(SystemPermission.HomeScreen.purpose)))
+                .assertExists()
+        }
+    }
+
+    @Test
     fun theStatesAreReadAgainOnComingBack() {
         diagnostics {
             waitForState(SystemPermission.HomeScreen, "Falta")

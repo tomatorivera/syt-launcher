@@ -1,9 +1,13 @@
 package tomatorivera.syt.launcher
 
+import androidx.lifecycle.ViewModelProvider
+import android.net.Uri
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -60,7 +64,7 @@ class DiagnosticsReportTest {
 
     private val log get() = DiagnosticLog.current
     private fun generateReport() {
-        compose.onNodeWithText("Generar reporte").performClick()
+        compose.onNode(hasText("Reporte") and hasClickAction()).performClick()
         compose.waitUntil(timeoutMillis = 5_000) {
             onAllNodesWithTextCount("Copiar") > 0
         }
@@ -167,6 +171,40 @@ class DiagnosticsReportTest {
         }
     }
 
+    private fun sharedText(intent: Intent?): String? {
+        val uri = intent?.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) ?: return null
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        return app.contentResolver.openInputStream(uri)?.use { it.reader().readText() }
+    }
+
+    @Test
+    fun theHeaderSharesANewReportAlsoWhenOneIsShown() {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use { scenario ->
+            generateReport()
+            log.info(LogComponent.App, "written after the report")
+
+            // The preview had the list scrolled to it.
+            compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToIndex(0)
+            compose.onNodeWithContentDescription("Compartir el reporte").performClick()
+            compose.waitUntil(timeoutMillis = 5_000) { sharedIntent(scenario) != null }
+
+            assertTrue(sharedText(sharedIntent(scenario))!!.contains("written after the report"))
+        }
+    }
+
+    @Test
+    fun aShareAskedForWhileAReportIsGeneratedHappensWhenItIsReady() {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                val viewModel = ViewModelProvider(it)[ReportViewModel::class.java]
+                viewModel.generateReport()
+                viewModel.shareNewReport()
+            }
+
+            compose.waitUntil(timeoutMillis = 5_000) { sharedIntent(scenario) != null }
+        }
+    }
+
     private fun sharedIntent(scenario: ActivityScenario<DiagnosticsActivity>): Intent? {
         var chooser: Intent? = null
         scenario.onActivity { chooser = shadowOf(it).peekNextStartedActivity() }
@@ -253,7 +291,7 @@ class DiagnosticsReportTest {
             generateReport()
             compose.onNodeWithText("Copiar").performScrollTo().performClick()
 
-            compose.onNodeWithText("El reporte es demasiado grande para copiarlo. Usá Compartir.").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("El reporte es demasiado grande para copiarlo. Usá Compartir.").assertIsDisplayed()
         }
     }
 

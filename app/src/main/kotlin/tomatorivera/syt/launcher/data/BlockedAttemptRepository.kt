@@ -28,6 +28,9 @@ class BlockedAttemptRepository(private val dao: BlockedAttemptDao) {
             rows.map { BlockedAttemptTime(targetOf(it.kind, it.value), LocalDateTime.parse(it.at)) }
         }
 
+    /** How many attempts there are from [from] up to before [until], again after every new one. */
+    fun countBetween(from: LocalDate, until: LocalDate): Flow<Int> = dao.observeCount(from.toString(), until.toString())
+
     suspend fun all(): List<BlockedAttempt> =
         dao.getAll().map { row ->
             BlockedAttempt(

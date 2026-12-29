@@ -71,7 +71,7 @@ class ManualBlockActivity : ComponentActivity() {
 
     private val blocksViewModel: ManualBlocksViewModel by viewModels {
         viewModelFactory {
-            initializer { ManualBlocksViewModel(sytApplication.manualBlockRepository, sytApplication.installedApps, sytApplication.clock) }
+            initializer { sytApplication.manualBlocksViewModel() }
         }
     }
 

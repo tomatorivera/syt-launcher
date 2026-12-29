@@ -30,12 +30,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import tomatorivera.syt.launcher.R
 import tomatorivera.syt.launcher.rules.Target
-
-/** The name of an item of a list. */
-val ROW_TITLE = SytType.BodyStrong.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium)
 
 /** The size of the icons of apps and sites in the lists. */
 val TARGET_ICON = 40.dp
@@ -55,6 +51,12 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier, color: Color = SytColors.Tertiary) {
     Text(text, modifier = modifier, color = color, style = SytType.Small)
+}
+
+/** That what it is under or next to is waiting for a change to be applied. */
+@Composable
+fun PendingNote(text: String) {
+    Text(text, color = SytColors.Blue, style = SytType.Small)
 }
 
 /** An icon of the design, which the text next to it already names unless it has a [description]. */
@@ -80,6 +82,7 @@ fun ItemRow(
     onClick: (() -> Unit)? = null,
     minHeight: Dp = 60.dp,
     titleColor: Color = SytColors.Text,
+    verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
     leading: (@Composable () -> Unit)? = null,
     details: @Composable () -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
@@ -88,11 +91,11 @@ fun ItemRow(
     Row(
         modifier.fillMaxWidth().then(click).defaultMinSize(minHeight = minHeight).padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = verticalAlignment,
     ) {
         leading?.invoke()
         Column(Modifier.weight(1f)) {
-            Text(title, color = titleColor, style = ROW_TITLE)
+            Text(title, color = titleColor, style = SytType.RowTitle)
             details()
         }
         trailing()

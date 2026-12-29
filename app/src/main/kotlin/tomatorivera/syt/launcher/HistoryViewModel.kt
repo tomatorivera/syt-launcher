@@ -11,9 +11,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import tomatorivera.syt.launcher.data.BlockedAttemptRepository
 import tomatorivera.syt.launcher.data.InstalledApp
@@ -24,7 +26,12 @@ import tomatorivera.syt.launcher.rules.WeekHistory
 import tomatorivera.syt.launcher.rules.weekHistory
 
 /** A week of history as the screen shows it: [labels] has the names of the installed apps by package. */
-data class HistoryState(val history: WeekHistory, val hasNextWeek: Boolean, val labels: Map<String, String>)
+data class HistoryState(
+    val history: WeekHistory,
+    val hasNextWeek: Boolean,
+    val labels: Map<String, String>,
+    val today: LocalDate,
+)
 
 /** The history screen, which only reads: the week shown, starting with the current one, and the target filtered by. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -54,6 +61,7 @@ class HistoryViewModel(
                 history = weekHistory(week, weekReasons, weekAttempts, filter),
                 hasNextWeek = week.next(day) != null,
                 labels = installed.associate { it.packageName to it.label },
+                today = day,
             )
         }
             .flowOn(Dispatchers.Default)
@@ -81,6 +89,13 @@ class HistoryViewModel(
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+/** The blocked attempts of the week in progress, which changes while it is collected. */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun SytApplication.attemptsThisWeek(): Flow<Int> = minuteTicks()
+    .map { Week.containing(LocalDate.now(clock)) }
+    .distinctUntilChanged()
+    .flatMapLatest { blockedAttempts.countBetween(it.monday, it.end) }
 
 /** What [HistoryViewModel] is made of, for the screens that use it. */
 fun SytApplication.historyViewModel() = HistoryViewModel(

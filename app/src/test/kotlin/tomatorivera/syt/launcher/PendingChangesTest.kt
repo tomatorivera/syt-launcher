@@ -570,6 +570,19 @@ class UndoScreenTest {
     }
 
     @Test
+    fun settingsOffersToUndoANewManualBlock() {
+        createBlock()
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            waitFor("Bloqueo manual de Instagram")
+
+            compose.onNodeWithContentDescription("Deshacer").performScrollTo().performClick()
+
+            waitUntilGone("Bloqueo manual de Instagram")
+        }
+        assertEquals(emptyList<ManualBlock>(), runBlocking { app.manualBlockRepository.manualBlocks.first() })
+    }
+
+    @Test
     fun cancellingANewManualBlockRemovesIt() {
         createBlock()
         ActivityScenario.launch(ManualBlockActivity::class.java).use {

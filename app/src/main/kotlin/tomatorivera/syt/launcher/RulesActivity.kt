@@ -1,6 +1,7 @@
 package tomatorivera.syt.launcher
 
 import android.content.Intent
+import android.content.res.Resources
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,31 +20,32 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.launch
+import tomatorivera.syt.launcher.rules.AllowOnlyRule
+import tomatorivera.syt.launcher.rules.DeleteRule
+import tomatorivera.syt.launcher.rules.PendingChange
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.RuleType
+import tomatorivera.syt.launcher.rules.SetRuleActive
 import tomatorivera.syt.launcher.ui.BackBar
 import tomatorivera.syt.launcher.ui.Hint
 import tomatorivera.syt.launcher.ui.ItemRow
+import tomatorivera.syt.launcher.ui.PendingNote
 import tomatorivera.syt.launcher.ui.ScreenTitle
 import tomatorivera.syt.launcher.ui.SytColors
 import tomatorivera.syt.launcher.ui.SytIcon
 import tomatorivera.syt.launcher.ui.SytIconButton
 import tomatorivera.syt.launcher.ui.SytScreen
 import tomatorivera.syt.launcher.ui.SytSwitch
-import tomatorivera.syt.launcher.ui.SytType
 import tomatorivera.syt.launcher.ui.enableSytEdgeToEdge
 import tomatorivera.syt.launcher.ui.rememberTimeFormatter
 
 /** The rules, each with its switch. They are created and edited in [RuleEditorActivity]. */
 class RulesActivity : ComponentActivity() {
     private val viewModel: RulesViewModel by viewModels {
-        viewModelFactory {
-            initializer {
-                val app = sytApplication
-                RulesViewModel(app.ruleRepository, app.configChanges) { app.announceChanges(it, app.clock.zone) }
-            }
-        }
+        viewModelFactory { initializer { sytApplication.rulesViewModel() } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,7 +70,8 @@ class RulesActivity : ComponentActivity() {
 @Composable
 private fun RulesScreen(viewModel: RulesViewModel, onBack: () -> Unit, onEditRule: (Long) -> Unit) {
     val rules by viewModel.rules.collectAsState()
-    val locked by viewModel.lockedRules.collectAsState()
+    val pending by viewModel.pendingChanges.collectAsState()
+    val now = countdownNow(viewModel::now, ticking = pending.isNotEmpty())
     SytScreen {
         BackBar(onBack) {
             SytIconButton(
@@ -87,7 +90,7 @@ private fun RulesScreen(viewModel: RulesViewModel, onBack: () -> Unit, onEditRul
         loaded.forEach { rule ->
             RuleRow(
                 rule,
-                isLocked = rule.id in locked,
+                pending = pending[rule.id]?.let { LocalResources.current.ruleChangeText(it, now) },
                 onClick = { onEditRule(rule.id) },
                 onActiveChange = { viewModel.setActive(rule, it) },
             )
@@ -96,7 +99,7 @@ private fun RulesScreen(viewModel: RulesViewModel, onBack: () -> Unit, onEditRul
 }
 
 @Composable
-private fun RuleRow(rule: Rule, isLocked: Boolean, onClick: () -> Unit, onActiveChange: (Boolean) -> Unit) {
+private fun RuleRow(rule: Rule, pending: String?, onClick: () -> Unit, onActiveChange: (Boolean) -> Unit) {
     val resources = LocalResources.current
     val time = rememberTimeFormatter()
     ItemRow(
@@ -109,16 +112,29 @@ private fun RuleRow(rule: Rule, isLocked: Boolean, onClick: () -> Unit, onActive
             if (rule.type == RuleType.DoNotDisturb) {
                 Hint(stringResource(R.string.rules_with_do_not_disturb))
             } else {
-                rule.slots.forEach { Hint(it.summary(resources, time)) }
+                rule.slots.forEach {
+                    Hint(if (rule is AllowOnlyRule) it.allowOnlySummary(resources, time) else it.summary(resources, time))
+                }
             }
-            if (isLocked) Text(stringResource(R.string.settings_rule_pending), color = SytColors.Blue, style = SytType.Small)
+            pending?.let { PendingNote(it) }
         },
     ) {
         SytSwitch(
             checked = rule.isActive,
             onCheckedChange = onActiveChange,
             modifier = Modifier.semantics { contentDescription = rule.name },
-            enabled = !isLocked,
+            enabled = pending == null,
         )
     }
+}
+
+/** What the pending change of a rule does and how long is left, rounded up to the minute: "Se borra en 3 h 12 min". */
+private fun Resources.ruleChangeText(change: PendingChange, now: Instant): String {
+    val minutes = (Duration.between(now, change.dueAt).seconds.coerceAtLeast(0) + 59) / 60
+    val text = when (val request = change.request) {
+        is DeleteRule -> R.string.rule_change_deletes
+        is SetRuleActive -> if (request.isActive) R.string.rule_change_applies else R.string.rule_change_deactivates
+        else -> R.string.rule_change_applies
+    }
+    return getString(text, Duration.ofMinutes(minutes).text(this))
 }

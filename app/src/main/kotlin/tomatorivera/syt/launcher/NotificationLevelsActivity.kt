@@ -38,7 +38,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.ui.BackBar
-import tomatorivera.syt.launcher.ui.ROW_TITLE
 import tomatorivera.syt.launcher.ui.ScreenTitle
 import tomatorivera.syt.launcher.ui.SytColors
 import tomatorivera.syt.launcher.ui.SytIcon
@@ -97,7 +96,7 @@ private fun LevelRow(app: AppNotificationLevel, viewModel: NotificationLevelsVie
         ) {
             TargetIcon(app.app)
             Column {
-                Text(app.label, style = ROW_TITLE)
+                Text(app.label, style = SytType.RowTitle)
                 if (app.isLocked) {
                     Text(stringResource(R.string.settings_rule_pending), color = SytColors.Blue, style = SytType.Small)
                 }

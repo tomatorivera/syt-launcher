@@ -14,10 +14,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import tomatorivera.syt.launcher.ui.Hint
-import tomatorivera.syt.launcher.ui.ROW_TITLE
 import tomatorivera.syt.launcher.ui.SytButton
 import tomatorivera.syt.launcher.ui.SytButtonKind
 import tomatorivera.syt.launcher.ui.SytIcon
+import tomatorivera.syt.launcher.ui.SytType
+import tomatorivera.syt.launcher.ui.SytType.RowTitle
 
 /** The notices that apply, each with what solves it. */
 @Composable
@@ -69,7 +70,7 @@ private fun NoticeBlock(title: String, hint: String?, modifier: Modifier = Modif
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             SytIcon(R.drawable.ic_triangle_alert, tint = MaterialTheme.colorScheme.error)
-            Text(title, Modifier.weight(1f), style = ROW_TITLE)
+            Text(title, Modifier.weight(1f), style = SytType.RowTitle)
         }
         hint?.let { Hint(it) }
         actions()

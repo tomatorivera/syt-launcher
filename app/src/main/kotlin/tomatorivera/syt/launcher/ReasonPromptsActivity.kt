@@ -28,7 +28,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -38,6 +37,7 @@ import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.ui.BackBar
 import tomatorivera.syt.launcher.ui.Hint
 import tomatorivera.syt.launcher.ui.ItemRow
+import tomatorivera.syt.launcher.ui.PendingNote
 import tomatorivera.syt.launcher.ui.ScreenTitle
 import tomatorivera.syt.launcher.ui.SytButton
 import tomatorivera.syt.launcher.ui.SytButtonKind
@@ -48,21 +48,12 @@ import tomatorivera.syt.launcher.ui.SytScreen
 import tomatorivera.syt.launcher.ui.SytType
 import tomatorivera.syt.launcher.ui.TargetIcon
 import tomatorivera.syt.launcher.ui.enableSytEdgeToEdge
+import tomatorivera.syt.launcher.ui.toEdge
 
 /** The targets that require a reason and the minimum length of one. */
 class ReasonPromptsActivity : ComponentActivity() {
     private val viewModel: ReasonPromptsViewModel by viewModels {
-        viewModelFactory {
-            initializer {
-                val app = sytApplication
-                ReasonPromptsViewModel(
-                    app.reasonRepository,
-                    app.installedApps,
-                    app.configChanges,
-                    announce = { app.announceChanges(it, app.clock.zone) },
-                )
-            }
-        }
+        viewModelFactory { initializer { sytApplication.reasonPromptsViewModel() } }
     }
 
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -101,13 +92,14 @@ private fun ReasonPromptsScreen(viewModel: ReasonPromptsViewModel, onPickTargets
     SytScreen {
         BackBar(onBack) {
             // Not until the targets are read: the picker starts from them, and picking replaces them.
-            IconButton(onClick = { onPickTargets(loaded.toSet()) }, enabled = targets != null) {
-                SytIcon(
-                    R.drawable.ic_plus,
-                    tint = SytColors.Blue,
-                    description = stringResource(R.string.settings_pick_reason_targets),
-                )
-            }
+            SytIconButton(
+                R.drawable.ic_plus,
+                stringResource(R.string.settings_pick_reason_targets),
+                { onPickTargets(loaded.toSet()) },
+                tint = SytColors.Blue,
+                iconSize = 22.dp,
+                enabled = targets != null,
+            )
         }
         ScreenTitle(stringResource(R.string.settings_reason_prompts), Modifier.padding(top = 12.dp, bottom = 16.dp))
         if (loaded.isEmpty()) Hint(stringResource(R.string.settings_reason_prompts_empty))
@@ -117,20 +109,16 @@ private fun ReasonPromptsScreen(viewModel: ReasonPromptsViewModel, onPickTargets
                 title = name,
                 leading = { TargetIcon(target) },
                 details = {
-                    if (target in locked) {
-                        Text(stringResource(R.string.settings_rule_pending), color = SytColors.Blue, style = SytType.Small)
-                    }
+                    if (target in locked) PendingNote(stringResource(R.string.settings_rule_pending))
                 },
             ) {
-                val remove = stringResource(R.string.settings_remove_reason_prompt_of, name)
-                IconButton(onClick = { viewModel.unmark(target) }, enabled = target !in locked) {
-                    SytIcon(
-                        R.drawable.ic_x,
-                        tint = if (target in locked) SytColors.Outline else SytColors.Tertiary,
-                        size = 20.dp,
-                        description = remove,
-                    )
-                }
+                SytIconButton(
+                    R.drawable.ic_x,
+                    stringResource(R.string.settings_remove_reason_prompt_of, name),
+                    { viewModel.unmark(target) },
+                    Modifier.toEdge(),
+                    enabled = target !in locked,
+                )
             }
         }
         MinLength(viewModel)
@@ -141,11 +129,12 @@ private fun ReasonPromptsScreen(viewModel: ReasonPromptsViewModel, onPickTargets
 private fun MinLength(viewModel: ReasonPromptsViewModel) {
     val locked by viewModel.minLengthLocked.collectAsState()
     val range = MIN_REASON_LENGTH_RANGE
+    val canSave = !locked && viewModel.hasUnsavedMinLength
     fun step(by: Int) {
         val current = viewModel.minLengthText.trim().toIntOrNull() ?: range.first
         viewModel.onMinLengthTextChange((current + by).coerceIn(range).toString())
     }
-    val numberStyle = SytType.Hero.copy(fontSize = 56.sp, lineHeight = 64.sp, letterSpacing = (-2).sp)
+    val numberStyle = SytType.Number
     Row(Modifier.fillMaxWidth().padding(top = 32.dp), verticalAlignment = Alignment.Bottom) {
         BasicTextField(
             value = viewModel.minLengthText,
@@ -178,15 +167,13 @@ private fun MinLength(viewModel: ReasonPromptsViewModel) {
             color = MaterialTheme.colorScheme.error,
         )
     }
-    if (locked) {
-        Text(stringResource(R.string.settings_rule_pending), color = SytColors.Blue, style = SytType.Small)
-    }
+    if (locked) PendingNote(stringResource(R.string.settings_rule_pending))
     SytButton(
         stringResource(R.string.settings_save_min_reason_length),
         viewModel::saveMinLength,
         Modifier.padding(top = 12.dp),
-        kind = SytButtonKind.Outlined,
-        enabled = !locked,
+        kind = if (canSave) SytButtonKind.Light else SytButtonKind.Outlined,
+        enabled = canSave,
     )
 }
 

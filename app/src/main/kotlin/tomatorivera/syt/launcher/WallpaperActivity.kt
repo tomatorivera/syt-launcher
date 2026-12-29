@@ -74,7 +74,7 @@ class WallpaperActivity : ComponentActivity() {
     // For the preview only.
     private val favoritesViewModel: FavoritesViewModel by viewModels {
         viewModelFactory {
-            initializer { FavoritesViewModel(sytApplication.favoriteRepository, sytApplication.appListCache.apps) }
+            initializer { sytApplication.favoritesViewModel() }
         }
     }
 

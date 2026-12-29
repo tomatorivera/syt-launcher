@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -31,7 +32,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -56,7 +57,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.initializer
@@ -80,6 +84,7 @@ import tomatorivera.syt.launcher.ui.SytScreen
 import tomatorivera.syt.launcher.ui.SytType
 import tomatorivera.syt.launcher.ui.enableSytEdgeToEdge
 import tomatorivera.syt.launcher.ui.rememberTimeFormatter
+import tomatorivera.syt.launcher.ui.toEdge
 
 /** Creates a rule, or edits the one whose id comes in [EXTRA_RULE_ID]. */
 class RuleEditorActivity : ComponentActivity() {
@@ -151,13 +156,13 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
     ) {
         BackBar(onBack) {
             if (!viewModel.isNew) {
-                IconButton(onClick = { deleting = true }, enabled = !viewModel.locked) {
-                    SytIcon(
-                        R.drawable.ic_trash_2,
-                        tint = if (viewModel.locked) SytColors.Outline else SytColors.Tertiary,
-                        description = stringResource(R.string.settings_delete_rule),
-                    )
-                }
+                SytIconButton(
+                    R.drawable.ic_trash_2,
+                    stringResource(R.string.settings_delete_rule),
+                    { deleting = true },
+                    iconSize = 22.dp,
+                    enabled = !viewModel.locked,
+                )
             }
         }
         NameField(viewModel.name, viewModel::onNameChange)
@@ -217,7 +222,7 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
 /** The name of the rule, written where the title of the screen goes. */
 @Composable
 private fun NameField(name: String, onNameChange: (String) -> Unit) {
-    val style = SytType.Hero.copy(fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.8).sp)
+    val style = SytType.Title
     BasicTextField(
         value = name,
         onValueChange = onNameChange,
@@ -269,29 +274,25 @@ private fun Slot(
 ) {
     val resources = LocalResources.current
     val time = rememberTimeFormatter()
-    val timeStyle = SytType.Question.copy(lineHeight = 44.sp)
+    val start = scheduled.slot.start.format(time)
+    val end = scheduled.slot.end.format(time)
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            FlowRow(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                val changeStart = stringResource(R.string.editor_change_start)
-                Text(
-                    scheduled.slot.start.format(time),
-                    Modifier.clickable(onClickLabel = changeStart, role = Role.Button) { onEditTime(true) },
-                    style = timeStyle,
-                )
-                SytIcon(R.drawable.ic_arrow_right, tint = SytColors.Tertiary, size = 20.dp)
-                val changeEnd = stringResource(R.string.editor_change_end)
-                Text(
-                    scheduled.slot.end.format(time),
-                    Modifier.clickable(onClickLabel = changeEnd, role = Role.Button) { onEditTime(false) },
-                    style = timeStyle,
-                )
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val timeStyle = slotTimeStyle(start, end, maxWidth - SLOT_ARROW - SLOT_GAP * 2)
+                // With a large font the end still goes under the start.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(SLOT_GAP),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val changeStart = stringResource(R.string.editor_change_start)
+                    Text(start, Modifier.clickable(onClickLabel = changeStart, role = Role.Button) { onEditTime(true) }, style = timeStyle)
+                    SytIcon(R.drawable.ic_arrow_right, tint = SytColors.Tertiary, size = SLOT_ARROW)
+                    val changeEnd = stringResource(R.string.editor_change_end)
+                    Text(end, Modifier.clickable(onClickLabel = changeEnd, role = Role.Button) { onEditTime(false) }, style = timeStyle)
+                }
             }
-            SytIconButton(R.drawable.ic_x, stringResource(R.string.editor_remove_slot), onRemove)
+            SytIconButton(R.drawable.ic_x, stringResource(R.string.editor_remove_slot), onRemove, Modifier.toEdge())
         }
         val letters = stringArrayResource(R.array.day_letters)
         val names = stringArrayResource(R.array.day_names)
@@ -316,6 +317,23 @@ private fun Slot(
         }
         Hint(scheduled.summary(resources, time))
     }
+}
+
+private val SLOT_ARROW = 20.dp
+private val SLOT_GAP = 8.dp
+private val SLOT_SMALLEST = 24.sp
+
+/** The size of the times of a slot: the design's, or what it takes for [start] and [end] to fit in [available]. */
+@Composable
+private fun slotTimeStyle(start: String, end: String, available: Dp): TextStyle {
+    val design = SytType.Question.copy(lineHeight = 44.sp)
+    val measurer = rememberTextMeasurer()
+    val needed = measurer.measure(start, design).size.width + measurer.measure(end, design).size.width
+    val room = with(LocalDensity.current) { available.toPx() }
+    if (needed <= room) return design
+    // A little under, as letters don't scale exactly with their size.
+    val size = (design.fontSize.value * room / needed * 0.98f).coerceAtLeast(SLOT_SMALLEST.value)
+    return design.copy(fontSize = size.sp)
 }
 
 private val RuleType.order: Int

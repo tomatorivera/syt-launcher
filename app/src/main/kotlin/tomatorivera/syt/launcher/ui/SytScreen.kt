@@ -31,9 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import tomatorivera.syt.launcher.R
 
 /** Edge to edge with light system bar icons: the app is black whatever the system's theme. */
@@ -42,12 +40,18 @@ fun ComponentActivity.enableSytEdgeToEdge() =
 
 private val SIDE = 24.dp
 
+// The space between an icon of 20 dp and the edge of its touch target.
+private val EDGE = 14.dp
+
+/** For an icon button at an end of a row: the icon, not its touch target, lines up with the edge of the screen. */
+fun Modifier.toEdge() = offset(x = EDGE)
+
 /** The big name of a screen. */
 @Composable
 fun ScreenTitle(title: String, modifier: Modifier = Modifier) {
     Text(
         title,
-        style = SytType.Hero.copy(fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.8).sp, fontWeight = FontWeight.Bold),
+        style = SytType.Title,
         modifier = modifier.semantics { heading() },
     )
 }
@@ -61,11 +65,11 @@ fun BackBar(onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
             R.drawable.ic_arrow_left,
             stringResource(R.string.back),
             onBack,
-            Modifier.offset(x = (-14).dp),
+            Modifier.offset(x = -EDGE),
             tint = SytColors.Text,
             iconSize = 22.dp,
         )
-        Row(Modifier.weight(1f).offset(x = 14.dp), horizontalArrangement = Arrangement.End, content = actions)
+        Row(Modifier.weight(1f).toEdge(), horizontalArrangement = Arrangement.End, content = actions)
     }
 }
 

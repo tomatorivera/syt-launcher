@@ -69,8 +69,16 @@ class ReportViewModel(
         includeFullLog = enabled
     }
 
-    /** With [thenShare], the report is shared as soon as it is ready. */
-    fun generateReport(thenShare: Boolean = false) {
+    // Asked for and not done yet: it is left for the report being generated.
+    private var shareWhenReady = false
+
+    /** Generates a new report and shares it; if one is being generated, that one is shared when it is ready. */
+    fun shareNewReport() {
+        shareWhenReady = true
+        generateReport()
+    }
+
+    fun generateReport() {
         if (generatingReport) return
         generatingReport = true
         report = null
@@ -113,7 +121,15 @@ class ReportViewModel(
                 text
             }
             generatingReport = false
-            if (thenShare) report?.let(::shareReport)
+            if (shareWhenReady) {
+                // With the full log chosen or not since it started, it is not the report that was asked for.
+                if (full != includeFullLog) {
+                    generateReport()
+                } else {
+                    shareWhenReady = false
+                    report?.let(::shareReport)
+                }
+            }
         }
     }
 

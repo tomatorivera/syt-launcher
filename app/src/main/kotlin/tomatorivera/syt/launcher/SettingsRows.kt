@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.RETENTION_DAY_OPTIONS
 import tomatorivera.syt.launcher.ui.ItemRow
@@ -161,10 +163,9 @@ internal fun RetentionRow(viewModel: NotificationLevelsViewModel) {
 }
 
 @Composable
-internal fun HistoryRow(viewModel: HistoryViewModel) {
-    val state by viewModel.state.collectAsState()
+internal fun HistoryRow() {
     val context = LocalContext.current
-    val attempts = state?.history?.attempts?.sumOf { it.count }
+    val attempts by remember { context.sytApplication.attemptsThisWeek() }.collectAsStateWithLifecycle(null)
     SettingsRow(R.drawable.ic_history, stringResource(R.string.history_title), attempts?.toString()) {
         context.startActivity(Intent(context, HistoryActivity::class.java))
     }
@@ -173,7 +174,7 @@ internal fun HistoryRow(viewModel: HistoryViewModel) {
 @Composable
 internal fun DiagnosticsRow(missing: Int) {
     val context = LocalContext.current
-    val state = if (missing > 0) stringResource(R.string.settings_diagnostics_missing, missing) else null
+    val state = if (missing > 0) pluralStringResource(R.plurals.settings_diagnostics_missing, missing, missing) else null
     SettingsRow(R.drawable.ic_activity, stringResource(R.string.settings_diagnostics), state) {
         context.startActivity(Intent(context, DiagnosticsActivity::class.java))
     }

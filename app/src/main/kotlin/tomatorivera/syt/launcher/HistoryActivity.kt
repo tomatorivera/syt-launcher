@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -34,13 +33,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import java.time.format.DateTimeFormatter
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.rules.DayBlockedAttempts
 import tomatorivera.syt.launcher.rules.Reason
@@ -75,8 +73,8 @@ class HistoryActivity : ComponentActivity() {
     }
 }
 
-private val DATE_FORMAT = DateTimeFormatter.ofPattern("d/M/yyyy")
-private val REASON_DATE_FORMAT = DateTimeFormatter.ofPattern("d/M")
+/** "28 dic", as the design writes it: the phone's language would put a dot after the month. */
+private fun dayOfMonth(date: LocalDate, months: Array<String>) = "${date.dayOfMonth} ${months[date.monthValue - 1]}"
 
 /** The test tag of the attempts of the day at [index] of the week, Monday being 0. */
 fun historyDayTag(index: Int) = "history_day_$index"
@@ -86,6 +84,7 @@ private fun HistoryScreen(viewModel: HistoryViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val resources = LocalResources.current
     val time = rememberTimeFormatter()
+    val months = stringArrayResource(R.array.month_abbreviations)
     val days = stringArrayResource(R.array.day_abbreviations)
     SytLazyScreen {
         item {
@@ -95,7 +94,7 @@ private fun HistoryScreen(viewModel: HistoryViewModel, onBack: () -> Unit) {
         val current = state ?: return@SytLazyScreen
         val history = current.history
         item {
-            WeekPicker(history.week, current.hasNextWeek, viewModel::showPreviousWeek, viewModel::showNextWeek)
+            WeekPicker(history.week, current.today, months, current.hasNextWeek, viewModel::showPreviousWeek, viewModel::showNextWeek)
         }
         item {
             Total(history.attempts.sumOf { it.count })
@@ -116,10 +115,14 @@ private fun HistoryScreen(viewModel: HistoryViewModel, onBack: () -> Unit) {
             item { Hint(stringResource(R.string.history_reasons_empty)) }
         }
         items(history.reasons) { reason ->
-            val day = days[reason.at.dayOfWeek.ordinal]
+            val moment = when (reason.at.toLocalDate()) {
+                current.today -> resources.getString(R.string.history_today, reason.at.format(time))
+                current.today.minusDays(1) -> resources.getString(R.string.history_yesterday, reason.at.format(time))
+                else -> resources.getString(R.string.history_moment, dayOfMonth(reason.at.toLocalDate(), months), reason.at.format(time))
+            }
             ReasonEntry(
                 reason,
-                "$day ${reason.at.format(REASON_DATE_FORMAT)} ${reason.at.format(time)}",
+                moment,
                 resources.targetText(reason.target, current.labels),
             )
         }
@@ -127,7 +130,12 @@ private fun HistoryScreen(viewModel: HistoryViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun WeekPicker(week: Week, hasNext: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
+private fun WeekPicker(week: Week, today: LocalDate, months: Array<String>, hasNext: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
+    val first = week.monday
+    val last = week.days.last()
+    // The year is only said for a week that has nothing of the current one.
+    val withYear = first.year != today.year && last.year != today.year
+    fun said(date: LocalDate) = dayOfMonth(date, months) + if (withYear) " ${date.year}" else ""
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SytIconButton(
             R.drawable.ic_chevron_left,
@@ -136,20 +144,19 @@ private fun WeekPicker(week: Week, hasNext: Boolean, onPrevious: () -> Unit, onN
             tint = SytColors.Text,
         )
         Text(
-            stringResource(R.string.history_week, week.monday.format(DATE_FORMAT), week.days.last().format(DATE_FORMAT)),
+            stringResource(R.string.history_week, said(first), said(last)),
             Modifier.weight(1f),
             color = SytColors.Secondary,
             style = SytType.Body,
             textAlign = TextAlign.Center,
         )
-        IconButton(onClick = onNext, enabled = hasNext) {
-            SytIcon(
-                R.drawable.ic_chevron_right,
-                tint = if (hasNext) SytColors.Text else SytColors.Outline,
-                size = 20.dp,
-                description = stringResource(R.string.history_next_week),
-            )
-        }
+        SytIconButton(
+            R.drawable.ic_chevron_right,
+            stringResource(R.string.history_next_week),
+            onNext,
+            tint = SytColors.Text,
+            enabled = hasNext,
+        )
     }
 }
 
@@ -163,7 +170,7 @@ private fun Total(count: Int) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SytIcon(R.drawable.ic_ban, tint = SytColors.Text, size = 36.dp)
-        Text(count.toString(), style = SytType.Hero.copy(fontSize = 56.sp, lineHeight = 60.sp, letterSpacing = (-2).sp))
+        Text(count.toString(), style = SytType.Number)
     }
 }
 
@@ -228,7 +235,7 @@ private fun ReasonEntry(reason: Reason, time: String, targetName: String) {
         TargetIcon(reason.target)
         Column(Modifier.weight(1f)) {
             Text(reason.text, style = SytType.Body)
-            Hint(stringResource(R.string.history_reason_header, time, targetName))
+            Hint(stringResource(R.string.history_reason_header, targetName, time))
         }
     }
 }

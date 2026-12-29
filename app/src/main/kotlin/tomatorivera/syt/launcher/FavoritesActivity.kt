@@ -4,11 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -24,16 +23,17 @@ import tomatorivera.syt.launcher.ui.BackBar
 import tomatorivera.syt.launcher.ui.Hint
 import tomatorivera.syt.launcher.ui.ScreenTitle
 import tomatorivera.syt.launcher.ui.SytColors
-import tomatorivera.syt.launcher.ui.SytIcon
+import tomatorivera.syt.launcher.ui.SytIconButton
 import tomatorivera.syt.launcher.ui.SytScreen
 import tomatorivera.syt.launcher.ui.SytType
 import tomatorivera.syt.launcher.ui.enableSytEdgeToEdge
+import tomatorivera.syt.launcher.ui.toEdge
 
 /** The favorites in their order, each with buttons to move it: no drag gestures. */
 class FavoritesActivity : ComponentActivity() {
     private val viewModel: FavoritesViewModel by viewModels {
         viewModelFactory {
-            initializer { FavoritesViewModel(sytApplication.favoriteRepository, sytApplication.appListCache.apps) }
+            initializer { sytApplication.favoritesViewModel() }
         }
     }
 
@@ -58,24 +58,25 @@ private fun FavoritesScreen(viewModel: FavoritesViewModel, onBack: () -> Unit) {
                     Modifier.weight(1f),
                     style = SytType.AppName.copy(fontSize = 24.sp, lineHeight = 30.sp),
                 )
-                MoveButton(
-                    R.drawable.ic_chevron_up,
-                    stringResource(R.string.settings_favorite_up_of, app.label),
-                    enabled = index > 0,
-                ) { viewModel.move(app, -1) }
-                MoveButton(
-                    R.drawable.ic_chevron_down,
-                    stringResource(R.string.settings_favorite_down_of, app.label),
-                    enabled = index < favorites.lastIndex,
-                ) { viewModel.move(app, 1) }
+                Row(Modifier.toEdge()) {
+                    SytIconButton(
+                        R.drawable.ic_chevron_up,
+                        stringResource(R.string.settings_favorite_up_of, app.label),
+                        { viewModel.move(app, -1) },
+                        tint = SytColors.Secondary,
+                        iconSize = 22.dp,
+                        enabled = index > 0,
+                    )
+                    SytIconButton(
+                        R.drawable.ic_chevron_down,
+                        stringResource(R.string.settings_favorite_down_of, app.label),
+                        { viewModel.move(app, 1) },
+                        tint = SytColors.Secondary,
+                        iconSize = 22.dp,
+                        enabled = index < favorites.lastIndex,
+                    )
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun MoveButton(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled) {
-        SytIcon(icon, tint = if (enabled) SytColors.Secondary else SytColors.Outline, description = description)
     }
 }

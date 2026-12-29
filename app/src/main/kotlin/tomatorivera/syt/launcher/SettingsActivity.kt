@@ -43,12 +43,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     private val rulesViewModel: RulesViewModel by viewModels {
-        viewModelFactory {
-            initializer {
-                val app = sytApplication
-                RulesViewModel(app.ruleRepository, app.configChanges) { app.announceChanges(it, app.clock.zone) }
-            }
-        }
+        viewModelFactory { initializer { sytApplication.rulesViewModel() } }
     }
 
     private val changesViewModel: ChangesViewModel by viewModels {
@@ -56,41 +51,21 @@ class SettingsActivity : ComponentActivity() {
     }
 
     private val manualBlocksViewModel: ManualBlocksViewModel by viewModels {
-        viewModelFactory {
-            initializer { ManualBlocksViewModel(sytApplication.manualBlockRepository, sytApplication.installedApps, sytApplication.clock) }
-        }
+        viewModelFactory { initializer { sytApplication.manualBlocksViewModel() } }
     }
 
     private val favoritesViewModel: FavoritesViewModel by viewModels {
-        viewModelFactory {
-            initializer { FavoritesViewModel(sytApplication.favoriteRepository, sytApplication.appListCache.apps) }
-        }
+        viewModelFactory { initializer { sytApplication.favoritesViewModel() } }
     }
 
     private val reasonPromptsViewModel: ReasonPromptsViewModel by viewModels {
-        viewModelFactory {
-            initializer {
-                val app = sytApplication
-                ReasonPromptsViewModel(
-                    app.reasonRepository,
-                    app.installedApps,
-                    app.configChanges,
-                    announce = { app.announceChanges(it, app.clock.zone) },
-                )
-            }
-        }
-    }
-
-    // For how many blocked attempts this week has.
-    private val historyViewModel: HistoryViewModel by viewModels {
-        viewModelFactory { initializer { sytApplication.historyViewModel() } }
+        viewModelFactory { initializer { sytApplication.reasonPromptsViewModel() } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableSytEdgeToEdge()
         readNoticesAsLevelsChange()
-        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { historyViewModel.observe() } }
         offerPermissionWizard()
         setContent {
             SytTheme {
@@ -104,7 +79,6 @@ class SettingsActivity : ComponentActivity() {
                     reasonPromptsViewModel,
                     favoritesViewModel,
                     notificationLevelsViewModel,
-                    historyViewModel,
                     onOpenCrashReport = ::openCrashReport,
                     onOpenAppInfo = { openSystemSettings(appInfoIntent(this)) },
                     onOpenPermission = { openSystemSettings(it.settingsIntent(this)) },
@@ -159,7 +133,6 @@ private fun SettingsScreen(
     reasonPromptsViewModel: ReasonPromptsViewModel,
     favoritesViewModel: FavoritesViewModel,
     notificationLevelsViewModel: NotificationLevelsViewModel,
-    historyViewModel: HistoryViewModel,
     onOpenCrashReport: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onOpenPermission: (SystemPermission) -> Unit,
@@ -184,7 +157,7 @@ private fun SettingsScreen(
         SectionLabel(stringResource(R.string.settings_section_activity))
         NotificationLevelsRow(notificationLevelsViewModel)
         RetentionRow(notificationLevelsViewModel)
-        HistoryRow(historyViewModel)
+        HistoryRow()
         DiagnosticsRow(missingPermissions)
     }
 }

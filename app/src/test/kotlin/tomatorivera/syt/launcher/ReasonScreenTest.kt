@@ -2,6 +2,7 @@ package tomatorivera.syt.launcher
 
 import android.content.ClipboardManager
 import android.content.Intent
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -116,7 +117,7 @@ class ReasonScreenTest {
         }
 
         ActivityScenario.launch(DiagnosticsActivity::class.java).use {
-            compose.onNodeWithText("Generar reporte").performClick()
+            compose.onNode(hasText("Reporte") and hasClickAction()).performClick()
             compose.waitUntil(WAIT_MS) { nodes("Copiar").isNotEmpty() }
             compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToNode(hasText("Copiar"))
             compose.onNodeWithText("Copiar").performClick()

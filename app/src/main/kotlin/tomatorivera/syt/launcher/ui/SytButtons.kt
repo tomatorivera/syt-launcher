@@ -103,8 +103,9 @@ fun SytIconButton(
     modifier: Modifier = Modifier,
     tint: Color = SytColors.Tertiary,
     iconSize: Dp = 20.dp,
+    enabled: Boolean = true,
 ) {
-    IconButton(onClick = onClick, modifier = modifier) {
-        Icon(painterResource(icon), description, Modifier.size(iconSize), tint = tint)
+    IconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
+        Icon(painterResource(icon), description, Modifier.size(iconSize), tint = if (enabled) tint else SytColors.Outline)
     }
 }

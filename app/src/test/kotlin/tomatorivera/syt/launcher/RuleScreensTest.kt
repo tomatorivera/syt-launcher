@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import android.provider.Settings
 import android.app.Activity
 import android.content.Intent
 import android.telecom.TelecomManager
@@ -329,7 +330,7 @@ class RulesScreenTest {
 
         compose.onAllNodes(aSwitch)[0].performClick()
 
-        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Tiene un cambio pendiente")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Se desactiva en 24 h")).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(aSwitch)[0].assertIsOn().assertIsNotEnabled()
         assertEquals(true, storedRules().single().isActive)
         applyAfterTheWait()
@@ -356,7 +357,24 @@ class RulesScreenTest {
         }
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Lunch")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("Permitir solo en", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("23:00–09:00, lun a vie").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Solo de 23:00 a 09:00, lun a vie").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun anAllowOnlyRuleIsToldApartByItsSummaryIn12HourFormat() {
+        val app = ApplicationProvider.getApplicationContext<SytApplication>()
+        Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "12")
+        compose.activityRule.scenario.recreate()
+        runBlocking {
+            repository.save(
+                AllowOnlyRule(
+                    DomainRule.NEW_ID, "Social", true, setOf(Target.App("com.instagram.android")),
+                    listOf(ScheduledSlot(TimeSlot(LocalTime.of(19, 0), LocalTime.of(20, 0)), DayOfWeek.entries.toSet())),
+                ),
+            )
+        }
+
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Solo de 7:00 a 8:00 PM")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -396,7 +414,7 @@ class DeleteRuleTest {
         }
         ActivityScenario.launch(RulesActivity::class.java).use {
             compose.waitUntil(WAIT_MS) {
-                compose.onAllNodes(hasText("Tiene un cambio pendiente")).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(hasText("Se borra en 24 h")).fetchSemanticsNodes().isNotEmpty()
             }
             assertEquals(1, storedRules().size)
             applyAfterTheWait()
