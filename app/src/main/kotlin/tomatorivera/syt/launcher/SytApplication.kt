@@ -1,8 +1,8 @@
 package tomatorivera.syt.launcher
 
 import android.app.Application
-import android.view.accessibility.AccessibilityNodeInfo
 import android.content.Context
+import android.view.accessibility.AccessibilityNodeInfo
 import java.io.File
 import java.time.Clock
 import java.time.Duration
@@ -13,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import tomatorivera.syt.launcher.data.AppListCache
 import tomatorivera.syt.launcher.data.BlockedAttemptRepository
@@ -31,6 +32,7 @@ import tomatorivera.syt.launcher.diagnostics.CrashHandler
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.Restrictions
+import tomatorivera.syt.launcher.rules.Target
 
 /** The app's single typed access point, for anything that has a [Context]. */
 val Context.sytApplication: SytApplication get() = applicationContext as SytApplication
@@ -86,6 +88,7 @@ open class SytApplication : Application() {
             reasonRepository,
             manualBlockRepository,
             notificationRepository,
+            { appListCache.apps.filterNotNull().first().mapTo(mutableSetOf()) { Target.App(it.packageName) } },
             clock,
             changeDelay,
         ) { alarmScheduler.reschedule(it) }

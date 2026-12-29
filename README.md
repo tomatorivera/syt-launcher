@@ -66,7 +66,7 @@ Desactiva el servicio de accesibilidad de la app (diaria y de prueba) sin tocar 
 
 ## Pruebas por comando
 
-Solo la versión de prueba ("syt dev") tiene un receptor para cargar y borrar reglas, bloqueos manuales y pedidos de razón, y fijar niveles de notificación, desde la PC, sin tocar la pantalla. Está protegido con el permiso `android.permission.DUMP`, que tiene `adb shell` y ninguna app común. La versión diaria no lo incluye.
+Solo la versión de prueba ("syt dev") tiene un receptor para cargar y borrar reglas, bloqueos manuales y pedidos de razón, fijar niveles de notificación y confirmar la elección inicial, desde la PC, sin tocar la pantalla. Está protegido con el permiso `android.permission.DUMP`, que tiene `adb shell` y ninguna app común. La versión diaria no lo incluye.
 
 Cargar una regla (activa). El formato es `nombre;objetivo,objetivo;franja,franja[;tipo]`. Un objetivo es un paquete, o un sitio escrito `site:youtube.com` (se normaliza como en la app: sin esquema, `www.` ni ruta). Cada franja es `HH:mm-HH:mm` (cruza la medianoche si el fin es anterior al inicio), con días opcionales después de `@` separados por `+` (`mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`; sin días vale todos). El tipo es `block` ("Bloquear en", por defecto), `allow` ("Permitir solo en") o `dnd` ("No molestar", que no tiene franjas: la parte de las franjas queda vacía):
 
@@ -148,6 +148,19 @@ Envejecer las notificaciones filtradas guardadas tantos días, para probar el ve
 
 ```bash
 adb shell am broadcast -a tomatorivera.syt.launcher.AGE_NOTIFICATIONS -p tomatorivera.syt.launcher.dev --ei days 8
+```
+
+Confirmar la elección inicial de qué apps notifican, como la pantalla (una sola vez; los paquetes separados por comas, o `"''"` para ninguna). Desde entonces las apps sin nivel propio son Filtradas, salvo las que no tienen ícono (por ejemplo, `com.android.shell`, con lo que `cmd notification post` sigue llegando):
+
+```bash
+adb shell am broadcast -a tomatorivera.syt.launcher.CONFIRM_NOTIFICATION_CHOICE -p tomatorivera.syt.launcher.dev \
+    --es apps "'com.google.android.dialer,com.google.android.deskclock'"
+```
+
+Volver a como si no se hubiera confirmado (solo en la versión de prueba). No devuelve al panel lo que ya se filtró:
+
+```bash
+adb shell am broadcast -a tomatorivera.syt.launcher.FORGET_NOTIFICATION_CHOICE -p tomatorivera.syt.launcher.dev
 ```
 
 Para probar el filtrado, dar el acceso a las notificaciones (y retirarlo al terminar), publicar una como `com.android.shell` y mirar el panel y la base (copiada a la PC con su `-wal`):

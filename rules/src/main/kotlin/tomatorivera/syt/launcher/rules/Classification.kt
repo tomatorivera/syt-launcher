@@ -43,4 +43,8 @@ private fun someStopsAsking(before: Restrictions, after: Restrictions): Boolean 
 
 /** Whether the notifications of some app are more visible in [after] than in [before]. */
 private fun someShowsMore(before: Restrictions, after: Restrictions): Boolean =
-    before.notificationLevels.keys.any { after.notificationLevelOf(it) < before.notificationLevelOf(it) }
+    (before.notificationLevels.chosen.keys + after.notificationLevels.chosen.keys)
+        .any {
+            after.notificationLevels.of(it) < before.notificationLevels.of(it) ||
+                after.notificationLevels.ofInstalled(it) < before.notificationLevels.ofInstalled(it)
+        }

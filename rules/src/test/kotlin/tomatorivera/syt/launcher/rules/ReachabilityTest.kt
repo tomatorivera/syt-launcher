@@ -166,9 +166,13 @@ class ReachabilityTest {
         rules = (1L..random.nextLong(1, 5)).map { randomRule(random, it) },
         reasonPrompts = pool.filter { random.nextBoolean() }.map(::ReasonPrompt),
         minReasonLength = random.nextInt(50, 53),
-        notificationLevels = apps.associateWith { NotificationLevel.entries.random(random) }
-            .filterValues { it != NotificationLevel.Normal },
+        notificationLevels = randomLevels(random),
     )
+
+    private fun randomLevels(random: Random): NotificationLevels {
+        val levels = NotificationLevels(isInitialChoiceMade = random.nextBoolean())
+        return apps.fold(levels) { chosen, app -> chosen.with(app, NotificationLevel.entries.random(random)) }
+    }
 
     private fun randomRequest(random: Random, current: Restrictions): ChangeRequest {
         val id = current.rules.randomOrNull(random)?.id ?: 1L

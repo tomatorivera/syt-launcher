@@ -5,19 +5,37 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+private const val LEVELS_AND_CHOICE =
+    "SELECT packageName, level FROM notification_levels UNION ALL SELECT NULL, NULL FROM initial_notification_choice"
+
+data class NotificationLevelRow(val packageName: String?, val level: String?)
+
 @Dao
 interface NotificationDao {
-    @Query("SELECT * FROM notification_levels")
-    fun observeLevels(): Flow<List<NotificationLevelEntity>>
+    /**
+     * The levels kept and, as a row of nulls, the initial choice once it is made. Read in one query, so no one sees the
+     * choice without the levels it left.
+     */
+    @Query(LEVELS_AND_CHOICE)
+    fun observeLevels(): Flow<List<NotificationLevelRow>>
 
-    @Query("SELECT * FROM notification_levels")
-    suspend fun levels(): List<NotificationLevelEntity>
+    @Query(LEVELS_AND_CHOICE)
+    suspend fun levels(): List<NotificationLevelRow>
 
     @Upsert
     suspend fun saveLevel(level: NotificationLevelEntity)
 
     @Query("DELETE FROM notification_levels WHERE packageName = :packageName")
     suspend fun deleteLevel(packageName: String)
+
+    @Upsert
+    suspend fun saveInitialChoice(choice: InitialNotificationChoiceEntity)
+
+    @Query("DELETE FROM initial_notification_choice")
+    suspend fun deleteInitialChoice()
+
+    @Query("DELETE FROM notification_levels WHERE level = :level")
+    suspend fun deleteLevelsAt(level: String)
 
     @Upsert
     suspend fun saveFiltered(notification: FilteredNotificationEntity)

@@ -15,13 +15,14 @@ import tomatorivera.syt.launcher.data.storedName
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.DeleteRule
+import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.isValidMinReasonLength
 import tomatorivera.syt.launcher.rules.validate
 import tomatorivera.syt.launcher.rules.validateManualBlock
 
 /**
- * Test build only: loads and clears rules, manual blocks and reason prompts, sets notification levels and ages filtered
- * notifications, from `adb shell am broadcast` (see "Pruebas por comando" in the README).
+ * Test build only: loads and clears rules, manual blocks and reason prompts, sets notification levels, confirms and forgets the
+ * initial notification choice and ages filtered notifications, from `adb shell am broadcast` (see "Pruebas por comando" in the README).
  * The manifest protects it with `android.permission.DUMP`, which `adb shell` has and ordinary apps don't.
  */
 class TestRulesReceiver : BroadcastReceiver() {
@@ -60,6 +61,12 @@ class TestRulesReceiver : BroadcastReceiver() {
                         message = setMinReasonLength(context.sytApplication, intent.getIntExtra(EXTRA_LENGTH, 0))
                     ACTION_SET_NOTIFICATION_LEVEL ->
                         message = setNotificationLevel(context.sytApplication, intent.getStringExtra(EXTRA_LEVEL))
+                    ACTION_CONFIRM_NOTIFICATION_CHOICE ->
+                        message = confirmNotificationChoice(context.sytApplication, intent.getStringExtra(EXTRA_APPS))
+                    ACTION_FORGET_NOTIFICATION_CHOICE -> {
+                        context.sytApplication.notificationRepository.forgetInitialChoice()
+                        message = "initial choice forgotten"
+                    }
                     ACTION_AGE_NOTIFICATIONS ->
                         message = ageNotifications(context.sytApplication, intent.getIntExtra(EXTRA_DAYS, 0))
                     ACTION_REQUEST_DELETE_RULES -> message = requestDeletion(context.sytApplication)
@@ -108,6 +115,15 @@ class TestRulesReceiver : BroadcastReceiver() {
         return "notification level of ${target.packageName} set to ${level.storedName}"
     }
 
+    /** Confirms the initial choice as the real screen does: only once. The apps that notify are separated by commas. */
+    private suspend fun confirmNotificationChoice(app: SytApplication, spec: String?): String {
+        val packages = spec?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
+            ?: return "invalid initial choice: unreadable"
+        val notifying = packages.map { Target.App(it) }.toSet()
+        if (!app.configChanges.confirmInitialNotificationChoice(notifying)) return "invalid initial choice: already made"
+        return "initial choice made with ${notifying.size} apps that notify"
+    }
+
     /**
      * Stores the filtered notifications again as posted and stored [days] earlier, to check their expiry without waiting or
      * moving the phone's clock: saving each one deletes what has expired.
@@ -146,6 +162,9 @@ class TestRulesReceiver : BroadcastReceiver() {
         const val ACTION_SET_MIN_REASON_LENGTH = "tomatorivera.syt.launcher.SET_MIN_REASON_LENGTH"
         const val ACTION_SET_NOTIFICATION_LEVEL = "tomatorivera.syt.launcher.SET_NOTIFICATION_LEVEL"
         const val ACTION_AGE_NOTIFICATIONS = "tomatorivera.syt.launcher.AGE_NOTIFICATIONS"
+        const val ACTION_CONFIRM_NOTIFICATION_CHOICE = "tomatorivera.syt.launcher.CONFIRM_NOTIFICATION_CHOICE"
+        const val ACTION_FORGET_NOTIFICATION_CHOICE = "tomatorivera.syt.launcher.FORGET_NOTIFICATION_CHOICE"
+        const val EXTRA_APPS = "apps"
         const val EXTRA_DAYS = "days"
         const val EXTRA_LEVEL = "level"
         const val EXTRA_TARGETS = "targets"

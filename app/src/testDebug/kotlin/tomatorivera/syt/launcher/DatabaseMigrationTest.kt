@@ -220,6 +220,22 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migratingFrom12To13KeepsTheLevelsWithTheInitialChoiceStillToBeMade() {
+        helper.createDatabase(DATABASE, 12).use { db ->
+            db.execSQL("INSERT INTO notification_levels (packageName, level) VALUES ('com.instagram.android', 'ignored')")
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 13, true).use { db ->
+            db.query("SELECT packageName, level FROM notification_levels").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("com.instagram.android", it.getString(0))
+                assertEquals("ignored", it.getString(1))
+            }
+            db.query("SELECT * FROM initial_notification_choice").use { assertEquals(0, it.count) }
+        }
+    }
+
     private companion object {
         const val DATABASE = "migration-test"
     }

@@ -97,13 +97,13 @@ Los términos del proyecto (objetivo, regla, franja, razón, ingreso, cambio que
 
 | Nivel | Panel de Android | Pantalla de filtradas | Uso previsto |
 |---|---|---|---|
-| **Normal** (por defecto) | Sí | No | WhatsApp, llamadas, apps útiles |
-| **Filtrada** | No | Sí, en silencio | Instagram, Facebook, X |
+| **Normal** | Sí | No | WhatsApp, llamadas, apps útiles |
+| **Filtrada** (por defecto) | No | Sí, en silencio | Instagram, Facebook, X |
 | **Ignorada** | No | No | Pinterest, promociones |
 
 | ID | Requisito |
 |---|---|
-| RF-17 | El usuario asigna un nivel a cada app desde Configuración. Por defecto, todas son "Normal". El nivel es fijo: no cambia según los bloqueos. |
+| RF-17 | El usuario asigna un nivel a cada app desde Configuración. El nivel es fijo: no cambia según los bloqueos. Por defecto las apps son "Filtradas": solo notifican las que el usuario pasa a "Normal". El valor por defecto empieza a regir cuando el usuario confirma la **elección inicial** (en el asistente, después de dar el acceso, o en la sección Notificaciones), en la que marca qué apps notifican; vienen marcadas las de teléfono, mensajes, Ajustes de Android y reloj. Se confirma una sola vez, se aplica al instante y conserva los niveles ya elegidos; hasta entonces las apps sin nivel elegido son "Normales". Alcanza a las apps con ícono de inicio, incluidas las que se instalen después; los componentes del sistema sin ícono y syt quedan en "Normal". |
 | RF-18 | Las notificaciones de apps "Filtradas" se eliminan del panel de Android y se guardan en la base local. |
 | RF-19 | Las notificaciones de apps "Ignoradas" se eliminan del panel de Android y **no** se guardan. |
 | RF-20 | Las notificaciones persistentes que el sistema no permite cancelar se dejan intactas. |

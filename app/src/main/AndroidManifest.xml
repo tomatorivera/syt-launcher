@@ -15,6 +15,10 @@
         <intent>
             <action android:name="android.settings.SETTINGS" />
         </intent>
+        <!-- Para saber qué app es el reloj, que viene marcada al elegir qué apps notifican. -->
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
     </queries>
 
     <!-- Alarmas exactas para los cambios de franja. Android 13 lo otorga solo y no se puede revocar (ver docs/adr/0007). -->
@@ -66,6 +70,7 @@
         <activity android:name=".ManualBlockActivity" android:exported="false" />
         <activity android:name=".HistoryActivity" android:exported="false" />
         <activity android:name=".NotificationLevelsActivity" android:exported="false" />
+        <activity android:name=".InitialChoiceActivity" android:exported="false" />
         <activity android:name=".DiagnosticsActivity" android:exported="false" />
         <activity android:name=".PermissionWizardActivity" android:exported="false" />
 

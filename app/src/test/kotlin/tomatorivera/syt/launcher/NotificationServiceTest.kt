@@ -7,6 +7,7 @@ import android.content.Intent
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.os.BadParcelableException
+import android.net.Uri
 import android.os.Looper
 import android.os.Process
 import android.provider.Settings
@@ -39,12 +40,15 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowNotificationListenerService
 import tomatorivera.syt.launcher.data.FilteredNotificationEntity
+import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.data.SytDatabase
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.NotificationLevel.Filtered
 import tomatorivera.syt.launcher.rules.NotificationLevel.Ignored
 import tomatorivera.syt.launcher.rules.NotificationLevel.Normal
+import tomatorivera.syt.launcher.rules.NotificationLevels
+import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.Target
 
 private const val WAIT_MS = 10_000L
@@ -166,6 +170,124 @@ class NotificationServiceTest {
         val saved = stored().single()
         assertEquals(listOf(CHAT, SECRET_TITLE, SECRET_TEXT), listOf(saved.packageName, saved.title, saved.text))
         assertEquals(message.postTime, saved.postedAt)
+    }
+
+    private fun confirm(vararg notifying: String) =
+        runBlocking { app.configChanges.confirmInitialNotificationChoice(notifying.map { Target.App(it) }.toSet()) }
+
+    @Test
+    fun afterTheInitialChoiceOnlyTheMarkedAppsAndWhatHasNoIconGoOnNotifying() {
+        confirm(NEWS)
+        connect()
+
+        post(notification("com.android.systemui", 1))
+        post(notification(app.packageName, 2))
+        post(notification(NEWS, 3))
+        post(notification(CHAT, 4))
+
+        await("the unmarked one was not removed") { 4 !in panel() }
+        assertEquals(setOf(1, 2, 3), panel())
+        assertEquals(listOf(CHAT), stored().map { it.packageName })
+    }
+
+    @Test
+    fun confirmingTheChoiceFiltersWhatIsAlreadyInThePanel() {
+        connect()
+        post(notification(CHAT, 1))
+        post(notification(NEWS, 2))
+        assertEquals(setOf(1, 2), panel())
+
+        confirm(NEWS)
+
+        await("the unmarked one was not removed") { panel() == setOf(2) }
+    }
+
+    @Test
+    fun anAppInstalledJustNowIsFilteredOnceTheListHasIt() {
+        val installed = "com.example.installed"
+        confirm()
+        connect()
+
+        post(notification(installed, 1))
+        post(notification(CHAT, 2))
+        await("the listed one was not removed") { 2 !in panel() }
+        // Not known to have an icon yet, so it stays.
+        assertEquals(setOf(1), panel())
+
+        app.apps = app.apps + InstalledApp(installed, "Installed", "$installed.Main")
+        app.sendBroadcast(Intent(Intent.ACTION_PACKAGE_ADDED, Uri.parse("package:$installed")))
+
+        await("it was not removed once listed") { panel().isEmpty() }
+    }
+
+    private fun uninstallIconOf(packageName: String) {
+        app.apps = app.apps.filter { it.packageName != packageName }
+        app.sendBroadcast(Intent(Intent.ACTION_PACKAGE_REMOVED, Uri.parse("package:$packageName")))
+        await("the list was not read again") { app.appListCache.apps.value?.none { it.packageName == packageName } == true }
+    }
+
+    private fun submit(packageName: String, level: NotificationLevel) =
+        runBlocking { app.configChanges.submit(SetNotificationLevel(Target.App(packageName), level)) }
+
+    @Test
+    fun filteringAfterTheChoiceSomethingWithoutAnIconFiltersItAndCanBeUndone() {
+        confirm()
+        connect()
+
+        assertTrue(submit("com.android.shell", Filtered) is ChangeResult.Undoable)
+        post(notification("com.android.shell", 1))
+
+        await("it was not removed") { 1 !in panel() }
+    }
+
+    @Test
+    fun anAppThatLostItsIconKeepsTheLevelChosenForIt() {
+        confirm()
+        connect()
+        uninstallIconOf(NEWS)
+
+        submit(NEWS, Filtered)
+        post(notification(NEWS, 1))
+
+        await("it was not removed") { 1 !in panel() }
+    }
+
+    @Test
+    fun undoingForAnAppThatLostItsIconDoesNotShowItMore() {
+        confirm()
+        connect()
+        submit(NEWS, Ignored)
+        val window = runBlocking { app.configChanges.undoWindows.first() }.single()
+        uninstallIconOf(NEWS)
+
+        assertEquals(ChangeResult.Applied, runBlocking { app.configChanges.undo(window.id) })
+        // Once this one goes, the listener has read the levels the undo left.
+        setLevel("com.example.later", Ignored)
+        show(notification("com.example.later", 98))
+        await("the levels were not read again") { 98 !in panel() }
+        post(notification(NEWS, 1))
+
+        await("it was not removed") { 1 !in panel() }
+    }
+
+    @Test
+    fun anUnreadableStoredConversationStartsAgainAndOnlyThatIsLogged() {
+        setLevel(CHAT, Filtered)
+        connect()
+        val posted = show(chat(Sent("Ana", "new", 1)))
+        val now = app.clock.instant().toEpochMilli()
+        runBlocking {
+            app.notificationRepository.saveFiltered(
+                FilteredNotificationEntity(posted.key, CHAT, "Ana", "old", now, now, messages = "[{$SECRET_TEXT"),
+            )
+        }
+
+        service.onNotificationPosted(posted)
+
+        await("the update was not stored") { stored().single().text == "new" }
+        val log = DiagnosticLog.current.readAll()
+        assertTrue("stored conversation" in log)
+        assertFalse(SECRET_TEXT in log)
     }
 
     @Test
@@ -554,7 +676,17 @@ class NotificationServiceTest {
         shadowOf(app.getSystemService(NotificationManager::class.java))
             .setNotificationListenerAccessGranted(ComponentName(app, NotificationService::class.java), true)
 
-        assertFalse(Notice.NotificationAccessOff in pendingNotices(app, DiagnosticLog.current, mapOf(Target.App(CHAT) to Filtered)))
+        assertFalse(Notice.NotificationAccessOff in pendingNotices(app, DiagnosticLog.current, NotificationLevels(mapOf(Target.App(CHAT) to Filtered))))
+    }
+
+    @Test
+    fun theNoticeOfTheMissingAccessShowsOnceTheInitialChoiceIsMade() {
+        assertFalse(Notice.NotificationAccessOff in pendingNotices(app, DiagnosticLog.current, NotificationLevels()))
+
+        confirm()
+
+        val levels = runBlocking { app.notificationRepository.levels.first() }
+        assertTrue(Notice.NotificationAccessOff in pendingNotices(app, DiagnosticLog.current, levels))
     }
 
     @Test

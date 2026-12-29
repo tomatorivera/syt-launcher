@@ -42,8 +42,10 @@ data class ReportData(
     /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
     val nextReevaluation: LocalDateTime?,
     val rules: RulesSummary,
-    /** How many apps have each level other than Normal; never which. */
+    /** How many apps have each level chosen; never which. */
     val notificationLevels: Map<NotificationLevel, Int>,
+    /** The level of the apps with none chosen. */
+    val defaultNotificationLevel: NotificationLevel,
     /** The packages that can never be blocked, as detected now. They are apps, not targets of the user's rules. */
     val essentialPackages: Set<String>,
     /** How many different web domains the rules and manual blocks target; never which. */
@@ -99,6 +101,8 @@ fun buildReport(data: ReportData): String {
         appendLine("Cambios que se pueden deshacer: ${data.undoableChangeCount}")
         appendLine("Objetivos con pedido de razón: ${data.reasonPromptCount}")
         appendLine("Mínimo de caracteres de la razón: ${data.minReasonLength}")
+        appendLine("Nivel de notificación por defecto: ${levelText(data.defaultNotificationLevel)}")
+        appendLine("Apps con notificaciones normales elegidas: ${data.notificationLevels[NotificationLevel.Normal] ?: 0}")
         appendLine("Apps con notificaciones filtradas: ${data.notificationLevels[NotificationLevel.Filtered] ?: 0}")
         appendLine("Apps con notificaciones ignoradas: ${data.notificationLevels[NotificationLevel.Ignored] ?: 0}")
         appendLine("Sitios como objetivo: ${data.domainTargets}")
@@ -126,4 +130,11 @@ private fun chromeBarText(read: Boolean?): String =
         true -> "la última lectura funcionó"
         false -> "la última lectura no encontró la barra"
         null -> "sin lecturas"
+    }
+
+private fun levelText(level: NotificationLevel): String =
+    when (level) {
+        NotificationLevel.Normal -> "Normal"
+        NotificationLevel.Filtered -> "Filtrada"
+        NotificationLevel.Ignored -> "Ignorada"
     }

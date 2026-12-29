@@ -12,8 +12,8 @@ data class ConversationMessage(val sender: String?, val text: String, val sentAt
 }
 
 /**
- * The conversation a filtered notification holds after an update, so no message is lost before it is read: the
- * [stored] one plus the [incoming] messages it doesn't have, in the order they were sent. Apps resend some or all of
+ * The conversation a filtered notification holds after an update, so its messages are not lost before they are read
+ * (only the last [MAX_CONVERSATION_MESSAGES] are kept): the [stored] one plus the [incoming] messages it doesn't have, in the order they were sent. Apps resend some or all of
  * the earlier ones, so a message is the same when its sender, text and time are. An update without messages doesn't
  * replace a conversation: its [plainText], sent at [postedAt], is added unless it says nothing new. Empty when the
  * notification never had messages.

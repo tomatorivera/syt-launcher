@@ -11,17 +11,19 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONException
 import tomatorivera.syt.launcher.data.FilteredNotificationEntity
 import tomatorivera.syt.launcher.data.storedName
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.NotificationAction
 import tomatorivera.syt.launcher.rules.NotificationLevel
+import tomatorivera.syt.launcher.rules.NotificationLevels
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.groupSummaryAction
 import tomatorivera.syt.launcher.rules.notificationAction
@@ -30,7 +32,8 @@ private const val SUMMARY_WAIT_MS = 1_000L
 
 /**
  * Takes the notifications of the apps that are not Normal off Android's panel, storing those of the filtered ones.
- * What the domain says is done with each, also with those already there when it connects or when a level changes.
+ * What the domain says is done with each, also with those already there when it connects, when a level changes or when
+ * the list of apps does: until an app is in it, its default level can't be told, so its notifications stay.
  * Their title and text are never logged (RF-64).
  */
 class NotificationService : NotificationListenerService() {
@@ -38,7 +41,7 @@ class NotificationService : NotificationListenerService() {
 
     // Only the main thread touches these.
     private var connection: CoroutineScope? = null
-    private var levels = emptyMap<Target.App, NotificationLevel>()
+    private var levels = NotificationLevels()
 
     // The groups that had something besides their summary, and the pending looks at summaries, both by group key.
     private val groupsWithMembers = mutableSetOf<String>()
@@ -55,11 +58,17 @@ class NotificationService : NotificationListenerService() {
         connection = scope
         scope.launch { purgeExpired() }
         scope.launch {
-            sytApplication.notificationRepository.levels.distinctUntilChanged().collect { current ->
-                levels = current
-                // Without levels there is nothing to do with them, so they aren't even asked for.
-                if (current.isNotEmpty()) panel().forEach(::handle)
+            val apps = sytApplication.appListCache.apps.map { list ->
+                list.orEmpty().mapTo(mutableSetOf()) { Target.App(it.packageName) }
             }
+            combine(sytApplication.notificationRepository.levels, apps) { stored, withIcon ->
+                stored.copy(appsWithIcon = withIcon)
+            }.distinctUntilChanged()
+                .collect { current ->
+                    levels = current
+                    // With nothing to hide there is nothing to do with them, so they aren't even asked for.
+                    if (current.canHideSome) panel().forEach(::handle)
+                }
         }
     }
 
@@ -78,7 +87,7 @@ class NotificationService : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (Target.App(sbn.packageName) !in levels) return
+        if (levelOf(sbn) == NotificationLevel.Normal) return
         val group = sbn.groupKey
         if (sbn.isGroupSummary) {
             // The group starts over: a later summary on its own is all the app sent.
@@ -92,13 +101,17 @@ class NotificationService : NotificationListenerService() {
         sytApplication.isNotificationListenerConnected = false
         connection?.cancel()
         connection = null
-        levels = emptyMap()
+        levels = NotificationLevels()
         groupsWithMembers.clear()
         summaryChecks.clear()
     }
 
+    private fun levelOf(posted: StatusBarNotification): NotificationLevel =
+        levels.inEffect(Target.App(posted.packageName), syt = Target.App(packageName))
+
     private fun handle(posted: StatusBarNotification) {
-        val level = levels[Target.App(posted.packageName)] ?: return
+        val level = levelOf(posted)
+        if (level == NotificationLevel.Normal) return
         if (posted.isGroupSummary) {
             checkSummaryLater(posted.groupKey)
             return
@@ -127,7 +140,8 @@ class NotificationService : NotificationListenerService() {
     private suspend fun checkSummary(group: String) {
         val ofGroup = panel().filter { it.groupKey == group }
         val summary = ofGroup.firstOrNull { it.isGroupSummary } ?: return
-        val level = levels[Target.App(summary.packageName)] ?: return
+        val level = levelOf(summary)
+        if (level == NotificationLevel.Normal) return
         val hasOthers = ofGroup.any { !it.isGroupSummary }
         if (hasOthers) groupsWithMembers += group
         val action = groupSummaryAction(level, summary.isClearable, hasOthers, group in groupsWithMembers)
@@ -192,8 +206,6 @@ class NotificationService : NotificationListenerService() {
         } catch (e: BadParcelableException) {
             logUnreadable(what, e)
         } catch (e: ClassCastException) {
-            logUnreadable(what, e)
-        } catch (e: JSONException) {
             logUnreadable(what, e)
         }
 
