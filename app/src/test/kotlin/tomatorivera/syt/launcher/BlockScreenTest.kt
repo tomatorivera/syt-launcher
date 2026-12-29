@@ -6,6 +6,7 @@ import android.content.pm.PackageInfo
 import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -50,36 +51,36 @@ class BlockScreenTest {
     fun showsTheTargetTheCausesAndWhenItIsReleased() {
         ActivityScenario.launch<BlockScreenActivity>(intent(LocalDateTime.of(2026, 12, 15, 17, 0))).use {
             compose.onNodeWithText("Instagram está bloqueada").assertIsDisplayed()
-            compose.onNodeWithText("Causa: Night, Work").assertIsDisplayed()
-            compose.onNodeWithText("Se libera a las 17:00").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Causa: Night, Work").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Se libera a las 17:00").assertIsDisplayed()
         }
     }
 
     @Test
     fun saysTomorrowWhenTheReleaseIsOnAnotherDay() {
         ActivityScenario.launch<BlockScreenActivity>(intent(LocalDateTime.of(2026, 12, 16, 9, 0))).use {
-            compose.onNodeWithText("Se libera mañana a las 09:00").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Se libera mañana a las 09:00").assertIsDisplayed()
         }
     }
 
     @Test
     fun saysThereIsNoReleaseWhenItDoesNotComeWithinTheWeek() {
         ActivityScenario.launch<BlockScreenActivity>(intent(null)).use {
-            compose.onNodeWithText("No se libera en la próxima semana").assertIsDisplayed()
+            compose.onNodeWithContentDescription("No se libera en la próxima semana").assertIsDisplayed()
         }
     }
 
     @Test
     fun saysItIsReleasedWhenDoNotDisturbIsTurnedOffIfNothingElseBlocks() {
         ActivityScenario.launch<BlockScreenActivity>(intent(null, awaitsDoNotDisturb = true)).use {
-            compose.onNodeWithText("Se libera al desactivar No molestar").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Se libera al desactivar No molestar").assertIsDisplayed()
         }
     }
 
     @Test
     fun saysNotBeforeTheTimeOfTheOtherBlockWhenThereIsOne() {
         ActivityScenario.launch<BlockScreenActivity>(intent(LocalDateTime.of(2026, 12, 15, 17, 0), awaitsDoNotDisturb = true)).use {
-            compose.onNodeWithText("Se libera al desactivar No molestar y no antes de las 17:00").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Se libera al desactivar No molestar y no antes de las 17:00").assertIsDisplayed()
         }
     }
 

@@ -35,9 +35,9 @@ class LauncherNoticesTest {
     private val app = ApplicationProvider.getApplicationContext<TestSytApplication>()
     private var scenario: ActivityScenario<LauncherActivity>? = null
 
-    private val crashNotice = "La app se cerró inesperadamente — ver reporte"
-    private val serviceNotice = "El servicio de control está desactivado: no se bloquea nada."
-    private val batteryNotice = "Android puede detener el control para ahorrar batería."
+    private val crashNotice = "La app se cerró sola. Ver reporte"
+    private val serviceNotice = "No se bloquea nada. Activar el servicio"
+    private val batteryNotice = "Android puede detener el control. Revisar batería"
 
     @Before
     fun everythingInOrder() {
@@ -150,7 +150,7 @@ class LauncherNoticesTest {
     fun theCrashNoticeOfSettingsAlsoLeadsToTheReport() {
         DiagnosticLog.current.recordCrash(Thread.currentThread(), RuntimeException("boom"))
         ActivityScenario.launch(SettingsActivity::class.java).use { settings ->
-            compose.onNodeWithText(crashNotice).performClick()
+            compose.onNodeWithText(app.getString(R.string.settings_crash_notice)).performClick()
 
             var intent: Intent? = null
             settings.onActivity { intent = shadowOf(it).nextStartedActivity }
