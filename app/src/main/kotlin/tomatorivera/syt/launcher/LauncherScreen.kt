@@ -54,6 +54,7 @@ fun LauncherScreen(
     onOpenAppInfo: (InstalledApp) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenUsageAccess: () -> Unit,
+    onOpenNotice: (LauncherNotice) -> Unit,
 ) {
     val pager = rememberPagerState { LauncherPage.entries.size }
     val scope = rememberCoroutineScope()
@@ -85,6 +86,7 @@ fun LauncherScreen(
             when (LauncherPage.entries[page]) {
                 LauncherPage.Home -> HomePage(viewModel.time, viewModel.favorites, actions, onOpenSettings) {
                     viewModel.statistics?.let { DayStatistics(it, onOpenUsageAccess) }
+                    LauncherNotices(viewModel.notices, onOpenNotice)
                 }
                 LauncherPage.AllApps -> AllAppsPage(viewModel.allApps, actions)
             }

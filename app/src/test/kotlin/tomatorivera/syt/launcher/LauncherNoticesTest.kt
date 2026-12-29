@@ -1,0 +1,145 @@
+package tomatorivera.syt.launcher
+
+import android.content.ComponentName
+import android.content.Intent
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestSytApplication::class)
+class LauncherNoticesTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val app = ApplicationProvider.getApplicationContext<TestSytApplication>()
+    private var scenario: ActivityScenario<LauncherActivity>? = null
+
+    private val crashNotice = "La app se cerró inesperadamente — ver reporte"
+    private val serviceNotice = "El servicio de control está desactivado: no se bloquea nada."
+    private val batteryNotice = "Android puede detener el control para ahorrar batería."
+
+    @Before
+    fun everythingInOrder() {
+        enableService(true)
+        excludeFromBatteryOptimizations(true)
+    }
+
+    @After
+    fun close() {
+        scenario?.close()
+    }
+
+    private fun enableService(enabled: Boolean) {
+        val service = ComponentName(app, ControlService::class.java).flattenToString()
+        Settings.Secure.putString(
+            app.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            if (enabled) service else null,
+        )
+    }
+
+    private fun excludeFromBatteryOptimizations(excluded: Boolean) {
+        shadowOf(app.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(app.packageName, excluded)
+    }
+
+    private fun open() {
+        scenario = ActivityScenario.launch(LauncherActivity::class.java)
+    }
+
+    private fun waitForText(text: String) =
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun startedIntent(): Intent {
+        var intent: Intent? = null
+        scenario?.onActivity { intent = shadowOf(it).nextStartedActivity }
+        return checkNotNull(intent) { "no activity was started" }
+    }
+
+    private fun comeBack() {
+        scenario?.moveToState(Lifecycle.State.CREATED)
+        scenario?.moveToState(Lifecycle.State.RESUMED)
+    }
+
+    @Test
+    fun withNothingToAttendToThereAreNoNotices() {
+        open()
+        compose.waitForIdle()
+
+        listOf(crashNotice, serviceNotice, batteryNotice).forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+    }
+
+    @Test
+    fun withTheServiceOffTheNoticeOpensAccessibilityAndGoesAwayOnceSolved() {
+        enableService(false)
+        open()
+        waitForText(serviceNotice)
+
+        compose.onNodeWithText(serviceNotice).performClick()
+        assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS, startedIntent().action)
+
+        enableService(true)
+        comeBack()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(serviceNotice)).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun theBatteryNoticeAsksForTheExclusion() {
+        excludeFromBatteryOptimizations(false)
+        open()
+        waitForText(batteryNotice)
+
+        compose.onNodeWithText(batteryNotice).performClick()
+
+        val intent = startedIntent()
+        assertEquals(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, intent.action)
+        assertEquals("package:${app.packageName}", intent.dataString)
+    }
+
+    @Test
+    fun afterACrashTheNoticeLeadsToTheReport() {
+        DiagnosticLog.current.recordCrash(Thread.currentThread(), RuntimeException("boom"))
+        open()
+        waitForText(crashNotice)
+
+        compose.onNodeWithText(crashNotice).performClick()
+        val intent = startedIntent()
+        assertEquals(SettingsActivity::class.java.name, intent.component?.className)
+
+        ActivityScenario.launch<SettingsActivity>(intent).use {
+            compose.waitUntil(5_000) { compose.onAllNodes(hasText("Reporte")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Reporte").assertIsDisplayed()
+            assertTrue(compose.onAllNodes(hasText("java.lang.RuntimeException: boom", substring = true))
+                .fetchSemanticsNodes().isNotEmpty())
+        }
+    }
+
+    @Test
+    fun configuracionAlreadyOpenAlsoShowsTheReport() {
+        ActivityScenario.launch(SettingsActivity::class.java).use { settings ->
+            val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SHOW_REPORT, true)
+            settings.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent) }
+
+            compose.waitUntil(5_000) { compose.onAllNodes(hasText("Reporte")).fetchSemanticsNodes().isNotEmpty() }
+        }
+    }
+}

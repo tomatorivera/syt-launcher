@@ -13,6 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +35,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +63,11 @@ import tomatorivera.syt.launcher.rules.ManualBlock
 import tomatorivera.syt.launcher.rules.Rule
 
 class SettingsActivity : ComponentActivity() {
+    companion object {
+        /** Opens the screen generating the diagnostic report, for the crash notice of the launcher. */
+        const val EXTRA_SHOW_REPORT = "show_report"
+    }
+
     private val viewModel: SettingsViewModel by viewModels {
         viewModelFactory {
             initializer {
@@ -101,6 +110,8 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Not when recreated: the report was asked for once, and the view model keeps it.
+        if (savedInstanceState == null) showReportIfAsked(intent)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.shareRequests.collect(::startShare) }
         }
@@ -124,6 +135,15 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        showReportIfAsked(intent)
+    }
+
+    private fun showReportIfAsked(intent: Intent) {
+        if (intent.getBooleanExtra(EXTRA_SHOW_REPORT, false)) viewModel.generateReport()
+    }
+
     override fun onResume() {
         super.onResume()
         viewModel.refreshPlatformState()
@@ -144,8 +164,7 @@ class SettingsActivity : ComponentActivity() {
 
     private fun openHomeSettings() = openSettings(Intent(Settings.ACTION_HOME_SETTINGS))
 
-    private fun requestBatteryExclusion() =
-        openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null)))
+    private fun requestBatteryExclusion() = openSettings(batteryExclusionRequest(this))
 
     private fun editRule(id: Long) {
         startActivity(Intent(this, RuleEditorActivity::class.java).putExtra(RuleEditorActivity.EXTRA_RULE_ID, id))
@@ -297,9 +316,13 @@ private fun LabeledRow(label: String, control: @Composable () -> Unit) {
 /** Shows the start of the report (a full log can be megabytes); copy and share use the whole text. */
 @Composable
 private fun ReportPreview(report: String, onCopy: (String) -> Unit, onShare: (String) -> Unit) {
+    // The report appears at the bottom, out of sight when it was asked for from the top or from the launcher.
+    val title = remember { BringIntoViewRequester() }
+    LaunchedEffect(report) { title.bringIntoView() }
     Text(
         text = stringResource(R.string.settings_report_title),
         style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.bringIntoViewRequester(title),
     )
     Text(
         text = report.take(PREVIEW_CHARACTERS),

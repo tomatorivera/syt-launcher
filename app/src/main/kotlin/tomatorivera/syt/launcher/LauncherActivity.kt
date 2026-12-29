@@ -2,6 +2,7 @@ package tomatorivera.syt.launcher
 
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -46,6 +47,7 @@ class LauncherActivity : ComponentActivity() {
                     minuteTicks = app.minuteTicks(),
                     is24HourFormat = { DateFormat.is24HourFormat(app) },
                     readUsage = DayUsageReader(app, app.clock)::read,
+                    readNotices = { pendingNotices(app, DiagnosticLog.current) },
                 )
             }
         }
@@ -69,6 +71,7 @@ class LauncherActivity : ComponentActivity() {
                     onOpenAppInfo = ::openAppInfo,
                     onOpenSettings = ::openSettings,
                     onOpenUsageAccess = ::openUsageAccess,
+                    onOpenNotice = ::openNotice,
                 )
             }
         }
@@ -97,6 +100,21 @@ class LauncherActivity : ComponentActivity() {
     }
 
     private fun openUsageAccess() = openAndroidSetting(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+
+    private fun openNotice(notice: LauncherNotice) {
+        when (notice) {
+            LauncherNotice.Crash -> openCrashReport()
+            LauncherNotice.ControlServiceOff -> openAndroidSetting(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            LauncherNotice.BatteryOptimized -> openAndroidSetting(batteryExclusionRequest(this))
+        }
+    }
+
+    // CLEAR_TOP and SINGLE_TOP so the report is asked for even if Configuración is already open.
+    private fun openCrashReport() = startActivity(
+        Intent(this, SettingsActivity::class.java)
+            .putExtra(SettingsActivity.EXTRA_SHOW_REPORT, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+    )
 
     /** How long it took from [startedAt] to the next frame on screen (RNF-01), in the log in verbose mode. */
     private fun logFirstFrame(how: String, startedAt: Long) {
@@ -141,4 +159,10 @@ class LauncherActivity : ComponentActivity() {
     // In its own task: in the launcher's, the home button would destroy it with whatever was being edited.
     private fun openSettings() =
         startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+private fun pendingNotices(context: Context, log: DiagnosticLog) = buildList {
+    if (log.hasUnseenCrash) add(LauncherNotice.Crash)
+    if (!isControlServiceEnabled(context)) add(LauncherNotice.ControlServiceOff)
+    if (!isIgnoringBatteryOptimizations(context)) add(LauncherNotice.BatteryOptimized)
 }

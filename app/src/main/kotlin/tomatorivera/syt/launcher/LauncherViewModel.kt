@@ -53,10 +53,14 @@ class LauncherViewModel(
     private val minuteTicks: Flow<Unit>,
     private val is24HourFormat: () -> Boolean,
     private val readUsage: () -> DayUsage?,
+    private val readNotices: () -> List<LauncherNotice>,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     /** Today's statistics; null until they are first read. */
     var statistics by mutableStateOf<Statistics?>(null)
+        private set
+
+    var notices by mutableStateOf(emptyList<LauncherNotice>())
         private set
 
     private var refreshing: Job? = null
@@ -65,6 +69,7 @@ class LauncherViewModel(
     fun refresh() {
         refreshing?.cancel()
         refreshing = viewModelScope.launch {
+            notices = withContext(ioDispatcher) { readNotices() }
             val usage = withContext(ioDispatcher) { readUsage() }
             statistics = if (usage == null) Statistics.NoAccess else Statistics.Available(usage)
         }
