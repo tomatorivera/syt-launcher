@@ -23,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 
 @RunWith(RobolectricTestRunner::class)
@@ -100,6 +101,18 @@ class LauncherNoticesTest {
         enableService(true)
         comeBack()
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(serviceNotice)).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun aPhoneWithoutTheSettingsScreenSaysSo() {
+        enableService(false)
+        open()
+        waitForText(serviceNotice)
+        shadowOf(app).checkActivities(true)
+
+        compose.onNodeWithText(serviceNotice).performClick()
+
+        assertEquals("No se pudo abrir esa pantalla de Android.", ShadowToast.getTextOfLatestToast())
     }
 
     @Test

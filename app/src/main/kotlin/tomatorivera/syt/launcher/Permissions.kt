@@ -1,6 +1,5 @@
 package tomatorivera.syt.launcher
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -72,12 +71,15 @@ fun permissionStatuses(context: Context): List<PermissionStatus> =
 fun appInfoIntent(context: Context): Intent =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
 
-/** Opens a screen of Android, telling the user if the phone doesn't have it. */
-fun Activity.openSystemSettings(intent: Intent) {
+/**
+ * Opens a screen of Android, telling the user if the phone doesn't have it. Outside an activity the [intent] needs
+ * [Intent.FLAG_ACTIVITY_NEW_TASK].
+ */
+fun Context.openSystemSettings(intent: Intent) {
     try {
         startActivity(intent)
     } catch (e: ActivityNotFoundException) {
-        DiagnosticLog.current.error(LogComponent.Settings, "Could not open an Android settings screen", e)
+        DiagnosticLog.current.error(LogComponent.Settings, "Could not open ${intent.action} ${intent.data}", e)
         Toast.makeText(this, R.string.settings_open_failed, Toast.LENGTH_LONG).show()
     }
 }
