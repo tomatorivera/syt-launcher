@@ -157,12 +157,21 @@ class ReevaluationTest {
         assertEquals(true, logged("Reevaluation: $INSTAGRAM already has its block screen up"))
     }
 
-    @Test
-    fun afterAProcessRestartTheForegroundAppIsFoundFromTheActiveWindow() {
-        // A fresh service instance, as after the process was killed: it has seen no window event.
+    /** A fresh service instance, as after the process was killed: it has seen no window event. */
+    private fun connectRestartedService(): ControlService {
+        val connected = "because the control service connected"
+        val before = timesLogged(connected)
         val restarted = Robolectric.buildService(ControlService::class.java).create().get()
         restarted.onServiceConnected()
         awaitUntil("the restarted service to load the rules") { restarted.loadedRestrictions.rules.isNotEmpty() }
+        // Left running, its alarm would be set during the next test, with this test's app.
+        awaitUntil("the alarm of the restarted service") { timesLogged(connected) > before }
+        return restarted
+    }
+
+    @Test
+    fun afterAProcessRestartTheForegroundAppIsFoundFromTheActiveWindow() {
+        val restarted = connectRestartedService()
         shadowOf(restarted).setRootInActiveWindow(AccessibilityNodeInfo().apply { packageName = INSTAGRAM })
         clock.set(Instant.parse("2026-12-15T13:00:00Z"))
 
@@ -173,9 +182,7 @@ class ReevaluationTest {
 
     @Test
     fun afterAProcessRestartSytOrNoActiveWindowOpensNothing() {
-        val restarted = Robolectric.buildService(ControlService::class.java).create().get()
-        restarted.onServiceConnected()
-        awaitUntil("the restarted service to load the rules") { restarted.loadedRestrictions.rules.isNotEmpty() }
+        val restarted = connectRestartedService()
         clock.set(Instant.parse("2026-12-15T13:00:00Z"))
 
         restarted.reevaluateForeground()
