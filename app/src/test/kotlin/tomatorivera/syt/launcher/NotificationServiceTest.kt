@@ -287,6 +287,21 @@ class NotificationServiceTest {
         await("the update was not stored") { stored().single().text == "new" }
         val log = DiagnosticLog.current.readAll()
         assertTrue("stored conversation" in log)
+        assertTrue("starting it again" in log)
+        assertFalse(SECRET_TEXT in log)
+    }
+
+    @Test
+    fun readingAnUnreadableConversationDoesNotSayItStartsAgainNorRepeatsItself() {
+        val now = app.clock.instant().toEpochMilli()
+        val unreadable = FilteredNotificationEntity("k", CHAT, "Ana", "old", now, now, messages = "[{$SECRET_TEXT")
+
+        // The list reads each row again every time it changes.
+        repeat(3) { assertTrue(app.notificationRepository.messagesToShow(unreadable).isEmpty()) }
+
+        val log = DiagnosticLog.current.readAll()
+        assertEquals(log, 1, log.split("stored conversation").size - 1)
+        assertFalse(log, "starting it again" in log)
         assertFalse(SECRET_TEXT in log)
     }
 
