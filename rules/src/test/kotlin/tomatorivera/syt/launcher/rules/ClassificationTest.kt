@@ -128,6 +128,22 @@ class ClassificationTest {
         assertLoosens(wide, both)
     }
 
+    private fun prompts(vararg targets: Target, minLength: Int = DEFAULT_MIN_REASON_LENGTH) =
+        Restrictions(emptyList(), reasonPrompts = targets.map(::ReasonPrompt), minReasonLength = minLength)
+
+    @Test
+    fun removingAReasonPromptLoosensAndAddingOneTightens() = assertLoosens(prompts(instagram, youtube), prompts(youtube))
+
+    @Test
+    fun loweringTheMinimumLengthLoosensAndRaisingItTightens() = assertLoosens(prompts(minLength = 100), prompts(minLength = 50))
+
+    @Test
+    fun swappingThePromptOfOneTargetForAnotherLoosens() =
+        assertEquals(ChangeKind.Loosening, classify(prompts(instagram), prompts(twitter)))
+
+    @Test
+    fun aPromptStillCoveredByItsDomainIsNeutralToRemove() = assertNeutral(prompts(youtube, mobileYoutube), prompts(youtube))
+
     @Test
     fun lookingOnlyAtTheEdgesAgreesWithLookingAtEveryMinute() {
         val random = Random(33)

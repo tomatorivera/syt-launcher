@@ -42,7 +42,7 @@ fun PendingChangesSection(viewModel: ChangesViewModel) {
     pending.forEach { change ->
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(resources.changeText(change.request, rules))
+                Text(resources.changeText(change.request, rules, viewModel.labels))
                 val left = resources.countdownText(Duration.between(now, change.dueAt))
                 Text(stringResource(R.string.pending_change_applies_in, left), style = MaterialTheme.typography.bodySmall)
             }

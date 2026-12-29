@@ -97,7 +97,12 @@ class SettingsActivity : ComponentActivity() {
 
     private val changesViewModel: ChangesViewModel by viewModels {
         viewModelFactory {
-            initializer { ChangesViewModel(sytApplication.configChanges, sytApplication.ruleRepository, sytApplication.clock) }
+            initializer { ChangesViewModel(
+                    sytApplication.configChanges,
+                    sytApplication.ruleRepository,
+                    sytApplication.installedApps,
+                    sytApplication.clock,
+                ) }
         }
     }
 
@@ -116,7 +121,13 @@ class SettingsActivity : ComponentActivity() {
     private val reasonPromptsViewModel: ReasonPromptsViewModel by viewModels {
         viewModelFactory {
             initializer {
-                ReasonPromptsViewModel(sytApplication.reasonRepository, sytApplication.installedApps, DiagnosticLog.current)
+                val app = sytApplication
+                ReasonPromptsViewModel(
+                    app.reasonRepository,
+                    app.installedApps,
+                    app.configChanges,
+                    announce = { app.announceChanges(it, app.clock.zone) },
+                )
             }
         }
     }
@@ -444,6 +455,8 @@ private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, onEdit: (Long)
 @Composable
 private fun ReasonPromptsSection(viewModel: ReasonPromptsViewModel, onPickTargets: (Set<Target>) -> Unit) {
     val targets by viewModel.targets.collectAsState()
+    val locked by viewModel.lockedTargets.collectAsState()
+    val minLengthLocked by viewModel.minLengthLocked.collectAsState()
     val resources = LocalResources.current
     Text(
         text = stringResource(R.string.settings_reason_prompts),
@@ -454,8 +467,11 @@ private fun ReasonPromptsSection(viewModel: ReasonPromptsViewModel, onPickTarget
     if (loaded.isEmpty()) Text(stringResource(R.string.settings_reason_prompts_empty))
     loaded.forEach { target ->
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(resources.targetText(target, viewModel.labels), modifier = Modifier.weight(1f))
-            TextButton(onClick = { viewModel.unmark(target) }) { Text(stringResource(R.string.settings_remove_reason_prompt)) }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(resources.targetText(target, viewModel.labels))
+                if (target in locked) Text(stringResource(R.string.settings_rule_pending), color = MaterialTheme.colorScheme.error)
+            }
+            TextButton(onClick = { viewModel.unmark(target) }, enabled = target !in locked) { Text(stringResource(R.string.settings_remove_reason_prompt)) }
         }
     }
     // Not until the targets are read: the picker starts from them, and picking replaces them.
@@ -480,10 +496,11 @@ private fun ReasonPromptsSection(viewModel: ReasonPromptsViewModel, onPickTarget
                 }
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            enabled = !minLengthLocked,
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
-        OutlinedButton(onClick = viewModel::saveMinLength) { Text(stringResource(R.string.settings_save_min_reason_length)) }
+        OutlinedButton(onClick = viewModel::saveMinLength, enabled = !minLengthLocked) { Text(stringResource(R.string.settings_save_min_reason_length)) }
     }
 }
 

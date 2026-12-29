@@ -2,10 +2,13 @@ package tomatorivera.syt.launcher.data
 
 import java.net.URLDecoder
 import java.net.URLEncoder
+import tomatorivera.syt.launcher.rules.AddReasonPrompt
 import tomatorivera.syt.launcher.rules.ChangeRequest
 import tomatorivera.syt.launcher.rules.DeleteRule
 import tomatorivera.syt.launcher.rules.Operation
+import tomatorivera.syt.launcher.rules.RemoveReasonPrompt
 import tomatorivera.syt.launcher.rules.SaveRule
+import tomatorivera.syt.launcher.rules.SetMinReasonLength
 import tomatorivera.syt.launcher.rules.SetRuleActive
 import tomatorivera.syt.launcher.rules.Target
 
@@ -19,11 +22,18 @@ object OperationCodec {
     private const val DELETE_RULE = "delete_rule"
     private const val SET_RULE_ACTIVE = "set_rule_active"
 
+    private const val ADD_REASON_PROMPT = "add_reason_prompt"
+    private const val REMOVE_REASON_PROMPT = "remove_reason_prompt"
+    private const val SET_MIN_REASON_LENGTH = "set_min_reason_length"
+
     fun encode(operation: Operation): String {
         val fields = when (operation) {
             is SaveRule -> listOf(SAVE_RULE) + ruleFields(operation.rule.toStored())
             is DeleteRule -> listOf(DELETE_RULE, operation.ruleId.toString())
             is SetRuleActive -> listOf(SET_RULE_ACTIVE, operation.ruleId.toString(), operation.isActive.toString())
+            is AddReasonPrompt -> listOf(ADD_REASON_PROMPT, targetText(operation.target))
+            is RemoveReasonPrompt -> listOf(REMOVE_REASON_PROMPT, targetText(operation.target))
+            is SetMinReasonLength -> listOf(SET_MIN_REASON_LENGTH, operation.length.toString())
         }
         return (listOf(VERSION) + fields).joinToString("|") { URLEncoder.encode(it, Charsets.UTF_8) }
     }
@@ -35,6 +45,9 @@ object OperationCodec {
             SAVE_RULE -> SaveRule(rule(fields.drop(2)).toRule())
             DELETE_RULE -> DeleteRule(fields[2].toLong())
             SET_RULE_ACTIVE -> SetRuleActive(fields[2].toLong(), fields[3].toBooleanStrict())
+            ADD_REASON_PROMPT -> AddReasonPrompt(target(fields[2]))
+            REMOVE_REASON_PROMPT -> RemoveReasonPrompt(target(fields[2]))
+            SET_MIN_REASON_LENGTH -> SetMinReasonLength(fields[2].toInt())
             else -> error("Unknown kind of stored operation: $kind")
         }
     }

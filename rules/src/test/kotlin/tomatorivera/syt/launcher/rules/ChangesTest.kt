@@ -72,6 +72,35 @@ class ChangesTest {
     }
 
     @Test
+    fun reasonPromptsAndTheMinimumFollowTheSameRules() {
+        val marked = Restrictions(emptyList(), reasonPrompts = listOf(ReasonPrompt(instagram)), minReasonLength = 100)
+        val tightening = ChangeDecision.Apply(ChangeKind.Tightening)
+
+        assertEquals(ChangeDecision.Delay, decide(marked, RemoveReasonPrompt(instagram), emptyList()))
+        assertEquals(ChangeDecision.Delay, decide(marked, SetMinReasonLength(99), emptyList()))
+        assertEquals(tightening, decide(marked, SetMinReasonLength(101), emptyList()))
+        assertEquals(tightening, decide(marked, AddReasonPrompt(Target.Domain("youtube.com")), emptyList()))
+        assertEquals(ChangeDecision.Apply(ChangeKind.Neutral), decide(marked, AddReasonPrompt(instagram), emptyList()))
+        assertEquals(ChangeDecision.Missing, decide(marked, RemoveReasonPrompt(Target.App("a.b")), emptyList()))
+        assertEquals(ChangeDecision.Missing, decide(marked, SetMinReasonLength(5), emptyList()))
+        assertEquals(
+            ChangeDecision.Locked,
+            decide(marked, SetMinReasonLength(200), listOf(pending(SetMinReasonLength(50)))),
+        )
+    }
+
+    @Test
+    fun aDomainPromptThatOnlyAPendingRemovalWouldMakeNecessaryCannotBeDroppedAtOnce() {
+        val marked = Restrictions(
+            emptyList(),
+            reasonPrompts = listOf(ReasonPrompt(Target.Domain("youtube.com")), ReasonPrompt(Target.Domain("m.youtube.com"))),
+        )
+        val waiting = listOf(pending(RemoveReasonPrompt(Target.Domain("youtube.com"))))
+
+        assertEquals(ChangeDecision.Delay, decide(marked, RemoveReasonPrompt(Target.Domain("m.youtube.com")), waiting))
+    }
+
+    @Test
     fun theNextWakeUpIsTheNextEdgeOrPendingChange() {
         val zone = ZoneId.of("UTC")
         val soon = pending(DeleteRule(1)).copy(dueAt = now + Duration.ofMinutes(1))

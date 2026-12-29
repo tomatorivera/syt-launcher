@@ -13,10 +13,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.data.OperationCodec
 import tomatorivera.syt.launcher.data.PendingChangeEntity
+import tomatorivera.syt.launcher.data.ReasonRepository
 import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.data.SytDatabase
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.AddReasonPrompt
+import tomatorivera.syt.launcher.rules.RemoveReasonPrompt
+import tomatorivera.syt.launcher.rules.SetMinReasonLength
 import tomatorivera.syt.launcher.rules.ChangeDecision
 import tomatorivera.syt.launcher.rules.ChangeKind
 import tomatorivera.syt.launcher.rules.ChangeRequest
@@ -52,6 +56,7 @@ sealed interface ChangeResult {
 class ConfigChanges(
     private val database: SytDatabase,
     private val rules: RuleRepository,
+    private val reasons: ReasonRepository,
     private val clock: Clock,
     private val delay: Duration,
     private val onChanged: suspend (RescheduleReason) -> Unit,
@@ -72,12 +77,18 @@ class ConfigChanges(
             database.withTransaction { decideAndWrite(request) }
         }
         when (result) {
-            ChangeResult.Applied -> onChanged(RescheduleReason.RulesChanged)
+            ChangeResult.Applied -> onChanged(appliedReason(request))
             is ChangeResult.Delayed -> onChanged(RescheduleReason.PendingChangesUpdated)
             ChangeResult.Locked, ChangeResult.Missing -> Unit
         }
         result
     }
+
+    private fun appliedReason(request: ChangeRequest): RescheduleReason =
+        when (request) {
+            is SaveRule, is DeleteRule, is SetRuleActive -> RescheduleReason.RulesChanged
+            is AddReasonPrompt, is RemoveReasonPrompt, is SetMinReasonLength -> RescheduleReason.ReasonPromptsChanged
+        }
 
     private suspend fun decideAndWrite(request: ChangeRequest): ChangeResult =
         when (val decision = decide(current(), request, storedPending())) {
@@ -139,7 +150,11 @@ class ConfigChanges(
         changeDao.deletePending(change.id)
     }
 
-    private suspend fun current(): Restrictions = Restrictions(rules.getAll())
+    private suspend fun current(): Restrictions = Restrictions(
+        rules = rules.getAll(),
+        reasonPrompts = reasons.currentPrompts(),
+        minReasonLength = reasons.currentMinLength(),
+    )
 
     private suspend fun storedPending(): List<PendingChange> = changeDao.pending().map(::toPendingChange)
 
@@ -148,6 +163,9 @@ class ConfigChanges(
             is SaveRule -> rules.store(request.rule)
             is DeleteRule -> rules.remove(request.ruleId)
             is SetRuleActive -> rules.storeActive(request.ruleId, request.isActive)
+            is AddReasonPrompt -> reasons.mark(setOf(request.target))
+            is RemoveReasonPrompt -> reasons.unmark(request.target)
+            is SetMinReasonLength -> reasons.setMinLength(request.length)
         }
     }
 
@@ -169,6 +187,10 @@ class ConfigChanges(
             }
             is DeleteRule -> "deleting rule ${request.ruleId}"
             is SetRuleActive -> "${if (request.isActive) "activating" else "deactivating"} rule ${request.ruleId}"
+            // Without the target, like the rest of the log about reason prompts.
+            is AddReasonPrompt -> "adding a reason prompt"
+            is RemoveReasonPrompt -> "removing a reason prompt"
+            is SetMinReasonLength -> "setting the minimum reason length to ${request.length}"
         }
 
     private fun kindText(kind: ChangeKind): String = kind.name.lowercase()

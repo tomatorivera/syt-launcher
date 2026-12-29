@@ -7,6 +7,9 @@ import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import tomatorivera.syt.launcher.rules.AddReasonPrompt
+import tomatorivera.syt.launcher.rules.RemoveReasonPrompt
+import tomatorivera.syt.launcher.rules.SetMinReasonLength
 import tomatorivera.syt.launcher.rules.ChangeRequest
 import tomatorivera.syt.launcher.rules.DeleteRule
 import tomatorivera.syt.launcher.rules.Rule
@@ -17,7 +20,7 @@ private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM")
 private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
 
 /** What [request] changes, in words. A rule is named as the request has it, or else as it is stored in [rules]. */
-fun Resources.changeText(request: ChangeRequest, rules: List<Rule>): String {
+fun Resources.changeText(request: ChangeRequest, rules: List<Rule>, labels: Map<String, String>): String {
     fun name(id: Long) = rules.firstOrNull { it.id == id }?.name ?: getString(R.string.change_unknown_rule)
     return when (request) {
         is SaveRule -> getString(
@@ -29,6 +32,9 @@ fun Resources.changeText(request: ChangeRequest, rules: List<Rule>): String {
             if (request.isActive) R.string.change_activate_rule else R.string.change_deactivate_rule,
             name(request.ruleId),
         )
+        is AddReasonPrompt -> getString(R.string.change_add_reason_prompt, targetText(request.target, labels))
+        is RemoveReasonPrompt -> getString(R.string.change_remove_reason_prompt, targetText(request.target, labels))
+        is SetMinReasonLength -> getString(R.string.change_min_reason_length, request.length)
     }
 }
 

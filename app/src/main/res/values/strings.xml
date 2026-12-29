@@ -53,6 +53,9 @@
     <string name="change_delete_rule">Borrar la regla \"%1$s\"</string>
     <string name="change_activate_rule">Activar la regla \"%1$s\"</string>
     <string name="change_deactivate_rule">Desactivar la regla \"%1$s\"</string>
+    <string name="change_add_reason_prompt">Pedir razón para %1$s</string>
+    <string name="change_remove_reason_prompt">Dejar de pedir razón para %1$s</string>
+    <string name="change_min_reason_length">Cambiar el mínimo de la razón a %1$d caracteres</string>
     <string name="change_unknown_rule">borrada</string>
     <string name="change_applied">Aplicado</string>
     <string name="change_delayed">Queda pendiente: se aplica el %1$s a las %2$s</string>

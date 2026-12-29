@@ -9,8 +9,9 @@ enum class ChangeKind { Loosening, Tightening, Neutral }
 
 /**
  * Compares what [before] and [after] restrict, whatever the edit that led from one to the other. It loosens when some
- * target is blocked before and not after at some minute of the week, with or without Do Not Disturb; otherwise it
- * tightens when some restriction is gained. Inactive rules are as good as missing. Manual blocks are not compared:
+ * target is blocked before and not after at some minute of the week, with or without Do Not Disturb, when some target
+ * stops asking for a reason, or when the minimum length of one goes down; otherwise it tightens when some restriction
+ * is gained. Inactive rules are as good as missing. Manual blocks are not compared:
  * creating or extending one only tightens, and there is no request that shortens one.
  */
 fun classify(before: Restrictions, after: Restrictions): ChangeKind {
@@ -18,7 +19,8 @@ fun classify(before: Restrictions, after: Restrictions): ChangeKind {
     val rulesAfter = Restrictions(after.rules.filter { it.isActive })
     val targets = (rulesBefore.rules + rulesAfter.rules).flatMapTo(mutableSetOf()) { it.targets }
     val instants = instantsOfChange(rulesBefore.rules + rulesAfter.rules)
-    var gains = false
+    if (after.minReasonLength < before.minReasonLength || someStopsAsking(before, after)) return ChangeKind.Loosening
+    var gains = after.minReasonLength > before.minReasonLength || someStopsAsking(after, before)
     for (target in targets) {
         for (at in instants) {
             for (doNotDisturb in listOf(false, true)) {
@@ -31,6 +33,10 @@ fun classify(before: Restrictions, after: Restrictions): ChangeKind {
     }
     return if (gains) ChangeKind.Tightening else ChangeKind.Neutral
 }
+
+/** Whether some target marked in [before] is not asked for a reason in [after]. */
+private fun someStopsAsking(before: Restrictions, after: Restrictions): Boolean =
+    before.reasonPrompts.any { after.reasonPromptsCovering(it.target).isEmpty() }
 
 /** A Monday, the start of the week the slots are compared over. */
 private val WEEK_START: LocalDateTime = LocalDate.of(2024, 1, 1).atStartOfDay()

@@ -20,6 +20,11 @@ class ReasonRepository(private val dao: ReasonDao) {
 
     val minLength: Flow<Int> = dao.observeMinLength().map { it ?: DEFAULT_MIN_REASON_LENGTH }
 
+    /** The prompts and the minimum length now, for a change that reads and writes them in one transaction. */
+    suspend fun currentPrompts(): List<ReasonPrompt> = dao.prompts().map { ReasonPrompt(targetOf(it.kind, it.value)) }
+
+    suspend fun currentMinLength(): Int = dao.minLength() ?: DEFAULT_MIN_REASON_LENGTH
+
     suspend fun mark(targets: Set<Target>) {
         dao.insertPrompts(targets.map { ReasonPromptEntity(it.kind, it.id) })
     }

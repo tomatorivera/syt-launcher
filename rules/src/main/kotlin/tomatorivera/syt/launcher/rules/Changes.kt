@@ -16,9 +16,18 @@ data class DeleteRule(val ruleId: Long) : ChangeRequest
 
 data class SetRuleActive(val ruleId: Long, val isActive: Boolean) : ChangeRequest
 
+/** Marks [target] with a reason prompt. */
+data class AddReasonPrompt(val target: Target) : ChangeRequest
+
+data class RemoveReasonPrompt(val target: Target) : ChangeRequest
+
+data class SetMinReasonLength(val length: Int) : ChangeRequest
+
 /** What an operation changes. Only one change at a time can be waiting for it. */
 sealed interface ChangedEntity {
     data class OfRule(val ruleId: Long) : ChangedEntity
+    data class OfReasonPrompt(val target: Target) : ChangedEntity
+    data object MinReasonLength : ChangedEntity
 }
 
 /** Null for the creation of something that does not exist yet. */
@@ -27,14 +36,24 @@ val Operation.entity: ChangedEntity?
         is SaveRule -> rule.id.takeIf { it != Rule.NEW_ID }?.let(ChangedEntity::OfRule)
         is DeleteRule -> ChangedEntity.OfRule(ruleId)
         is SetRuleActive -> ChangedEntity.OfRule(ruleId)
+        is AddReasonPrompt -> ChangedEntity.OfReasonPrompt(target)
+        is RemoveReasonPrompt -> ChangedEntity.OfReasonPrompt(target)
+        is SetMinReasonLength -> ChangedEntity.MinReasonLength
     }
 
-/** The restrictions with [operation] applied, or null when what it changes no longer exists. */
+/** The restrictions with [operation] applied, or null when what it changes no longer exists or the value is not valid. */
 fun Restrictions.after(operation: Operation): Restrictions? =
     when (operation) {
         is SaveRule -> withSaved(operation.rule)
         is DeleteRule -> rule(operation.ruleId)?.let { old -> copy(rules = rules - old) }
         is SetRuleActive -> rule(operation.ruleId)?.let { withSaved(it.withActive(operation.isActive)) }
+        is AddReasonPrompt -> {
+            val prompt = ReasonPrompt(operation.target)
+            if (prompt in reasonPrompts) this else copy(reasonPrompts = reasonPrompts + prompt)
+        }
+        is RemoveReasonPrompt -> ReasonPrompt(operation.target).takeIf { it in reasonPrompts }
+            ?.let { copy(reasonPrompts = reasonPrompts - it) }
+        is SetMinReasonLength -> operation.length.takeIf(::isValidMinReasonLength)?.let { copy(minReasonLength = it) }
     }
 
 fun Restrictions.rule(id: Long): Rule? = rules.firstOrNull { it.id == id }
@@ -98,10 +117,7 @@ fun decide(current: Restrictions, request: ChangeRequest, pending: List<PendingC
  * target. Only the alternatives about the same targets matter; with too many to try, it counts as loosening.
  */
 private fun loosensSomeReachable(current: Restrictions, request: ChangeRequest, alternatives: List<Operation>): Boolean {
-    val touched = current.targetsTouchedBy(request)
-    val related = alternatives.filter { alternative ->
-        current.targetsTouchedBy(alternative).any { other -> touched.any { it.covers(other) || other.covers(it) } }
-    }
+    val related = alternatives.filter { current.interact(request, it) }
     if (related.size > MAX_RELATED_ALTERNATIVES) return true
     return (1 until (1 shl related.size)).any { chosen ->
         val base = related.filterIndexed { index, _ -> chosen and (1 shl index) != 0 }
@@ -109,6 +125,13 @@ private fun loosensSomeReachable(current: Restrictions, request: ChangeRequest, 
         val after = base.after(request)
         after != null && classify(base, after) == ChangeKind.Loosening
     }
+}
+
+/** Whether applying one operation can change what the other one does: they are about targets that cover each other. */
+private fun Restrictions.interact(one: Operation, other: Operation): Boolean {
+    if (one is SetMinReasonLength || other is SetMinReasonLength) return one.entity == other.entity
+    val targets = targetsTouchedBy(one)
+    return targetsTouchedBy(other).any { theirs -> targets.any { it.covers(theirs) || theirs.covers(it) } }
 }
 
 /** Every combination of the related alternatives is tried, so there is a limit to how many. */
@@ -120,6 +143,9 @@ private fun Restrictions.targetsTouchedBy(operation: Operation): Set<Target> =
         is SaveRule -> operation.rule.targets + rule(operation.rule.id)?.targets.orEmpty()
         is DeleteRule -> rule(operation.ruleId)?.targets.orEmpty()
         is SetRuleActive -> rule(operation.ruleId)?.targets.orEmpty()
+        is AddReasonPrompt -> setOf(operation.target)
+        is RemoveReasonPrompt -> setOf(operation.target)
+        is SetMinReasonLength -> emptySet()
     }
 
 /**

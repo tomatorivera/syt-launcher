@@ -1,13 +1,20 @@
 package tomatorivera.syt.launcher
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.Clock
 import java.time.Instant
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.rules.PendingChange
 import tomatorivera.syt.launcher.rules.Rule
@@ -16,7 +23,9 @@ import tomatorivera.syt.launcher.rules.Rule
 class ChangesViewModel(
     private val changes: ConfigChanges,
     ruleRepository: RuleRepository,
+    installedApps: InstalledApps,
     private val clock: Clock,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     val pending: StateFlow<List<PendingChange>> =
         changes.pending.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
@@ -24,6 +33,16 @@ class ChangesViewModel(
     /** The stored rules, to name the ones the changes are about. */
     val rules: StateFlow<List<Rule>> =
         ruleRepository.rules.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    /** Visible name of each installed app, to name the targets the changes are about. */
+    var labels by mutableStateOf(emptyMap<String, String>())
+        private set
+
+    init {
+        viewModelScope.launch {
+            labels = withContext(ioDispatcher) { installedApps.list().associate { it.packageName to it.label } }
+        }
+    }
 
     /** The current time, for the countdowns. */
     fun now(): Instant = clock.instant()

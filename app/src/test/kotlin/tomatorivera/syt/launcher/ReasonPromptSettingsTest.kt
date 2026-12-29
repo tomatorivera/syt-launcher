@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -61,8 +62,33 @@ class ReasonPromptSettingsTest {
         compose.waitUntil(WAIT_MS) { nodes("Sitio: youtube.com").isEmpty() }
         compose.onNodeWithText("Quitar").performScrollTo().performClick()
 
+        // Removing it waits: it keeps asking until then.
+        compose.waitUntil(WAIT_MS) { nodes("Dejar de pedir razón para Instagram").isNotEmpty() }
+        compose.onNodeWithText("Quitar").performScrollTo().assertIsNotEnabled()
+        assertEquals(listOf<Target>(Target.App("com.instagram.android")), markedTargets())
+
+        applyAfterTheWait()
+
         compose.waitUntil(WAIT_MS) { nodes("Ninguna app ni sitio pide una razón.").isNotEmpty() }
         assertEquals(emptyList<Target>(), markedTargets())
+    }
+
+    private fun applyAfterTheWait() {
+        val app = ApplicationProvider.getApplicationContext<TestSytApplication>()
+        app.clock.set(app.clock.instant() + app.changeDelay)
+        runBlocking { app.alarmScheduler.reschedule(RescheduleReason.AlarmFired) }
+    }
+
+    @Test
+    fun raisingTheMinimumAppliesAtOnce() {
+        compose.waitUntil(WAIT_MS) { nodes("50").isNotEmpty() }
+
+        compose.onNodeWithText("50").performScrollTo().performTextClearance()
+        compose.onNodeWithText("Mínimo de caracteres").performTextInput("80")
+        compose.onNodeWithText("Guardar mínimo").performScrollTo().performClick()
+
+        compose.waitUntil(WAIT_MS) { minLength() == 80 }
+        assertEquals(0, runBlocking { app.configChanges.pending.first() }.size)
     }
 
     @Test
@@ -79,6 +105,12 @@ class ReasonPromptSettingsTest {
         compose.onNodeWithText("Mínimo de caracteres").performTextInput("20")
         compose.onNodeWithText("Guardar mínimo").performScrollTo().performClick()
 
+        // Lowering it waits.
+        compose.waitUntil(WAIT_MS) { nodes("Cambiar el mínimo de la razón a 20 caracteres").isNotEmpty() }
+        compose.onNodeWithText("Guardar mínimo").performScrollTo().assertIsNotEnabled()
+        assertEquals(50, minLength())
+
+        applyAfterTheWait()
         compose.waitUntil(WAIT_MS) { minLength() == 20 }
     }
 }
