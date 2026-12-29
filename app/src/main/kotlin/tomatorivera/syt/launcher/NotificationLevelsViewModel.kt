@@ -16,6 +16,7 @@ import tomatorivera.syt.launcher.data.NotificationRepository
 import tomatorivera.syt.launcher.data.NotificationRetentionStore
 import tomatorivera.syt.launcher.rules.ChangedEntity
 import tomatorivera.syt.launcher.rules.NotificationLevel
+import tomatorivera.syt.launcher.rules.NotificationLevels
 import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.lockedEntities
@@ -37,9 +38,14 @@ class NotificationLevelsViewModel(
 
     fun setRetentionDays(days: Int) = retention.setDays(days)
 
+    /** The levels as stored, `null` until the first read. */
+    val levels: StateFlow<NotificationLevels?> =
+        repository.levels.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
     /**
      * Every installed app but syt, and those that have a level and are gone, by name. Essential apps are among them:
-     * they can't be blocked, but their notifications can be hidden. `null` until the first read.
+     * they can't be blocked, but their notifications can be hidden. Those that notify come first. `null` until the first
+     * read.
      */
     val apps: StateFlow<List<AppNotificationLevel>?> =
         combine(apps.filterNotNull(), repository.levels, changes.pending) { installed, levels, pending ->
@@ -55,7 +61,7 @@ class NotificationLevelsViewModel(
                         isLocked = ChangedEntity.OfNotificationLevel(it) in locked,
                     )
                 }
-                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+                .sortedWith(compareBy<AppNotificationLevel> { it.level }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.label })
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)

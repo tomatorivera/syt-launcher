@@ -198,6 +198,12 @@
     <string name="settings_wallpaper_veil_description">Velo oscuro</string>
     <string name="settings_notifications">Notificaciones</string>
     <string name="settings_notifications_all_normal">Todas las apps están en Normal.</string>
+    <string name="settings_notifications_all_filtered">Todas las apps están en Filtrada: ninguna notifica.</string>
+    <string name="settings_notifications_initial_choice">Elegir qué apps notifican</string>
+    <string name="choice_title">Qué apps notifican</string>
+    <string name="choice_explanation">Las marcadas siguen llegando como siempre. Las demás pasan a Filtrada, igual que las que instales después. Se confirma una sola vez: después, sumar una app tarda 24 h.</string>
+    <string name="choice_kept">%1$s (%2$s)</string>
+    <string name="choice_confirm">Confirmar</string>
     <string name="settings_notifications_app">%1$s: %2$s</string>
     <string name="settings_notifications_silence_hint">Silenciá en los ajustes de Android las apps Filtradas o Ignoradas: si no, una notificación puede sonar o verse un instante antes de sacarla.</string>
     <string name="settings_notifications_choose">Elegir niveles</string>
@@ -261,6 +267,9 @@
     <string name="diagnostics_open_wizard">Abrir el asistente de permisos</string>
     <string name="wizard_title">Permisos</string>
     <string name="wizard_skip">Saltear</string>
+    <string name="wizard_choose_title">Notificaciones</string>
+    <string name="wizard_choose_purpose">Marcá qué apps te notifican. Las demás quedan en la pantalla de filtradas.</string>
+    <string name="wizard_choose_apps">Elegir apps</string>
     <string name="wizard_done">No quedan pasos. El estado de cada permiso está en Diagnóstico.</string>
     <string name="wizard_close">Cerrar</string>
     <string name="diagnostics_log">Últimas entradas del log</string>
