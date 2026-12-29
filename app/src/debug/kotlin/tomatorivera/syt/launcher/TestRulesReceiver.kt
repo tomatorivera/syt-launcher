@@ -11,11 +11,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
 import tomatorivera.syt.launcher.rules.validate
 import tomatorivera.syt.launcher.rules.validateManualBlock
 
 /**
- * Test build only: loads and clears rules and manual blocks from `adb shell am broadcast` (see "Pruebas por comando" in the README).
+ * Test build only: loads and clears rules, manual blocks and reason prompts from `adb shell am broadcast` (see "Pruebas por comando" in the README).
  * The manifest protects it with `android.permission.DUMP`, which `adb shell` has and ordinary apps don't.
  */
 class TestRulesReceiver : BroadcastReceiver() {
@@ -44,6 +45,14 @@ class TestRulesReceiver : BroadcastReceiver() {
                         val deleted = context.sytApplication.manualBlockRepository.deleteAll()
                         message = "$deleted manual blocks deleted"
                     }
+                    ACTION_ADD_REASON_PROMPT ->
+                        message = addReasonPrompts(context.sytApplication, intent.getStringExtra(EXTRA_TARGETS))
+                    ACTION_CLEAR_REASON_PROMPTS -> {
+                        context.sytApplication.reasonRepository.unmarkAll()
+                        message = "reason prompts removed"
+                    }
+                    ACTION_SET_MIN_REASON_LENGTH ->
+                        message = setMinReasonLength(context.sytApplication, intent.getIntExtra(EXTRA_LENGTH, 0))
                     ACTION_CLEAR_RULES -> {
                         val rules = repository.rules.first()
                         rules.forEach { repository.delete(it.id) }
@@ -58,6 +67,20 @@ class TestRulesReceiver : BroadcastReceiver() {
             pending.resultData = message
             pending.finish()
         }
+    }
+
+    /** Marks apps and sites as the real screen does: essential apps are rejected. */
+    private suspend fun addReasonPrompts(app: SytApplication, spec: String?): String {
+        val targets = spec?.let(::parseTestReasonTargets) ?: return "invalid reason prompt: unreadable"
+        if (targets.any { it in app.essentialApps.refresh() }) return "invalid reason prompt: essential target"
+        app.reasonRepository.mark(targets)
+        return "reason prompt saved for ${targets.size} targets"
+    }
+
+    private suspend fun setMinReasonLength(app: SytApplication, length: Int): String {
+        if (length !in MIN_REASON_LENGTH_RANGE) return "invalid minimum length: $length"
+        app.reasonRepository.setMinLength(length)
+        return "minimum reason length $length"
     }
 
     /** Starts a manual block as the real screen does, with its validation; the test build can also delete them. */
@@ -76,6 +99,11 @@ class TestRulesReceiver : BroadcastReceiver() {
         const val ACTION_CLEAR_RULES = "tomatorivera.syt.launcher.CLEAR_RULES"
         const val ACTION_ADD_MANUAL_BLOCK = "tomatorivera.syt.launcher.ADD_MANUAL_BLOCK"
         const val ACTION_CLEAR_MANUAL_BLOCKS = "tomatorivera.syt.launcher.CLEAR_MANUAL_BLOCKS"
+        const val ACTION_ADD_REASON_PROMPT = "tomatorivera.syt.launcher.ADD_REASON_PROMPT"
+        const val ACTION_CLEAR_REASON_PROMPTS = "tomatorivera.syt.launcher.CLEAR_REASON_PROMPTS"
+        const val ACTION_SET_MIN_REASON_LENGTH = "tomatorivera.syt.launcher.SET_MIN_REASON_LENGTH"
+        const val EXTRA_TARGETS = "targets"
+        const val EXTRA_LENGTH = "length"
         const val EXTRA_RULE = "rule"
         const val EXTRA_BLOCK = "block"
     }

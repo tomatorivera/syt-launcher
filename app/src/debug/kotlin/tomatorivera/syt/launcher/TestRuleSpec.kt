@@ -87,6 +87,9 @@ private const val TYPE_DND = "dnd"
 /** A manual block as the test command gives it: the [targets] and the [minutes] from now until it ends. */
 data class TestManualBlock(val targets: Set<Target>, val minutes: Long)
 
+/** Parses the `target,target` of a test reason prompt (targets as in [parseTestRule]). Returns null if it isn't valid. */
+fun parseTestReasonTargets(spec: String): Set<Target>? = parseTestTargets(spec)?.takeIf { it.isNotEmpty() }
+
 /** Parses a test manual block from `target,target;minutes` (targets as in [parseTestRule]). Returns null if the text doesn't have that shape. */
 fun parseTestManualBlock(spec: String): TestManualBlock? {
     val parts = spec.split(';')

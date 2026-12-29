@@ -45,6 +45,13 @@
     <string name="settings_manual_blocks_empty">No hay bloqueos manuales en curso.</string>
     <string name="settings_new_manual_block">Nuevo bloqueo manual</string>
     <string name="settings_extend_manual_block">Extender</string>
+    <string name="settings_reason_prompts">Pedido de razón</string>
+    <string name="settings_reason_prompts_empty">Ninguna app ni sitio pide una razón.</string>
+    <string name="settings_remove_reason_prompt">Quitar</string>
+    <string name="settings_pick_reason_targets">Elegir apps y sitios que piden razón</string>
+    <string name="settings_min_reason_length">Mínimo de caracteres</string>
+    <string name="settings_min_reason_length_error">Tiene que ser un número entre %1$d y %2$d.</string>
+    <string name="settings_save_min_reason_length">Guardar mínimo</string>
     <string name="manual_block_title">Bloqueo manual</string>
     <string name="manual_block_extend_title">Extender bloqueo manual</string>
     <string name="manual_block_end_time">Hora de fin</string>

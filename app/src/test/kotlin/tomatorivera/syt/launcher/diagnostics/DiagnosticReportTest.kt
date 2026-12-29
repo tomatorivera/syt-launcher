@@ -36,6 +36,7 @@ class DiagnosticReportTest {
         rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
         essentialPackages: Set<String> = emptySet(),
         manualBlockEnds: List<LocalDateTime> = emptyList(),
+        reasonPromptCount: Int = 0,
         domainTargets: Int = 0,
         chromeAddressBarRead: Boolean? = null,
     ) = buildReport(
@@ -52,6 +53,8 @@ class DiagnosticReportTest {
             domainTargets = domainTargets,
             chromeAddressBarRead = chromeAddressBarRead,
             manualBlockEnds = manualBlockEnds,
+            reasonPromptCount = reasonPromptCount,
+            minReasonLength = 50,
             lastCrash = lastCrash,
             logLines = lines,
             fullLog = fullLog,
@@ -61,6 +64,8 @@ class DiagnosticReportTest {
     @Test
     fun countsTheDomainTargetsWithoutNamingThem() {
         assertTrue(report(domainTargets = 3).contains("Sitios como objetivo: 3"))
+        assertTrue(report(reasonPromptCount = 2).contains("Objetivos con pedido de razón: 2"))
+        assertTrue(report().contains("Mínimo de caracteres de la razón: 50"))
     }
 
     @Test
