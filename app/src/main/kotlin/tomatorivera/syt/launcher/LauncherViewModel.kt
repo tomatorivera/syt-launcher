@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.Clock
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -51,6 +52,7 @@ class LauncherViewModel(
     private val ownPackage: String,
     private val clock: Clock,
     private val minuteTicks: Flow<Unit>,
+    private val unlocks: Flow<Unit>,
     private val is24HourFormat: () -> Boolean,
     private val readUsage: () -> DayUsage?,
     private val readNotices: () -> List<LauncherNotice>,
@@ -64,10 +66,12 @@ class LauncherViewModel(
         private set
 
     private var refreshing: Job? = null
+    private var refreshedOn: LocalDate? = null
 
-    /** Reads again what only changes while the user is elsewhere. What was shown stays until the new value arrives. */
+    /** Reads again what only changes while the user is elsewhere, or with a new day. What was shown stays until the new value arrives. */
     fun refresh() {
         refreshing?.cancel()
+        refreshedOn = LocalDate.now(clock)
         refreshing = viewModelScope.launch {
             notices = withContext(ioDispatcher) { readNotices() }
             val usage = withContext(ioDispatcher) { readUsage() }
@@ -97,7 +101,15 @@ class LauncherViewModel(
     }
 
     suspend fun observe(): Unit = coroutineScope {
-        launch { minuteTicks.collect { time = currentTime() } }
+        launch {
+            minuteTicks.collect {
+                time = currentTime()
+                // The totals of the day start again at midnight.
+                if (refreshedOn.let { it != null && it != LocalDate.now(clock) }) refresh()
+            }
+        }
+        // The launcher may be shown before Android has recorded the unlock.
+        launch { unlocks.collect { refresh() } }
         launch {
             combine(apps.filterNotNull(), favoriteRepository.favorites) { installed, chosen ->
                 favoriteApps(installed, chosen) to launcherApps(installed, ownPackage, chosen)

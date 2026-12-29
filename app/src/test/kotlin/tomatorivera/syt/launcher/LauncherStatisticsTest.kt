@@ -3,6 +3,8 @@ package tomatorivera.syt.launcher
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.Intent
+import android.os.Looper
 import android.os.Process
 import android.provider.Settings
 import androidx.compose.ui.test.hasText
@@ -80,6 +82,36 @@ class LauncherStatisticsTest {
         waitForText("1 h 15 min de uso hoy")
         compose.onNodeWithText("2 desbloqueos").assertExists()
         compose.onNodeWithText(noAccess).assertDoesNotExist()
+    }
+
+    private fun broadcast(action: String) {
+        app.sendBroadcast(Intent(action))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun unlockingWithTheLauncherInViewReadsTheUnlockAgain() {
+        giveUsageAccess()
+        open()
+        waitForText("0 desbloqueos")
+
+        record("2026-12-15T09:59:00Z", UsageEvents.Event.KEYGUARD_HIDDEN)
+        broadcast(Intent.ACTION_USER_PRESENT)
+
+        waitForText("1 desbloqueo")
+    }
+
+    @Test
+    fun theTotalsStartAgainWhenTheDayChangesInView() {
+        giveUsageAccess()
+        record("2026-12-15T08:00:00Z", UsageEvents.Event.KEYGUARD_HIDDEN)
+        open()
+        waitForText("1 desbloqueo")
+
+        app.clock.set(Instant.parse("2026-12-16T00:00:00Z"))
+        broadcast(Intent.ACTION_TIME_TICK)
+
+        waitForText("0 desbloqueos")
     }
 
     @Test

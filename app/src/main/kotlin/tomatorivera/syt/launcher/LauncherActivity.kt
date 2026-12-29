@@ -45,6 +45,7 @@ class LauncherActivity : ComponentActivity() {
                     ownPackage = app.packageName,
                     clock = app.clock,
                     minuteTicks = app.minuteTicks(),
+                    unlocks = app.unlocks(),
                     is24HourFormat = { DateFormat.is24HourFormat(app) },
                     readUsage = DayUsageReader(app, app.clock)::read,
                     readNotices = { pendingNotices(app, DiagnosticLog.current) },
