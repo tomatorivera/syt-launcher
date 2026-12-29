@@ -28,7 +28,6 @@ import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.Access
 import tomatorivera.syt.launcher.rules.BlockCause
 import tomatorivera.syt.launcher.rules.BlockedAttempt
-import tomatorivera.syt.launcher.rules.EntryTracker
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.evaluate
@@ -53,17 +52,12 @@ class ControlService : AccessibilityService() {
     // Events arrive on the main thread, the only one that touches this and the cache below.
     private var blockedPackage: String? = null
 
-    // The app over which the block screen of a site, or a reason screen, was just launched and has not come up yet. It
-    // can emit more than one window event meanwhile, and each would launch it again; they are the same attempt, as for a
-    // blocked app ([blockedPackage]). The screen's own window, or any other app's, ends it: its events are new then.
-    private var pendingPackage: String? = null
+    // Chrome, while the block screen of a site was just launched and has not come up yet. It can emit more than one window
+    // event meanwhile, and each would launch it again; they are the same attempt, as for a blocked app
+    // ([blockedPackage]). The screen's own window, or any other app's, ends it: its events are new then.
+    private var siteBlockPending = false
 
-    // What the reason screen is asking about (for a site, the host), from the moment it is launched until a reason is
-    // accepted or some other window shows that it is gone.
-    private var promptedTarget: Target? = null
-
-    // Who is in which target, to tell a new entry from the continuation of one. In memory: a restart asks again.
-    private val entries = EntryTracker()
+    private val reasons by lazy { ReasonGate(app.clock) }
 
     private val isActivityCache = HashMap<ComponentName, Boolean>()
 
@@ -79,7 +73,7 @@ class ControlService : AccessibilityService() {
     private val screenChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_SCREEN_OFF) {
-                leaveTargets()
+                reasons.onLeft()
             } else if (!getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
                 // Coming back doesn't always announce a window: the app may have been there all along.
                 reevaluateForeground()
@@ -185,15 +179,16 @@ class ControlService : AccessibilityService() {
             onOwnWindow(packageName, event.className?.toString())
             return
         }
-        if (packageName == pendingPackage) return
-        pendingPackage = null
+        if (siteBlockPending && ChromeAddressBar.isChrome(packageName)) return
+        if (reasons.covers(packageName)) return
+        siteBlockPending = false
         if (packageName == blockedPackage) return
         blockedPackage = null
         if (packageName == SYSTEM_UI) return
         val className = event.className?.toString() ?: return
         if (!isActivity(ComponentName(packageName, className))) return
 
-        promptedTarget = null
+        reasons.stopAsking()
         setForeground(packageName)
         chromeSites.forgetHost()
         evaluateForeground(packageName, event.eventTime, forceSite = true)
@@ -204,21 +199,15 @@ class ControlService : AccessibilityService() {
      * other screen of syt is.
      */
     private fun onOwnWindow(packageName: String, className: String?) {
-        pendingPackage = null
+        siteBlockPending = false
         if (className == ReasonScreenActivity::class.java.name) return
         val isScreen = className != null && isActivity(ComponentName(packageName, className))
-        if (!isScreen && promptedTarget != null) return
+        if (!isScreen && reasons.askingAbout != null) return
         setForeground(null)
         if (!isScreen) return
         // The block screen keeps its attempt going, as the covered app can still emit events after it shows up.
         if (className != BlockScreenActivity::class.java.name) blockedPackage = null
-        leaveTargets()
-    }
-
-    /** The user is no longer in any target, so the time out of them starts counting. */
-    private fun leaveTargets() {
-        promptedTarget = null
-        entries.onLeft(app.clock.instant())
+        reasons.onLeft()
     }
 
     /**
@@ -227,8 +216,8 @@ class ControlService : AccessibilityService() {
      */
     private fun onContentChanged(event: AccessibilityEvent) {
         if (!ChromeAddressBar.isChrome(event.packageName)) return
-        // While Chrome itself is being asked about, its sites wait.
-        if (ChromeAddressBar.isChrome(blockedPackage) || promptedTarget == Target.App(ChromeAddressBar.CHROME_PACKAGE)) return
+        // While Chrome is blocked or covered by the reason screen, its sites wait.
+        if (ChromeAddressBar.isChrome(blockedPackage) || reasons.covers(ChromeAddressBar.CHROME_PACKAGE)) return
         if (!foregroundKnown) resolveForeground()
         if (!ChromeAddressBar.isChrome(foregroundPackage)) return
         evaluateSite(event.eventTime, force = false)
@@ -238,7 +227,7 @@ class ControlService : AccessibilityService() {
     private fun evaluateForeground(packageName: String, eventUptimeMillis: Long, forceSite: Boolean) {
         val app = Target.App(packageName)
         // With the screen off no one is in the app, whatever windows it shows.
-        if (isScreenOn) entries.onForeground(app, this.app.clock.instant())
+        if (isScreenOn) reasons.onForeground(app)
         if (evaluateTarget(app, eventUptimeMillis)) return
         if (ChromeAddressBar.isChrome(packageName)) evaluateSite(eventUptimeMillis, forceSite)
     }
@@ -253,7 +242,7 @@ class ControlService : AccessibilityService() {
         // The active window is not Chrome's when something else (a dialog, the block screen) is on top of it.
         if (!ChromeAddressBar.isChrome(root.packageName)) return
         val host = chromeSites.hostToEvaluate(root, force)
-        if (isScreenOn) entries.onSite(markedDomains(chromeSites.shownHost), app.clock.instant())
+        if (isScreenOn) reasons.onSite(markedDomains(chromeSites.shownHost))
         if (host == null) return
         evaluateTarget(Target.Domain(host), eventUptimeMillis)
     }
@@ -288,9 +277,15 @@ class ControlService : AccessibilityService() {
 
     /** The reason screen saved a reason for [target]: its entry starts. */
     fun onReasonAccepted(target: Target) {
-        entries.onReasonAccepted(target, app.clock.instant())
-        promptedTarget = null
-        pendingPackage = null
+        reasons.onReasonAccepted(target)
+    }
+
+    fun onReasonScreenShown(prompt: Target) {
+        reasons.onScreenShown(prompt)
+    }
+
+    fun onReasonScreenHidden() {
+        reasons.stopAsking()
     }
 
     /**
@@ -298,13 +293,13 @@ class ControlService : AccessibilityService() {
      * back on, without any window event. Does nothing with the screen off: it is looked at again when it turns on.
      */
     fun reevaluateForeground() {
-        val prompted = promptedTarget
+        val asking = reasons.askingAbout
         val packageName = if (foregroundKnown) foregroundPackage else resolveForeground()
         when {
             packageName == null -> log.info(LogComponent.Alarms, "Reevaluation: no app in the foreground")
             !isScreenOn -> log.info(LogComponent.Alarms, "Reevaluation skipped: the screen is off")
             // The reason screen is on top, so what it asks about is evaluated: a block replaces it.
-            prompted != null -> evaluateTarget(prompted, SystemClock.uptimeMillis())
+            asking != null -> reevaluateAsked(asking)
             packageName == blockedPackage ->
                 log.info(LogComponent.Alarms, "Reevaluation: $packageName already has its block screen up")
             else -> {
@@ -312,6 +307,13 @@ class ControlService : AccessibilityService() {
                 evaluateForeground(packageName, SystemClock.uptimeMillis(), forceSite = true)
             }
         }
+    }
+
+    private fun reevaluateAsked(asking: Target) {
+        // A block of Chrome as an app also takes the place of the reason screen of one of its sites.
+        val chrome = Target.App(ChromeAddressBar.CHROME_PACKAGE)
+        if (asking is Target.Domain && evaluateTarget(chrome, SystemClock.uptimeMillis())) return
+        evaluateTarget(asking, SystemClock.uptimeMillis())
     }
 
     /**
@@ -349,27 +351,26 @@ class ControlService : AccessibilityService() {
 
     /** Opens the reason screen for [prompt] if this is a new entry and it isn't already asking; true if it is up. */
     private fun askForReason(prompt: Target, target: Target, evaluated: String): Boolean {
-        if (promptedTarget == target) return true
+        if (reasons.askingAbout == target) return true
         // With the screen off there is no one to ask; it is asked when the screen comes back on.
-        if (!isScreenOn || !entries.needsReason(prompt, app.clock.instant())) {
+        if (!isScreenOn || !reasons.needsReason(prompt)) {
             log.debug(LogComponent.Rules, "$evaluated: allowed, no reason needed now")
             return false
         }
         log.info(LogComponent.Rules, "$evaluated: needs a reason")
-        promptedTarget = target
-        pendingPackage = if (target is Target.App) target.packageName else ChromeAddressBar.CHROME_PACKAGE
+        reasons.onAsked(target)
         startActivity(ReasonScreenActivity.intent(this, prompt))
         return true
     }
 
     private fun block(named: Target, now: LocalDateTime, access: Access.Blocked, eventUptimeMillis: Long) {
         // The reason screen closes by itself when the block screen covers it.
-        promptedTarget = null
+        reasons.stopAsking()
         // A site doesn't set blockedPackage: the same Chrome window may go on to another site, which the host changing
         // tells apart.
         val (packageName, domain) = when (named) {
             is Target.App -> named.packageName.also { blockedPackage = it } to null
-            is Target.Domain -> ChromeAddressBar.CHROME_PACKAGE to named.name.also { pendingPackage = ChromeAddressBar.CHROME_PACKAGE }
+            is Target.Domain -> ChromeAddressBar.CHROME_PACKAGE to named.name.also { siteBlockPending = true }
         }
         val request = BlockRequest(
             packageName = packageName,

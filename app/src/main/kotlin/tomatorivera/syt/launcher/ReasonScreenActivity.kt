@@ -96,6 +96,17 @@ class ReasonScreenActivity : ComponentActivity() {
         show(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.target?.let { sytApplication.controlService?.onReasonScreenShown(it) }
+    }
+
+    // Paused is already no longer asking: it comes before the events of whatever takes the screen's place.
+    override fun onPause() {
+        sytApplication.controlService?.onReasonScreenHidden()
+        super.onPause()
+    }
+
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) finish()

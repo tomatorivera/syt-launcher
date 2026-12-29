@@ -8,6 +8,8 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import java.time.DayOfWeek
 import java.time.Instant
@@ -81,7 +83,10 @@ class ReasonServiceTest {
     private fun comesToTheFront(packageName: String, className: String = ACTIVITY) =
         send(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, packageName, className)
 
-    private fun reasonScreenComesUp() = comesToTheFront(app.packageName, ReasonScreenActivity::class.java.name)
+    private fun reasonScreenComesUp(target: Target) {
+        service.onReasonScreenShown(target)
+        comesToTheFront(app.packageName, ReasonScreenActivity::class.java.name)
+    }
 
     private fun startedIntent(): Intent? = shadowOf(app).nextStartedActivity
 
@@ -94,7 +99,7 @@ class ReasonServiceTest {
     /** The reason screen is asked for, comes up, and a reason is accepted. */
     private fun giveReasonFor(target: Target) {
         assertEquals(target, askedAbout())
-        reasonScreenComesUp()
+        reasonScreenComesUp(target)
         service.onReasonAccepted(target)
     }
 
@@ -145,7 +150,8 @@ class ReasonServiceTest {
         mark(instagram)
         comesToTheFront(INSTAGRAM)
         startedIntent()
-        reasonScreenComesUp()
+        reasonScreenComesUp(instagram)
+        service.onReasonScreenHidden()
 
         comesToTheFront(INSTAGRAM)
 
@@ -271,7 +277,7 @@ class ReasonServiceTest {
         mark(instagram)
         comesToTheFront(INSTAGRAM)
         startedIntent()
-        reasonScreenComesUp()
+        reasonScreenComesUp(instagram)
 
         runBlocking { app.manualBlockRepository.create(setOf(instagram), now(), now().plusHours(1)) }
         awaitUntil("the block to reach the service") { service.loadedRestrictions.manualBlocks.isNotEmpty() }
@@ -282,12 +288,18 @@ class ReasonServiceTest {
 
     private fun now() = java.time.LocalDateTime.now(app.clock)
 
+    private fun blockByHand(target: Target) {
+        runBlocking { app.manualBlockRepository.create(setOf(target), now(), now().plusHours(1)) }
+        awaitUntil("the block to reach the service") { service.loadedRestrictions.manualBlocks.isNotEmpty() }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
     @Test
     fun aReevaluationWhileAskingDoesNotAskTwice() {
         mark(instagram)
         comesToTheFront(INSTAGRAM)
         startedIntent()
-        reasonScreenComesUp()
+        reasonScreenComesUp(instagram)
 
         service.reevaluateForeground()
 
@@ -367,5 +379,79 @@ class ReasonServiceTest {
         navigateTo("youtube.com/watch")
 
         assertNull(startedIntent())
+    }
+
+    @Test
+    fun aLateEventOfTheCoveredSiteStillLetsABlockReplaceTheReasonScreen() {
+        mark(youtube)
+        chromeShows("youtube.com")
+        comesToTheFront(CHROME)
+        startedIntent()
+        reasonScreenComesUp(youtube)
+
+        comesToTheFront(CHROME)
+        assertNull(startedIntent())
+        blockByHand(youtube)
+
+        assertEquals(BlockScreenActivity::class.java.name, startedIntent()?.component?.className)
+    }
+
+    @Test
+    fun aLateEventOfTheCoveredAppDoesNotLetItBackInWithoutAReason() {
+        mark(instagram)
+        comesToTheFront(INSTAGRAM)
+        startedIntent()
+        reasonScreenComesUp(instagram)
+        comesToTheFront(INSTAGRAM)
+        assertNull(startedIntent())
+        service.onReasonScreenHidden()
+
+        comesToTheFront(INSTAGRAM)
+
+        assertEquals(instagram, askedAbout())
+    }
+
+    @Test
+    fun theReasonScreenTellsWhenItIsHidden() {
+        mark(instagram)
+        comesToTheFront(INSTAGRAM)
+        val screen = ActivityScenario.launch<ReasonScreenActivity>(shadowOf(app).nextStartedActivity)
+        comesToTheFront(INSTAGRAM)
+        assertNull(startedIntent())
+
+        screen.moveToState(Lifecycle.State.CREATED)
+        comesToTheFront(INSTAGRAM)
+
+        assertEquals(instagram, askedAbout())
+    }
+
+    @Test
+    fun aBlockOfChromeAsAnAppReplacesTheReasonScreenOfASite() {
+        mark(youtube)
+        chromeShows("youtube.com")
+        comesToTheFront(CHROME)
+        startedIntent()
+        reasonScreenComesUp(youtube)
+
+        blockByHand(Target.App(CHROME))
+
+        assertEquals(BlockScreenActivity::class.java.name, startedIntent()?.component?.className)
+    }
+
+    @Test
+    fun theLauncherCountsAsLeavingAMarkedApp() {
+        mark(instagram)
+        comesToTheFront(INSTAGRAM)
+        giveReasonFor(instagram)
+        comesToTheFront(app.packageName, LauncherActivity::class.java.name)
+        minutesLater(4)
+        comesToTheFront(INSTAGRAM)
+        assertNull(startedIntent())
+        comesToTheFront(app.packageName, LauncherActivity::class.java.name)
+        minutesLater(6)
+
+        comesToTheFront(INSTAGRAM)
+
+        assertEquals(instagram, askedAbout())
     }
 }
