@@ -1,6 +1,7 @@
 package tomatorivera.syt.launcher
 
 import android.view.accessibility.AccessibilityNodeInfo
+import java.time.Duration
 import java.time.Instant
 import java.util.TimeZone
 import org.robolectric.shadows.ShadowAlarmManager
@@ -10,6 +11,9 @@ import tomatorivera.syt.launcher.data.InstalledApps
 /** The app with a fixed list of installed apps, which Robolectric can't provide, and a clock fixed at 2026-12-15 10:00 UTC. */
 class TestSytApplication : SytApplication() {
     override val clock = MutableClock(Instant.parse("2026-12-15T10:00:00Z"))
+
+    // The wait of the daily build, whichever variant is under test.
+    override val changeDelay: Duration = Duration.ofHours(24)
 
     // Robolectric would fire an alarm by itself when the real time passes its trigger time, which depends on the day the
     // tests run. The tests fire alarms explicitly, at the time of the test clock.

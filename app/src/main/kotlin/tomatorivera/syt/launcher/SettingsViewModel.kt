@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.io.IOException
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -23,6 +25,7 @@ import tomatorivera.syt.launcher.diagnostics.ReportData
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
 import tomatorivera.syt.launcher.diagnostics.buildReport
 import tomatorivera.syt.launcher.diagnostics.summarize
+import tomatorivera.syt.launcher.rules.PendingChange
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
 
@@ -33,6 +36,7 @@ class SettingsViewModel(
     private val reportFiles: ReportFiles,
     private val restrictionsFlow: Flow<Restrictions>,
     private val alarms: AlarmScheduler,
+    private val pendingChanges: Flow<List<PendingChange>>,
     private val essentialApps: EssentialApps,
     private val isControlServiceEnabled: () -> Boolean,
     private val isIgnoringBatteryOptimizations: () -> Boolean,
@@ -93,7 +97,8 @@ class SettingsViewModel(
             val full = includeFullLog
             val restrictions = restrictionsFlow.first()
             val summary = summarize(restrictions.rules)
-            val nextReevaluation = alarms.nextReevaluation(restrictions)
+            val pending = pendingChanges.first()
+            val nextReevaluation = alarms.nextReevaluation(restrictions, pending)
             val serviceActive = isControlServiceEnabled()
             val essentials = withContext(ioDispatcher) { essentialApps.refresh() }
             report = withContext(ioDispatcher) {
@@ -110,6 +115,7 @@ class SettingsViewModel(
                         domainTargets = restrictions.domains.size,
                         chromeAddressBarRead = chromeAddressBarRead(),
                         manualBlockEnds = restrictions.manualBlocks.map { it.end },
+                        pendingChangeDues = pending.map { LocalDateTime.ofInstant(it.dueAt, ZoneId.systemDefault()) },
                         reasonPromptCount = restrictions.reasonPrompts.size,
                         minReasonLength = restrictions.minReasonLength,
                         essentialPackages = essentials.filterIsInstance<Target.App>().map { it.packageName }.toSet(),

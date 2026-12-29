@@ -45,7 +45,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.RuleError
 import tomatorivera.syt.launcher.rules.RuleType
@@ -62,7 +61,8 @@ class RuleEditorActivity : ComponentActivity() {
                     repository = app.ruleRepository,
                     installedApps = app.installedApps,
                     essentialApps = app.essentialApps,
-                    log = DiagnosticLog.current,
+                    changes = app.configChanges,
+                    announce = { app.announceChanges(it, app.clock.zone) },
                 )
             }
         }
@@ -158,8 +158,9 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
             viewModel.errors.forEach { error ->
                 Text(errorText(error), color = MaterialTheme.colorScheme.error)
             }
+            if (viewModel.locked) Text(stringResource(R.string.editor_pending_change), color = MaterialTheme.colorScheme.error)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = viewModel::save) { Text(stringResource(R.string.editor_save)) }
+                Button(onClick = viewModel::save, enabled = !viewModel.locked) { Text(stringResource(R.string.editor_save)) }
                 OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.settings_cancel)) }
             }
         }

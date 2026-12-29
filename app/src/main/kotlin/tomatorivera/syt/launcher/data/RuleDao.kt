@@ -14,6 +14,10 @@ abstract class RuleDao {
     abstract fun observeAll(): Flow<List<RuleWithDetails>>
 
     @Transaction
+    @Query("SELECT * FROM rules ORDER BY id")
+    abstract suspend fun getAll(): List<RuleWithDetails>
+
+    @Transaction
     @Query("SELECT * FROM rules WHERE id = :id")
     abstract suspend fun get(id: Long): RuleWithDetails?
 

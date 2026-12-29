@@ -4,30 +4,41 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.data.RuleRepository
-import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
-import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.ChangeRequest
+import tomatorivera.syt.launcher.rules.ChangedEntity
+import tomatorivera.syt.launcher.rules.DeleteRule
 import tomatorivera.syt.launcher.rules.Rule
+import tomatorivera.syt.launcher.rules.SetRuleActive
+import tomatorivera.syt.launcher.rules.entity
 
 /** The list of rules in Settings. `null` until the first read of the database. */
-class RulesViewModel(private val repository: RuleRepository, private val log: DiagnosticLog) : ViewModel() {
+class RulesViewModel(
+    repository: RuleRepository,
+    private val changes: ConfigChanges,
+    private val announce: (List<ChangeResult>) -> Unit,
+) : ViewModel() {
     val rules: StateFlow<List<Rule>?> =
         repository.rules.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    /** The rules with a pending change, which can't be changed until it is applied or cancelled. */
+    val lockedRules: StateFlow<Set<Long>> = changes.pending
+        .map { pending -> pending.mapNotNull { (it.request.entity as? ChangedEntity.OfRule)?.ruleId }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
+
     fun setActive(rule: Rule, isActive: Boolean) {
-        viewModelScope.launch {
-            repository.setActive(rule.id, isActive)
-            log.info(LogComponent.Rules, "Rule ${rule.id} ${if (isActive) "activated" else "deactivated"}")
-        }
+        submit(SetRuleActive(rule.id, isActive))
     }
 
     fun delete(rule: Rule) {
-        viewModelScope.launch {
-            repository.delete(rule.id)
-            log.info(LogComponent.Rules, "Rule ${rule.id} deleted")
-        }
+        submit(DeleteRule(rule.id))
+    }
+
+    private fun submit(request: ChangeRequest) {
+        viewModelScope.launch { announce(listOf(changes.submit(request))) }
     }
 
     private companion object {

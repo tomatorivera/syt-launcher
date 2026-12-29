@@ -74,6 +74,7 @@ class SettingsActivity : ComponentActivity() {
                     reportFiles = ReportFiles(File(cacheDir, ReportFiles.DIRECTORY_NAME), Clock.systemDefaultZone()),
                     restrictionsFlow = sytApplication.restrictions,
                     alarms = sytApplication.alarmScheduler,
+                    pendingChanges = sytApplication.configChanges.pending,
                     essentialApps = sytApplication.essentialApps,
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                     isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
@@ -87,7 +88,16 @@ class SettingsActivity : ComponentActivity() {
 
     private val rulesViewModel: RulesViewModel by viewModels {
         viewModelFactory {
-            initializer { RulesViewModel(sytApplication.ruleRepository, DiagnosticLog.current) }
+            initializer {
+                val app = sytApplication
+                RulesViewModel(app.ruleRepository, app.configChanges) { app.announceChanges(it, app.clock.zone) }
+            }
+        }
+    }
+
+    private val changesViewModel: ChangesViewModel by viewModels {
+        viewModelFactory {
+            initializer { ChangesViewModel(sytApplication.configChanges, sytApplication.ruleRepository, sytApplication.clock) }
         }
     }
 
@@ -128,6 +138,7 @@ class SettingsActivity : ComponentActivity() {
                 SettingsScreen(
                     viewModel,
                     rulesViewModel,
+                    changesViewModel,
                     manualBlocksViewModel,
                     reasonPromptsViewModel,
                     onPickReasonTargets = { reasonTargetsPicker.launch(AppPickerActivity.intent(this, it)) },
@@ -148,6 +159,15 @@ class SettingsActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshPlatformState()
+        applyDueChanges()
+    }
+
+    // In case the alarm for a pending change didn't arrive, or arrives late.
+    private fun applyDueChanges() {
+        val app = sytApplication
+        lifecycleScope.launch {
+            if (app.configChanges.applyDue()) app.alarmScheduler.reschedule(RescheduleReason.PendingChangesApplied)
+        }
     }
 
     private fun openSettings(intent: Intent) {
@@ -220,6 +240,7 @@ class SettingsActivity : ComponentActivity() {
 private fun SettingsScreen(
     viewModel: SettingsViewModel,
     rulesViewModel: RulesViewModel,
+    changesViewModel: ChangesViewModel,
     manualBlocksViewModel: ManualBlocksViewModel,
     reasonPromptsViewModel: ReasonPromptsViewModel,
     onPickReasonTargets: (Set<Target>) -> Unit,
@@ -262,6 +283,7 @@ private fun SettingsScreen(
             )
             HomeScreenSection(viewModel.homeScreen, onChooseHomeScreen)
             FavoritesSection(favoritesViewModel)
+            PendingChangesSection(changesViewModel)
             RulesSection(rulesViewModel, onEditRule)
             ManualBlocksSection(manualBlocksViewModel, onEditManualBlock)
             ReasonPromptsSection(reasonPromptsViewModel, onPickReasonTargets)
@@ -346,6 +368,7 @@ private const val PREVIEW_CHARACTERS = 4000
 @Composable
 private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) {
     val rules by viewModel.rules.collectAsState()
+    val locked by viewModel.lockedRules.collectAsState()
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     Text(
         text = stringResource(R.string.settings_rules),
@@ -366,9 +389,14 @@ private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) 
                 Text(stringResource(rule.type.label), style = MaterialTheme.typography.bodySmall)
                 val resources = LocalResources.current
                 rule.slots.forEach { Text(it.summary(resources), style = MaterialTheme.typography.bodySmall) }
+                if (rule.id in locked) {
+                    Text(stringResource(R.string.settings_rule_pending), color = MaterialTheme.colorScheme.error)
+                }
             }
-            TextButton(onClick = { deleting = rule.id }) { Text(stringResource(R.string.settings_delete_rule)) }
-            Switch(checked = rule.isActive, onCheckedChange = { viewModel.setActive(rule, it) })
+            TextButton(onClick = { deleting = rule.id }, enabled = rule.id !in locked) {
+                Text(stringResource(R.string.settings_delete_rule))
+            }
+            Switch(checked = rule.isActive, onCheckedChange = { viewModel.setActive(rule, it) }, enabled = rule.id !in locked)
         }
     }
     OutlinedButton(onClick = { onEditRule(Rule.NEW_ID) }) { Text(stringResource(R.string.settings_new_rule)) }

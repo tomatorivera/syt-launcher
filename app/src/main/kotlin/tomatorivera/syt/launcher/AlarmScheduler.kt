@@ -16,7 +16,8 @@ import kotlinx.coroutines.sync.withLock
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.Restrictions
-import tomatorivera.syt.launcher.rules.nextChange
+import tomatorivera.syt.launcher.rules.PendingChange
+import tomatorivera.syt.launcher.rules.nextWakeUp
 
 /** Why the alarm is being set again, for the log. */
 enum class RescheduleReason(val text: String) {
@@ -28,16 +29,22 @@ enum class RescheduleReason(val text: String) {
     PackageReplaced("syt was updated"),
     TimeChanged("the time changed"),
     TimezoneChanged("the time zone changed"),
+    PendingChangesUpdated("the pending changes changed"),
+    PendingChangesApplied("pending changes were applied"),
 }
 
+/** What the alarm is set from. */
+data class ScheduledState(val restrictions: Restrictions, val pending: List<PendingChange>)
+
 /**
- * Keeps a single exact alarm set for the next instant at which some rule starts or ends a slot or a manual block starts or ends ([nextChange]),
- * so the control service wakes up exactly then instead of polling. [currentRestrictions] reads what is stored.
+ * Keeps a single exact alarm set for the next instant at which some rule starts or ends a slot, a manual block starts
+ * or ends or a pending change is due ([nextWakeUp]), so the control service wakes up exactly then instead of polling.
+ * [currentState] reads what is stored.
  */
 class AlarmScheduler(
     private val context: Context,
     private val clock: Clock,
-    private val currentRestrictions: suspend () -> Restrictions,
+    private val currentState: suspend () -> ScheduledState,
 ) {
     private val log get() = DiagnosticLog.current
     private val alarmManager: AlarmManager get() = context.getSystemService(AlarmManager::class.java)
@@ -46,7 +53,8 @@ class AlarmScheduler(
     val canScheduleExactAlarms: Boolean get() = alarmManager.canScheduleExactAlarms()
 
     /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
-    fun nextReevaluation(restrictions: Restrictions): LocalDateTime? = nextChange(restrictions, LocalDateTime.now(clock))
+    fun nextReevaluation(restrictions: Restrictions, pending: List<PendingChange>): LocalDateTime? =
+        nextWakeUp(restrictions, pending, clock.instant(), clock.zone)?.atZone(clock.zone)?.toLocalDateTime()
 
     private val reschedules = MutableStateFlow(0)
 
@@ -65,15 +73,15 @@ class AlarmScheduler(
      */
     suspend fun reschedule(reason: RescheduleReason) {
         try {
-            lock.withLock { schedule(currentRestrictions(), reason) }
+            lock.withLock { schedule(currentState(), reason) }
         } catch (e: SQLiteException) {
             log.error(LogComponent.Database, "Could not read the rules to set the alarm because ${reason.text}", e)
         }
         reschedules.update { it + 1 }
     }
 
-    private fun schedule(restrictions: Restrictions, reason: RescheduleReason) {
-        val next = nextReevaluation(restrictions)
+    private fun schedule(state: ScheduledState, reason: RescheduleReason) {
+        val next = nextReevaluation(state.restrictions, state.pending)
         if (next == null) {
             alarmManager.cancel(pendingIntent())
             log.info(LogComponent.Alarms, "No alarm set because ${reason.text}: nothing starts or ends")

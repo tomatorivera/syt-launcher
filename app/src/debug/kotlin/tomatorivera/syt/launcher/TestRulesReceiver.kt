@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.DeleteRule
 import tomatorivera.syt.launcher.rules.isValidMinReasonLength
 import tomatorivera.syt.launcher.rules.validate
 import tomatorivera.syt.launcher.rules.validateManualBlock
@@ -53,6 +54,7 @@ class TestRulesReceiver : BroadcastReceiver() {
                     }
                     ACTION_SET_MIN_REASON_LENGTH ->
                         message = setMinReasonLength(context.sytApplication, intent.getIntExtra(EXTRA_LENGTH, 0))
+                    ACTION_REQUEST_DELETE_RULES -> message = requestDeletion(context.sytApplication)
                     ACTION_CLEAR_RULES -> {
                         val rules = repository.rules.first()
                         rules.forEach { repository.delete(it.id) }
@@ -68,6 +70,13 @@ class TestRulesReceiver : BroadcastReceiver() {
             pending.finish()
         }
     }
+
+    /** Asks to delete every rule as the real screen does, so a loosening change is left pending. */
+    private suspend fun requestDeletion(app: SytApplication): String =
+        app.ruleRepository.rules.first()
+            .map { "rule ${it.id}: ${app.configChanges.submit(DeleteRule(it.id))}" }
+            .joinToString()
+            .ifEmpty { "no rules" }
 
     /** Marks apps and sites as the real screen does: essential apps are rejected. */
     private suspend fun addReasonPrompts(app: SytApplication, spec: String?): String {
@@ -97,6 +106,7 @@ class TestRulesReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_ADD_RULE = "tomatorivera.syt.launcher.ADD_RULE"
         const val ACTION_CLEAR_RULES = "tomatorivera.syt.launcher.CLEAR_RULES"
+        const val ACTION_REQUEST_DELETE_RULES = "tomatorivera.syt.launcher.REQUEST_DELETE_RULES"
         const val ACTION_ADD_MANUAL_BLOCK = "tomatorivera.syt.launcher.ADD_MANUAL_BLOCK"
         const val ACTION_CLEAR_MANUAL_BLOCKS = "tomatorivera.syt.launcher.CLEAR_MANUAL_BLOCKS"
         const val ACTION_ADD_REASON_PROMPT = "tomatorivera.syt.launcher.ADD_REASON_PROMPT"

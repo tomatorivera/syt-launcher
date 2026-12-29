@@ -109,10 +109,11 @@ class ControlService : AccessibilityService() {
             deleteEndedManualBlocks()
             app.restrictions.collect {
                 warnAboutEssentialTargets(it)
-                val manualBlocksChanged = it.manualBlocks != restrictions.manualBlocks
+                val changed = it != restrictions
                 restrictions = it
-                // A manual block starts the moment it is created, and no window event announces that.
-                if (manualBlocksChanged) mainHandler.post(::reevaluateForeground)
+                // A manual block starts the moment it is created, and a pending change applies on its own: no window
+                // event announces either.
+                if (changed) mainHandler.post(::reevaluateForeground)
             }
         }
         scope.launch { app.alarmScheduler.reschedule(RescheduleReason.ServiceConnected) }
