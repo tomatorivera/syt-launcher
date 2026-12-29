@@ -60,7 +60,7 @@ fun FilteredNotificationsPage(
             }
             LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(items, key = { it.key }) { item ->
-                    FilteredRow(item, onOpen = { onOpen(item) }, onDiscard = { viewModel.discard(item.key) })
+                    FilteredRow(item, onOpen = { onOpen(item) }, onDiscard = { viewModel.discard(item) })
                 }
             }
         }
@@ -84,7 +84,9 @@ private fun FilteredRow(item: FilteredItem, onOpen: () -> Unit, onDiscard: () ->
             Text(stringResource(R.string.filtered_no_text), color = Color.White)
         }
         if (item.text.isNotEmpty()) {
-            Text(item.text, color = Color.White, maxLines = TEXT_LINES, overflow = TextOverflow.Ellipsis)
+            // Every message of a chat is shown: a cut one couldn't be read.
+            val maxLines = if (item.isConversation) Int.MAX_VALUE else TEXT_LINES
+            Text(item.text, color = Color.White, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         }
         TextButton(onClick = onDiscard) { Text(stringResource(R.string.filtered_discard), color = Color.White) }
     }

@@ -200,6 +200,26 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migratingFrom11To12KeepsTheStoredOnesAsNotificationsWithoutMessages() {
+        helper.createDatabase(DATABASE, 11).use { db ->
+            db.execSQL(
+                "INSERT INTO filtered_notifications (`key`, packageName, title, text, postedAt, storedAt) " +
+                    "VALUES ('k', 'com.instagram.android', 'Title', 'Text', 42, 43)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 12, true).use { db ->
+            db.query("SELECT title, text, storedAt, messages FROM filtered_notifications").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Title", it.getString(0))
+                assertEquals("Text", it.getString(1))
+                assertEquals(43L, it.getLong(2))
+                assertEquals("", it.getString(3))
+            }
+        }
+    }
+
     private companion object {
         const val DATABASE = "migration-test"
     }
