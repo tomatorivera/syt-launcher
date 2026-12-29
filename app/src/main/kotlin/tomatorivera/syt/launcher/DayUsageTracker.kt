@@ -6,10 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.PowerManager
+import android.os.SystemClock
 import java.time.Clock
 import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -20,11 +19,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.data.DayUsageStore
 import tomatorivera.syt.launcher.rules.DayUsage
+import tomatorivera.syt.launcher.rules.Moment
 import tomatorivera.syt.launcher.rules.UsageCount
 
 /**
  * Counts the day's usage while the process lives, from the screen and unlock broadcasts. It never wakes up by itself:
- * [observe] and [observeNowAndThen] are called on what already happens, to keep the stored totals close to the present.
+ * [observe] and [observeAtMostOncePerMinute] are called on what already happens, to keep the stored totals close to the present.
  * [worker] must run one task at a time, in order, off the main thread: everything that reads or writes happens there.
  */
 class DayUsageTracker(
@@ -44,16 +44,15 @@ class DayUsageTracker(
     val usage: StateFlow<DayUsage?> = _usage.asStateFlow()
 
     // Only the main thread touches this.
-    private var lastObservedNowAndThen: Instant? = null
+    private var lastObservedInBurst: Duration? = null
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_USER_PRESENT -> update { now -> unlocked(now) }
+                Intent.ACTION_USER_PRESENT -> update { now -> unlocked(now, isInUse()) }
                 Intent.ACTION_SCREEN_OFF -> update { now -> screenOff(now) }
-                Intent.ACTION_TIME_CHANGED -> update { now -> clockChanged(now) }
                 // Screen on: in use only if nothing has to be unlocked.
-                else -> observe()
+                else -> update { now -> screenOn(now, isInUse()) }
             }
         }
     }
@@ -63,33 +62,29 @@ class DayUsageTracker(
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
-            addAction(Intent.ACTION_TIME_CHANGED)
         }
         context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         // The phone may already be in use.
         observe()
     }
 
-    fun stop() {
-        context.unregisterReceiver(receiver)
-    }
-
     /** Looks at the phone now, and counts the time if it is in use. */
     fun observe() = update { now -> observed(now, isInUse()) }
 
-    /** Like [observe], for signals that come in bursts: at most once a minute. Call it from the main thread. */
-    fun observeNowAndThen() {
-        val now = clock.instant()
-        val last = lastObservedNowAndThen
-        if (last != null && Duration.between(last, now).abs() < MINIMUM_INTERVAL) return
-        lastObservedNowAndThen = now
+    /** Like [observe], for signals that come in bursts. Call it from the main thread. */
+    fun observeAtMostOncePerMinute() {
+        val now = sinceBoot()
+        val last = lastObservedInBurst
+        if (last != null && now - last < MINIMUM_INTERVAL) return
+        lastObservedInBurst = now
         observe()
     }
 
-    private fun update(change: UsageCount.(ZonedDateTime) -> UsageCount) {
-        val now = ZonedDateTime.now(clock)
+    /** Applies [change] with the moment and, if it asks, the state of the phone both read as it runs. */
+    private fun update(change: UsageCount.(Moment) -> UsageCount) {
         scope.launch {
-            val before = count ?: UsageCount(store.read() ?: DayUsage(LocalDate.now(clock)))
+            val now = Moment(ZonedDateTime.now(clock), sinceBoot())
+            val before = count ?: UsageCount(store.read() ?: DayUsage(now.time.toLocalDate()))
             val after = before.change(now)
             count = after
             if (after.totals != _usage.value) {
@@ -98,6 +93,8 @@ class DayUsageTracker(
             }
         }
     }
+
+    private fun sinceBoot(): Duration = Duration.ofMillis(SystemClock.elapsedRealtime())
 
     private fun isInUse(): Boolean =
         context.getSystemService(PowerManager::class.java).isInteractive &&
