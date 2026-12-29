@@ -131,6 +131,22 @@ class ConfigChangesTest {
     }
 
     @Test
+    fun aChangeDueInTheRepeatedHourAtTheEndOfDaylightSavingKeepsItsInstant() {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+        // The clocks go back from 2:00 to 1:00 on 2027-11-07, so 1:30 comes twice: this is the second time.
+        val secondPass = Instant.parse("2027-11-07T06:30:00Z")
+        app.clock.set(secondPass - app.changeDelay)
+        val id = storeRule()
+        submit(DeleteRule(id))
+
+        // Past the last edge of the rule before the change is due, and before the first pass of 1:30.
+        app.clock.set(Instant.parse("2027-11-07T05:00:00Z"))
+        runBlocking { app.alarmScheduler.reschedule(RescheduleReason.TimeChanged) }
+
+        assertEquals(secondPass.toEpochMilli(), alarms.peekNextScheduledAlarm()?.triggerAtTime)
+    }
+
+    @Test
     fun aPendingChangeOfARuleThatIsGoneIsDiscarded() {
         val id = storeRule()
         submit(SetRuleActive(id, false))
