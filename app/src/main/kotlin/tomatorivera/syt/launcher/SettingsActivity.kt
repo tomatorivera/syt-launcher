@@ -18,13 +18,11 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,7 +33,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -48,7 +48,6 @@ import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
 import tomatorivera.syt.launcher.rules.ManualBlock
 import tomatorivera.syt.launcher.rules.NotificationLevels
-import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.ui.rememberTimeFormatter
 
@@ -145,7 +144,6 @@ class SettingsActivity : ComponentActivity() {
                     wallpaperViewModel,
                     notificationLevelsViewModel,
                     onOpenCrashReport = ::openCrashReport,
-                    onEditRule = ::editRule,
                     onEditManualBlock = ::editManualBlock,
                     onOpenAppInfo = { openSystemSettings(appInfoIntent(this)) },
                     onOpenPermission = { openSystemSettings(it.settingsIntent(this)) },
@@ -186,13 +184,21 @@ class SettingsActivity : ComponentActivity() {
     private fun openCrashReport() =
         startActivity(Intent(this, DiagnosticsActivity::class.java).putExtra(DiagnosticsActivity.EXTRA_SHOW_REPORT, true))
 
-    private fun editRule(id: Long) {
-        startActivity(Intent(this, RuleEditorActivity::class.java).putExtra(RuleEditorActivity.EXTRA_RULE_ID, id))
-    }
-
     private fun editManualBlock(id: Long) {
         startActivity(Intent(this, ManualBlockActivity::class.java).putExtra(ManualBlockActivity.EXTRA_BLOCK_ID, id))
     }
+}
+
+@Composable
+private fun RulesRow(viewModel: RulesViewModel) {
+    val rules by viewModel.rules.collectAsState()
+    val context = LocalContext.current
+    val active = rules.orEmpty().count { it.isActive }
+    SettingsRow(
+        R.drawable.ic_shield,
+        stringResource(R.string.settings_rules),
+        pluralStringResource(R.plurals.settings_rules_active, active, active),
+    ) { context.startActivity(Intent(context, RulesActivity::class.java)) }
 }
 
 @Composable
@@ -208,7 +214,6 @@ private fun SettingsScreen(
     wallpaperViewModel: WallpaperViewModel,
     notificationLevelsViewModel: NotificationLevelsViewModel,
     onOpenCrashReport: () -> Unit,
-    onEditRule: (Long) -> Unit,
     onEditManualBlock: (Long) -> Unit,
     onOpenAppInfo: () -> Unit,
     onOpenPermission: (SystemPermission) -> Unit,
@@ -245,65 +250,13 @@ private fun SettingsScreen(
             PendingChangesSection(changesViewModel)
             UndoSection(changesViewModel)
             WallpaperSection(wallpaperViewModel)
-            RulesSection(rulesViewModel, onEditRule)
+            RulesRow(rulesViewModel)
             ManualBlocksSection(manualBlocksViewModel, changesViewModel, onEditManualBlock)
             ReasonPromptsSection(reasonPromptsViewModel, onPickReasonTargets)
             NotificationsSection(notificationLevelsViewModel)
             HistorySection()
             DiagnosticsSection()
         }
-    }
-}
-
-@Composable
-private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) {
-    val rules by viewModel.rules.collectAsState()
-    val locked by viewModel.lockedRules.collectAsState()
-    var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
-    Text(
-        text = stringResource(R.string.settings_rules),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(top = 12.dp),
-    )
-    Text(stringResource(R.string.settings_rules_browsers_note), style = MaterialTheme.typography.bodySmall)
-    // While loading it shows the empty message too, so the screen below doesn't jump when the rules arrive.
-    val loaded = rules.orEmpty()
-    if (loaded.isEmpty()) Text(stringResource(R.string.settings_rules_empty))
-    loaded.forEach { rule ->
-        Row(
-            modifier = Modifier.fillMaxWidth().clickable { onEditRule(rule.id) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(rule.name)
-                Text(stringResource(rule.type.label), style = MaterialTheme.typography.bodySmall)
-                val resources = LocalResources.current
-                val time = rememberTimeFormatter()
-                rule.slots.forEach { Text(it.summary(resources, time), style = MaterialTheme.typography.bodySmall) }
-                if (rule.id in locked) {
-                    Text(stringResource(R.string.settings_rule_pending), color = MaterialTheme.colorScheme.error)
-                }
-            }
-            TextButton(onClick = { deleting = rule.id }, enabled = rule.id !in locked) {
-                Text(stringResource(R.string.settings_delete_rule))
-            }
-            Switch(checked = rule.isActive, onCheckedChange = { viewModel.setActive(rule, it) }, enabled = rule.id !in locked)
-        }
-    }
-    OutlinedButton(onClick = { onEditRule(Rule.NEW_ID) }) { Text(stringResource(R.string.settings_new_rule)) }
-    loaded.firstOrNull { it.id == deleting }?.let { rule ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(stringResource(R.string.settings_delete_rule_title)) },
-            text = { Text(stringResource(R.string.settings_delete_rule_message, rule.name)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = null
-                    viewModel.delete(rule)
-                }) { Text(stringResource(R.string.settings_delete_rule_confirm)) }
-            },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.settings_cancel)) } },
-        )
     }
 }
 

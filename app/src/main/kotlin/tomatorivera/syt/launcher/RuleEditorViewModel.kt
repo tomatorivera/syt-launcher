@@ -15,6 +15,7 @@ import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.BlockDuringRule
+import tomatorivera.syt.launcher.rules.DeleteRule
 import tomatorivera.syt.launcher.rules.ChangedEntity
 import tomatorivera.syt.launcher.rules.DoNotDisturbRule
 import tomatorivera.syt.launcher.rules.Rule
@@ -56,6 +57,12 @@ class RuleEditorViewModel(
     var slots by mutableStateOf(listOf(DEFAULT_SLOT))
         private set
 
+    val isNew = ruleId == Rule.NEW_ID
+
+    /** The name the rule has now, whatever is being written. */
+    var storedName by mutableStateOf("")
+        private set
+
     /** What is missing, shown once the user tried to save. */
     var errors by mutableStateOf<List<RuleError>>(emptyList())
         private set
@@ -82,6 +89,7 @@ class RuleEditorViewModel(
             viewModelScope.launch {
                 val rule = repository.get(ruleId) ?: return@launch
                 name = rule.name
+                storedName = rule.name
                 type = rule.type
                 isActive = rule.isActive
                 targets = rule.targets
@@ -132,6 +140,13 @@ class RuleEditorViewModel(
         if (errors.isNotEmpty()) return
         viewModelScope.launch {
             announce(listOf(changes.submit(SaveRule(rule))))
+            saved = true
+        }
+    }
+
+    fun delete() {
+        viewModelScope.launch {
+            announce(listOf(changes.submit(DeleteRule(ruleId))))
             saved = true
         }
     }

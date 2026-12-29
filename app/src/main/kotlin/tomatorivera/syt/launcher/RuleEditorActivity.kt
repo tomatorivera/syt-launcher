@@ -5,25 +5,34 @@ import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,11 +46,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.time.DayOfWeek
@@ -49,7 +66,19 @@ import java.time.LocalTime
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.RuleError
 import tomatorivera.syt.launcher.rules.RuleType
+import tomatorivera.syt.launcher.rules.ScheduledSlot
 import tomatorivera.syt.launcher.rules.TimeSlot
+import tomatorivera.syt.launcher.ui.BackBar
+import tomatorivera.syt.launcher.ui.Hint
+import tomatorivera.syt.launcher.ui.SectionLabel
+import tomatorivera.syt.launcher.ui.SytButton
+import tomatorivera.syt.launcher.ui.SytButtonKind
+import tomatorivera.syt.launcher.ui.SytColors
+import tomatorivera.syt.launcher.ui.SytIcon
+import tomatorivera.syt.launcher.ui.SytIconButton
+import tomatorivera.syt.launcher.ui.SytScreen
+import tomatorivera.syt.launcher.ui.SytType
+import tomatorivera.syt.launcher.ui.enableSytEdgeToEdge
 import tomatorivera.syt.launcher.ui.rememberTimeFormatter
 
 /** Creates a rule, or edits the one whose id comes in [EXTRA_RULE_ID]. */
@@ -72,7 +101,7 @@ class RuleEditorActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableSytEdgeToEdge()
         setContent {
             SytTheme {
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -84,7 +113,7 @@ class RuleEditorActivity : ComponentActivity() {
                     onPickApps = {
                         picker.launch(AppPickerActivity.intent(this, viewModel.targets))
                     },
-                    onCancel = ::finish,
+                    onBack = ::finish,
                 )
             }
         }
@@ -95,76 +124,77 @@ class RuleEditorActivity : ComponentActivity() {
     }
 }
 
-
 @Composable
-private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> Unit, onCancel: () -> Unit) {
+private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> Unit, onBack: () -> Unit) {
     var editing by rememberSaveable { mutableStateOf<Pair<Int, Boolean>?>(null) }
-    Surface(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.editor_title), style = MaterialTheme.typography.headlineMedium)
-            OutlinedTextField(
-                value = viewModel.name,
-                onValueChange = viewModel::onNameChange,
-                label = { Text(stringResource(R.string.editor_name)) },
-                modifier = Modifier.fillMaxWidth(),
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    SytScreen(
+        bottom = {
+            viewModel.errors.forEach { error ->
+                Text(errorText(error), Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.error)
+            }
+            if (viewModel.locked) {
+                Text(
+                    stringResource(R.string.editor_pending_change),
+                    Modifier.padding(bottom = 8.dp),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            SytButton(
+                stringResource(R.string.editor_save),
+                viewModel::save,
+                icon = R.drawable.ic_check,
+                kind = SytButtonKind.Accent,
+                enabled = !viewModel.locked,
             )
-            Text(stringResource(R.string.editor_type), style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RuleType.entries.forEach { type ->
-                    FilterChip(
-                        selected = viewModel.type == type,
-                        onClick = { viewModel.onTypeChange(type) },
-                        label = { Text(stringResource(type.label)) },
+        },
+    ) {
+        BackBar(onBack) {
+            if (!viewModel.isNew) {
+                IconButton(onClick = { deleting = true }, enabled = !viewModel.locked) {
+                    SytIcon(
+                        R.drawable.ic_trash_2,
+                        tint = if (viewModel.locked) SytColors.Outline else SytColors.Tertiary,
+                        description = stringResource(R.string.settings_delete_rule),
                     )
                 }
             }
-
-            Text(stringResource(R.string.editor_apps), style = MaterialTheme.typography.titleMedium)
-            val resources = LocalResources.current
-            val time = rememberTimeFormatter()
-            viewModel.targets.map { resources.targetText(it, viewModel.labels) }.sorted().forEach { Text(it) }
-            OutlinedButton(onClick = onPickApps) { Text(stringResource(R.string.editor_choose_apps)) }
-
-            if (viewModel.type != RuleType.DoNotDisturb) {
-                Text(stringResource(R.string.editor_slots), style = MaterialTheme.typography.titleMedium)
-                val dayNames = stringArrayResource(R.array.day_abbreviations)
-                viewModel.slots.forEachIndexed { index, scheduled ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedButton(onClick = { editing = index to true }) { Text(scheduled.slot.start.format(time)) }
-                            Text("–")
-                            OutlinedButton(onClick = { editing = index to false }) { Text(scheduled.slot.end.format(time)) }
-                            TextButton(onClick = { viewModel.removeSlot(index) }) { Text(stringResource(R.string.editor_remove_slot)) }
-                        }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            DayOfWeek.entries.forEach { day ->
-                                FilterChip(
-                                    selected = day in scheduled.days,
-                                    onClick = { viewModel.toggleDay(index, day) },
-                                    label = { Text(dayNames[day.ordinal]) },
-                                )
-                            }
-                        }
-                        Text(scheduled.summary(resources, time), style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                OutlinedButton(onClick = viewModel::addSlot) { Text(stringResource(R.string.editor_add_slot)) }
-            } else {
-                Text(stringResource(R.string.editor_do_not_disturb_hint))
-            }
-
-            viewModel.errors.forEach { error ->
-                Text(errorText(error), color = MaterialTheme.colorScheme.error)
-            }
-            if (viewModel.locked) Text(stringResource(R.string.editor_pending_change), color = MaterialTheme.colorScheme.error)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = viewModel::save, enabled = !viewModel.locked) { Text(stringResource(R.string.editor_save)) }
-                OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.settings_cancel)) }
-            }
         }
+        NameField(viewModel.name, viewModel::onNameChange)
+        TypeSelector(viewModel.type, viewModel::onTypeChange)
+        TargetsSection(viewModel.targets, viewModel.labels, onPickApps)
+
+        if (viewModel.type != RuleType.DoNotDisturb) {
+            SectionLabel(stringResource(R.string.editor_slots))
+            viewModel.slots.forEachIndexed { index, scheduled ->
+                Slot(
+                    scheduled,
+                    onEditTime = { isStart -> editing = index to isStart },
+                    onToggleDay = { viewModel.toggleDay(index, it) },
+                    onRemove = { viewModel.removeSlot(index) },
+                )
+            }
+            TextButton(onClick = viewModel::addSlot, contentPadding = PaddingValues(0.dp)) {
+                SytIcon(R.drawable.ic_plus, Modifier.padding(end = 10.dp), tint = SytColors.Blue, size = 20.dp)
+                Text(stringResource(R.string.editor_add_slot), style = SytType.BodyStrong)
+            }
+        } else {
+            Hint(stringResource(R.string.editor_do_not_disturb_hint), Modifier.padding(top = 32.dp))
+        }
+    }
+    if (deleting) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(stringResource(R.string.settings_delete_rule_title)) },
+            text = { Text(stringResource(R.string.settings_delete_rule_message, viewModel.storedName)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleting = false
+                    viewModel.delete()
+                }) { Text(stringResource(R.string.settings_delete_rule_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.settings_cancel)) } },
+        )
     }
     editing?.let { (index, isStart) ->
         val scheduled = viewModel.slots.getOrNull(index)
@@ -183,6 +213,124 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
         }
     }
 }
+
+/** The name of the rule, written where the title of the screen goes. */
+@Composable
+private fun NameField(name: String, onNameChange: (String) -> Unit) {
+    val style = SytType.Hero.copy(fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.8).sp)
+    BasicTextField(
+        value = name,
+        onValueChange = onNameChange,
+        textStyle = style.copy(color = SytColors.Text),
+        cursorBrush = SolidColor(SytColors.Blue),
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp),
+        decorationBox = { field ->
+            Box {
+                if (name.isEmpty()) Text(stringResource(R.string.editor_name), style = style, color = SytColors.Blocked)
+                field()
+            }
+        },
+    )
+}
+
+@Composable
+private fun TypeSelector(selected: RuleType, onSelect: (RuleType) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(SytColors.Surface, RoundedCornerShape(12.dp))
+            .padding(4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        RuleType.entries.sortedBy { it.order }.forEach { type ->
+            val isSelected = type == selected
+            val full = stringResource(type.label)
+            val color = if (isSelected) SytColors.Text else SytColors.Tertiary
+            Column(
+                Modifier.weight(1f).fillMaxHeight()
+                    .background(if (isSelected) SytColors.Track else Color.Transparent, RoundedCornerShape(8.dp))
+                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(type) }
+                    .semantics { contentDescription = full }
+                    .padding(horizontal = 4.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SytIcon(type.icon, tint = color)
+                Text(stringResource(type.shortLabel), color = color, style = SytType.Small, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Slot(
+    scheduled: ScheduledSlot,
+    onEditTime: (isStart: Boolean) -> Unit,
+    onToggleDay: (DayOfWeek) -> Unit,
+    onRemove: () -> Unit,
+) {
+    val resources = LocalResources.current
+    val time = rememberTimeFormatter()
+    val timeStyle = SytType.Question.copy(lineHeight = 44.sp)
+    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                val changeStart = stringResource(R.string.editor_change_start)
+                Text(
+                    scheduled.slot.start.format(time),
+                    Modifier.clickable(onClickLabel = changeStart, role = Role.Button) { onEditTime(true) },
+                    style = timeStyle,
+                )
+                SytIcon(R.drawable.ic_arrow_right, tint = SytColors.Tertiary, size = 20.dp)
+                val changeEnd = stringResource(R.string.editor_change_end)
+                Text(
+                    scheduled.slot.end.format(time),
+                    Modifier.clickable(onClickLabel = changeEnd, role = Role.Button) { onEditTime(false) },
+                    style = timeStyle,
+                )
+            }
+            SytIconButton(R.drawable.ic_x, stringResource(R.string.editor_remove_slot), onRemove)
+        }
+        val letters = stringArrayResource(R.array.day_letters)
+        val names = stringArrayResource(R.array.day_names)
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            DayOfWeek.entries.forEach { day ->
+                val isOn = day in scheduled.days
+                Box(
+                    Modifier.padding(vertical = 2.dp).defaultMinSize(44.dp, 44.dp)
+                        .background(if (isOn) SytColors.Text else SytColors.Surface, CircleShape)
+                        .toggleable(value = isOn, role = Role.Checkbox) { onToggleDay(day) }
+                        .semantics { contentDescription = names[day.ordinal] },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        letters[day.ordinal],
+                        Modifier.clearAndSetSemantics {},
+                        color = if (isOn) SytColors.Background else SytColors.Secondary,
+                        style = SytType.BodyStrong,
+                    )
+                }
+            }
+        }
+        Hint(scheduled.summary(resources, time))
+    }
+}
+
+private val RuleType.order: Int
+    get() = when (this) {
+        RuleType.BlockDuring -> 0
+        RuleType.AllowOnly -> 1
+        RuleType.DoNotDisturb -> 2
+    }
+
+private val RuleType.shortLabel: Int
+    get() = when (this) {
+        RuleType.BlockDuring -> R.string.editor_type_block
+        RuleType.AllowOnly -> R.string.editor_type_allow
+        RuleType.DoNotDisturb -> R.string.rule_type_do_not_disturb
+    }
 
 @Composable
 internal fun TimeDialog(initial: LocalTime, onDismiss: () -> Unit, onConfirm: (LocalTime) -> Unit) {

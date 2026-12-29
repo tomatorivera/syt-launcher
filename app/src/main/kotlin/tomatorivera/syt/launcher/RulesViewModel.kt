@@ -10,12 +10,11 @@ import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.rules.ChangeRequest
 import tomatorivera.syt.launcher.rules.ChangedEntity
-import tomatorivera.syt.launcher.rules.DeleteRule
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.SetRuleActive
 import tomatorivera.syt.launcher.rules.lockedEntities
 
-/** The list of rules in Settings. `null` until the first read of the database. */
+/** The list of rules. `null` until the first read of the database. */
 class RulesViewModel(
     repository: RuleRepository,
     private val changes: ConfigChanges,
@@ -31,10 +30,6 @@ class RulesViewModel(
 
     fun setActive(rule: Rule, isActive: Boolean) {
         submit(SetRuleActive(rule.id, isActive))
-    }
-
-    fun delete(rule: Rule) {
-        submit(DeleteRule(rule.id))
     }
 
     private fun submit(request: ChangeRequest) {

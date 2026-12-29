@@ -104,14 +104,12 @@
     <string name="manual_block_error_end_not_in_the_future">La hora de fin tiene que ser futura.</string>
     <string name="manual_block_error_end_too_far">Un bloqueo manual no puede durar más de 24 horas.</string>
     <string name="manual_block_error_end_not_later">La nueva hora de fin tiene que ser posterior a la actual.</string>
-    <string name="editor_title">Regla</string>
     <string name="editor_name">Nombre</string>
-    <string name="editor_type">Tipo</string>
     <string name="editor_apps">Apps y sitios</string>
     <string name="editor_choose_apps">Elegir apps y sitios</string>
-    <string name="editor_slots">Franjas</string>
+    <string name="editor_slots">Horario</string>
     <string name="editor_do_not_disturb_hint">Mientras No molestar está activo</string>
-    <string name="editor_add_slot">Agregar franja</string>
+    <string name="editor_add_slot">Otro horario</string>
     <string name="editor_remove_slot">Quitar</string>
     <string name="editor_save">Guardar</string>
     <string name="editor_time_ok">Aceptar</string>
@@ -123,7 +121,7 @@
     <string name="cause_manual_block">Bloqueo manual</string>
     <string name="cause_do_not_disturb">No molestar está activo</string>
     <string name="error_slot_without_days">En la franja %1$d, elegí al menos un día.</string>
-    <string name="picker_title">Elegir apps y sitios</string>
+    <string name="picker_title">Apps y sitios</string>
     <string name="picker_site_label">Sitio, por ejemplo youtube.com</string>
     <string name="picker_add_site">Agregar sitio</string>
     <string name="target_site">Sitio: %1$s</string>
@@ -277,4 +275,44 @@
     <string name="diagnostics_all_levels">Todos los niveles</string>
     <string name="diagnostics_all_components">Todos los componentes</string>
     <string name="diagnostics_show_trace">Tocar para ver el detalle</string>
+    <string name="back">Volver</string>
+    <string name="rules_with_do_not_disturb">Con No molestar</string>
+    <string name="editor_type_block">Bloquear</string>
+    <string name="editor_type_allow">Permitir</string>
+    <string name="editor_change_start">Cambiar el inicio</string>
+    <string name="editor_change_end">Cambiar el fin</string>
+    <string-array name="day_letters">
+        <item>L</item>
+        <item>M</item>
+        <item>M</item>
+        <item>J</item>
+        <item>V</item>
+        <item>S</item>
+        <item>D</item>
+    </string-array>
+    <string-array name="day_names">
+        <item>lunes</item>
+        <item>martes</item>
+        <item>miércoles</item>
+        <item>jueves</item>
+        <item>viernes</item>
+        <item>sábado</item>
+        <item>domingo</item>
+    </string-array>
+    <plurals name="targets_apps">
+        <item quantity="one">%1$d app</item>
+        <item quantity="many">%1$d apps</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <plurals name="targets_sites">
+        <item quantity="one">%1$d sitio</item>
+        <item quantity="many">%1$d sitios</item>
+        <item quantity="other">%1$d sitios</item>
+    </plurals>
+    <string name="targets_both">%1$s y %2$s</string>
+    <plurals name="settings_rules_active">
+        <item quantity="one">%1$d activa</item>
+        <item quantity="many">%1$d activas</item>
+        <item quantity="other">%1$d activas</item>
+    </plurals>
 </resources>

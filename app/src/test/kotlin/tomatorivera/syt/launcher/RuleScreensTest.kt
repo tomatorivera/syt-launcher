@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -134,11 +135,11 @@ class RuleEditorTest {
             Intent().putExtra(AppPickerActivity.EXTRA_PACKAGES, arrayOf("com.instagram.android")),
         )
         compose.waitForIdle()
-        compose.onNodeWithText("Agregar franja").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Otro horario").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithText("No molestar").performScrollTo().performClick()
-        compose.onNodeWithText("Agregar franja").assertDoesNotExist()
-        compose.onNodeWithText("Franjas").assertDoesNotExist()
+        compose.onNodeWithText("Otro horario").assertDoesNotExist()
+        compose.onNodeWithText("Horario").assertDoesNotExist()
         compose.onNodeWithText("Mientras No molestar está activo").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithText("Guardar").performScrollTo().performClick()
@@ -161,8 +162,8 @@ class RuleEditorTest {
         compose.waitForIdle()
         compose.onNodeWithText("22:00–23:59, todos los días").performScrollTo().assertIsDisplayed()
 
-        compose.onNodeWithText("Permitir solo en").performScrollTo().performClick()
-        for (day in listOf("sáb", "dom")) compose.onNodeWithText(day).performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Permitir solo en").performScrollTo().performClick()
+        for (day in listOf("sábado", "domingo")) compose.onNodeWithContentDescription(day).performScrollTo().performClick()
         compose.onNodeWithText("22:00–23:59, lun a vie").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithText("Guardar").performScrollTo().performClick()
@@ -179,7 +180,8 @@ class RuleEditorTest {
     fun aSlotWithoutDaysIsRejectedWithAMessage() {
         compose.onNodeWithText("Nombre").performTextInput("Nights")
         for (day in DayOfWeek.entries) {
-            compose.onNodeWithText(listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")[day.ordinal]).performScrollTo().performClick()
+            val names = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+            compose.onNodeWithContentDescription(names[day.ordinal]).performScrollTo().performClick()
         }
         compose.onNodeWithText("Guardar").performScrollTo().performClick()
 
@@ -189,7 +191,7 @@ class RuleEditorTest {
 
     @Test
     fun savingAnIncompleteRuleShowsWhatIsMissingAndStoresNothing() {
-        compose.onNodeWithText("Quitar").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Quitar").performScrollTo().performClick()
         compose.onNodeWithText("Guardar").performScrollTo().performClick()
 
         compose.onNodeWithText("Falta el nombre.").performScrollTo().assertIsDisplayed()
@@ -238,7 +240,7 @@ class AppPickerTest {
         val shown = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().mapNotNull { node ->
             node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
         }
-        val controls = setOf("Listo", "Agregar sitio", "Sitio, por ejemplo youtube.com")
+        val controls = setOf("Listo", "Sitio, por ejemplo youtube.com")
         assertEquals(listOf("chrome", "Instagram", "X"), shown.filter { it !in controls })
     }
 }
@@ -251,7 +253,7 @@ class AppPickerSitesTest {
 
     private fun addSite(text: String) {
         compose.onNodeWithText("Sitio, por ejemplo youtube.com").performTextReplacement(text)
-        compose.onNodeWithText("Agregar sitio").performClick()
+        compose.onNodeWithContentDescription("Agregar sitio").performClick()
     }
 
     @Test
@@ -308,15 +310,15 @@ class AppPickerEssentialsTest {
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestSytApplication::class)
-class RulesSectionTest {
+class RulesScreenTest {
     @get:Rule
-    val compose = createAndroidComposeRule<SettingsActivity>()
+    val compose = createAndroidComposeRule<RulesActivity>()
 
     @Test
     fun showsAStoredRuleWithItsTypeAndSwitchTurnsItOnAtOnceAndOffAfterTheWait() {
         runBlocking { repository.save(nightRule().copy(isActive = false)) }
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Night")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Bloquear en").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Bloquear en", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         compose.onAllNodes(aSwitch)[0].assertIsOff().performClick()
 
         compose.waitUntil(WAIT_MS) { storedRules().single().isActive }
@@ -324,7 +326,7 @@ class RulesSectionTest {
 
         compose.onAllNodes(aSwitch)[0].performClick()
 
-        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Desactivar la regla \"Night\"")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Tiene un cambio pendiente")).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(aSwitch)[0].assertIsOn().assertIsNotEnabled()
         assertEquals(true, storedRules().single().isActive)
         applyAfterTheWait()
@@ -350,38 +352,54 @@ class RulesSectionTest {
             )
         }
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Lunch")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Permitir solo en").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Permitir solo en", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("23:00–09:00, lun a vie").performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun deletingARuleAsksForConfirmationFirst() {
-        runBlocking { repository.save(nightRule()) }
-        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Night")).fetchSemanticsNodes().isNotEmpty() }
-
-        compose.onNodeWithText("Borrar").performScrollTo().performClick()
-        compose.onNodeWithText("¿Borrar la regla?").assertIsDisplayed()
-        assertEquals(1, storedRules().size)
-
-        compose.onNodeWithText("Cancelar").performClick()
-        assertEquals(1, storedRules().size)
-
-        compose.onNodeWithText("Borrar").performScrollTo().performClick()
-        val deleteButtons = compose.onAllNodes(hasText("Borrar"))
-        deleteButtons[deleteButtons.fetchSemanticsNodes().size - 1].performClick()
-        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Borrar la regla \"Night\"")).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(1, storedRules().size)
-        applyAfterTheWait()
-        compose.waitUntil(WAIT_MS) { storedRules().isEmpty() }
-        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Todavía no hay reglas.")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Todavía no hay reglas.").assertIsDisplayed()
-    }
-
-    @Test
     fun newRuleOpensTheEditor() {
-        compose.onNodeWithText("Nueva regla").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Nueva regla").performScrollTo().performClick()
         val started = shadowOf(compose.activity).nextStartedActivity
         assertEquals(RuleEditorActivity::class.java.name, started.component?.className)
         assertEquals(DomainRule.NEW_ID, started.getLongExtra(RuleEditorActivity.EXTRA_RULE_ID, -1))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestSytApplication::class)
+class DeleteRuleTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val context get() = ApplicationProvider.getApplicationContext<SytApplication>()
+
+    @Test
+    fun deletingARuleAsksForConfirmationFirst() {
+        val id = runBlocking { repository.save(nightRule()) }
+        val editor = Intent(context, RuleEditorActivity::class.java).putExtra(RuleEditorActivity.EXTRA_RULE_ID, id)
+        ActivityScenario.launch<RuleEditorActivity>(editor).use {
+            compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Night")).fetchSemanticsNodes().isNotEmpty() }
+
+            compose.onNodeWithContentDescription("Borrar").performClick()
+            compose.onNodeWithText("¿Borrar la regla?").assertIsDisplayed()
+            assertEquals(1, storedRules().size)
+
+            compose.onNodeWithText("Cancelar").performClick()
+            assertEquals(1, storedRules().size)
+
+            compose.onNodeWithContentDescription("Borrar").performClick()
+            compose.onNodeWithText("Borrar").performClick()
+            compose.waitUntil(WAIT_MS) { runBlocking { context.configChanges.pending.first() }.isNotEmpty() }
+        }
+        ActivityScenario.launch(RulesActivity::class.java).use {
+            compose.waitUntil(WAIT_MS) {
+                compose.onAllNodes(hasText("Tiene un cambio pendiente")).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals(1, storedRules().size)
+            applyAfterTheWait()
+            compose.waitUntil(WAIT_MS) { storedRules().isEmpty() }
+            compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Todavía no hay reglas.")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Todavía no hay reglas.").assertIsDisplayed()
+        }
     }
 }
