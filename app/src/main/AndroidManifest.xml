@@ -57,6 +57,15 @@
             android:launchMode="singleTask"
             android:taskAffinity="${applicationId}.blockscreen" />
 
+        <!-- Como la de bloqueo, con su propia tarea; el teclado se abre al entrar. -->
+        <activity
+            android:name=".ReasonScreenActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.reasonscreen"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+
         <service
             android:name=".ControlService"
             android:exported="true"

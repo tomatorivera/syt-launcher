@@ -218,6 +218,10 @@ class ControlService : AccessibilityService() {
         }
     }
 
+    /** The reason screen saved a reason for [target]: its entry starts. */
+    fun onReasonAccepted(target: Target) {
+    }
+
     /**
      * Looks again at the app on screen, for when the rules change under it (a slot starts or ends) without any
      * window event. Does nothing with the screen off: the first window event after turning it on resolves it.

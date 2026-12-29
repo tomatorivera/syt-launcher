@@ -1,0 +1,91 @@
+package tomatorivera.syt.launcher
+
+import android.database.sqlite.SQLiteException
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import java.time.Clock
+import java.time.LocalDateTime
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import tomatorivera.syt.launcher.data.ReasonRepository
+import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.Reason
+import tomatorivera.syt.launcher.rules.ReasonError
+import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.reasonLength
+import tomatorivera.syt.launcher.rules.validateReason
+
+/** The reason being written for a target. It asks the domain whether it is accepted and never logs its text. */
+class ReasonScreenViewModel(
+    private val repository: ReasonRepository,
+    private val clock: Clock,
+    private val log: DiagnosticLog,
+) : ViewModel() {
+    /** The target the screen asks about; null until [show]. */
+    var target by mutableStateOf<Target?>(null)
+        private set
+
+    var text by mutableStateOf("")
+        private set
+
+    /** Null while loading. */
+    var minLength by mutableStateOf<Int?>(null)
+        private set
+
+    /** Whether the last try to enter could not save the reason. */
+    var saveFailed by mutableStateOf(false)
+        private set
+
+    private var saving = false
+    private val accepted = Channel<Target>(Channel.BUFFERED)
+
+    /** The targets whose reason was saved. Each one is delivered once. */
+    val acceptedTargets = accepted.receiveAsFlow()
+
+    val length: Int get() = reasonLength(text)
+
+    val errors: List<ReasonError> get() = minLength?.let { validateReason(text, it) }.orEmpty()
+
+    val canEnter: Boolean get() = minLength != null && errors.isEmpty()
+
+    init {
+        viewModelScope.launch { minLength = repository.minLength.first() }
+    }
+
+    /** Asks about [newTarget]. What was written for another one is dropped. */
+    fun show(newTarget: Target) {
+        if (newTarget == target) return
+        target = newTarget
+        text = ""
+        saveFailed = false
+    }
+
+    fun onTextChange(value: String) {
+        text = value
+        saveFailed = false
+    }
+
+    fun enter() {
+        val entered = target ?: return
+        if (saving || !canEnter) return
+        saving = true
+        val reason = Reason(entered, text.trim(), LocalDateTime.now(clock))
+        viewModelScope.launch {
+            try {
+                repository.save(reason)
+                log.info(LogComponent.Rules, "Reason accepted for ${entered.logName} (${reasonLength(reason.text)} characters)")
+                accepted.send(entered)
+            } catch (e: SQLiteException) {
+                log.error(LogComponent.Database, "Could not save the reason", e)
+                saveFailed = true
+            }
+            saving = false
+        }
+    }
+}
