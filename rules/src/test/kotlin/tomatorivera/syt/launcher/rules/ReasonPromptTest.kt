@@ -17,7 +17,7 @@ class ReasonPromptTest {
 
     @Test
     fun aMarkedTargetThatIsAllowedNeedsAReason() {
-        assertEquals(Access.NeedsReason(instagram), evaluate(marked(instagram), instagram, now))
+        assertEquals(Access.HasReasonPrompt(instagram), evaluate(marked(instagram), instagram, now))
     }
 
     @Test
@@ -40,14 +40,14 @@ class ReasonPromptTest {
 
     @Test
     fun aMarkedDomainCoversItsSubdomainsAndNamesTheMarkedOne() {
-        assertEquals(Access.NeedsReason(youtube), evaluate(marked(youtube), Target.Domain("m.youtube.com"), now))
+        assertEquals(Access.HasReasonPrompt(youtube), evaluate(marked(youtube), Target.Domain("m.youtube.com"), now))
     }
 
     @Test
     fun theMostSpecificMarkedDomainIsAskedAbout() {
         val music = Target.Domain("music.youtube.com")
 
-        assertEquals(Access.NeedsReason(music), evaluate(marked(youtube, music), music, now))
+        assertEquals(Access.HasReasonPrompt(music), evaluate(marked(youtube, music), music, now))
     }
 
     @Test

@@ -25,8 +25,11 @@ sealed interface BlockCause {
 sealed interface Access {
     data object Allowed : Access
 
-    /** It can be used, after writing a reason: [prompt] is the marked target (for a site, the marked domain). */
-    data class NeedsReason(val prompt: Target) : Access
+    /**
+     * It can be used, and has a reason prompt: [prompt] is the marked target (for a site, the marked domain). Whether
+     * a reason has to be written now depends on the entry ([EntryTracker]).
+     */
+    data class HasReasonPrompt(val prompt: Target) : Access
 
     /**
      * [releasesAt] is the first instant the target stops being blocked if nothing else changes, looking
@@ -48,7 +51,7 @@ const val LOOKAHEAD_DAYS = 8L
  * [doNotDisturb] is on, or some active "Bloquear en" rule is inside a slot, or it has active "Permitir solo en" rules
  * and none is inside a slot, or a manual block is in progress. Do Not Disturb wins over the allowed slots. A target
  * in [essentials] is never blocked and never asks for a reason. A target that isn't blocked and has a reason prompt
- * needs a reason. Pure: the time and the Do Not Disturb state come in as parameters.
+ * says so. Pure: the time and the Do Not Disturb state come in as parameters.
  */
 fun evaluate(
     restrictions: Restrictions,
@@ -66,7 +69,7 @@ fun evaluate(
 private fun accessWithoutBlock(restrictions: Restrictions, target: Target): Access {
     // When a domain and one of its subdomains are both marked, the more specific one is the one asked about.
     val prompt = restrictions.reasonPromptsCovering(target).maxByOrNull { it.target.id.length } ?: return Access.Allowed
-    return Access.NeedsReason(prompt.target)
+    return Access.HasReasonPrompt(prompt.target)
 }
 
 /** Which of [targets] [evaluate] blocks at [now]. */

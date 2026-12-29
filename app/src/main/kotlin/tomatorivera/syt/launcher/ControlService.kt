@@ -340,7 +340,7 @@ class ControlService : AccessibilityService() {
                 log.debug(LogComponent.Rules, "$evaluated: allowed")
                 false
             }
-            is Access.NeedsReason -> askForReason(access.prompt, target, evaluated)
+            is Access.HasReasonPrompt -> askForReason(access.prompt, target, evaluated)
             is Access.Blocked -> {
                 log.info(LogComponent.Rules, "$evaluated: blocked until ${access.releasesAt ?: "no release this week"}")
                 block(named, now, access, eventUptimeMillis)
