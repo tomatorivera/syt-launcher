@@ -7,15 +7,16 @@ import android.os.Parcelable
 fun Notification.titleText(): String = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
 
 /**
- * The text of a notification, the longest form it offers, empty when it has none. Some styles carry it only as a list
- * of messages or of lines. Private: only for the database.
+ * The text of a notification, empty when it has none. Its lines go first, as the plain text of one with several only
+ * counts them; then the longest form it offers, and some styles carry it only as a list of messages. Private: only for
+ * the database.
  */
 fun Notification.bodyText(): String {
+    val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+    if (!lines.isNullOrEmpty()) return lines.joinToString("\n")
     val plain = extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT)
     if (plain != null) return plain.toString()
     val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES, Parcelable::class.java)
-    if (messages != null) {
-        return Notification.MessagingStyle.Message.getMessagesFromBundleArray(messages).lastOrNull()?.text?.toString().orEmpty()
-    }
-    return extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n").orEmpty()
+    if (messages == null) return ""
+    return Notification.MessagingStyle.Message.getMessagesFromBundleArray(messages).lastOrNull()?.text?.toString().orEmpty()
 }

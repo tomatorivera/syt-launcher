@@ -3,9 +3,11 @@ package tomatorivera.syt.launcher
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.ComponentName
+import android.os.BadParcelableException
 import android.os.Looper
 import android.os.Process
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -15,6 +17,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,6 +31,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowNotificationListenerService
 import tomatorivera.syt.launcher.data.FilteredNotificationEntity
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.NotificationLevel
@@ -41,6 +47,7 @@ private const val CHAT = "com.instagram.android"
 private const val NEWS = "com.twitter.android"
 private const val SECRET_TITLE = "Secret title"
 private const val SECRET_TEXT = "Secret text"
+private const val GROUP = "messages"
 
 private val app get() = ApplicationProvider.getApplicationContext<TestSytApplication>()
 
@@ -58,10 +65,40 @@ private fun notification(
     title: String = SECRET_TITLE,
     text: String = SECRET_TEXT,
     flags: Int = 0,
+    group: String? = null,
 ): Posted {
-    val built = Notification.Builder(app, "channel").setContentTitle(title).setContentText(text).build()
+    val built = Notification.Builder(app, "channel").setContentTitle(title).setContentText(text).setGroup(group).build()
     built.flags = built.flags or flags
     return Posted(packageName, id, built)
+}
+
+/** Data another app built badly. */
+private class Unreadable : CharSequence {
+    override val length = 1
+
+    override fun get(index: Int): Char = ' '
+
+    override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = this
+
+    override fun toString(): String = throw BadParcelableException(SECRET_TEXT)
+}
+
+/** Android refusing the listener whose access was just removed. */
+@Implements(NotificationListenerService::class)
+class RevokedAccessShadow : ShadowNotificationListenerService() {
+    var isRevoked = false
+
+    @Implementation
+    override fun getActiveNotifications(keys: Array<String>?, trim: Int): Array<StatusBarNotification> {
+        if (isRevoked) throw SecurityException("revoked")
+        return super.getActiveNotifications(keys, trim)
+    }
+
+    @Implementation
+    override fun cancelNotification(key: String?) {
+        if (isRevoked) throw SecurityException("revoked")
+        super.cancelNotification(key)
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -138,16 +175,124 @@ class NotificationServiceTest {
         assertEquals(1, stored().size)
     }
 
+    private fun summary(packageName: String, id: Int, title: String = "Summary", flags: Int = 0): Posted =
+        notification(packageName, id, title, flags = flags or Notification.FLAG_GROUP_SUMMARY, group = GROUP)
+
+    private fun member(id: Int, title: String = "One message", flags: Int = 0): Posted =
+        notification(CHAT, id, title, flags = flags, group = GROUP)
+
+    /** Takes [posted] off the panel as Android does, telling the service. */
+    private fun withdraw(posted: StatusBarNotification) {
+        service.cancelNotification(posted.key)
+        service.onNotificationRemoved(posted)
+    }
+
+    /** Lets the wait before looking at a summary go by. */
+    private fun summaryWaitGoesBy() {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+    }
+
     @Test
-    fun aGroupSummaryIsRemovedButNotStored() {
+    fun aGroupSummaryIsRemovedAfterItsGroupAndNotStored() {
         setLevel(CHAT, Filtered)
         connect()
 
-        post(notification(CHAT, 1, title = "Summary", flags = Notification.FLAG_GROUP_SUMMARY))
-        post(notification(CHAT, 2, title = "One message"))
+        post(summary(CHAT, 1))
+        assertEquals(setOf(1), panel())
+        val message = post(member(2))
+        await("the message was not removed") { panel() == setOf(1) }
+        service.onNotificationRemoved(message)
+        assertEquals("the summary did not wait", setOf(1), panel())
+        summaryWaitGoesBy()
 
-        await("they were not removed") { panel().isEmpty() }
+        await("the summary was not removed") { panel().isEmpty() }
         assertEquals(listOf("One message"), stored().map { it.title })
+    }
+
+    @Test
+    fun aGroupSummaryStaysWhileSomeOfItsGroupIsInThePanel() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        val ongoing = post(member(1, flags = Notification.FLAG_ONGOING_EVENT))
+        post(summary(CHAT, 2))
+        summaryWaitGoesBy()
+        assertEquals(setOf(1, 2), panel())
+
+        withdraw(ongoing)
+        summaryWaitGoesBy()
+
+        await("the summary was not removed") { panel().isEmpty() }
+        assertTrue(stored().isEmpty())
+    }
+
+    @Test
+    fun aSummaryWithNothingElseInItsGroupIsStoredLikeAnyOther() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        val alone = post(summary(CHAT, 1, title = "Only one"))
+        summaryWaitGoesBy()
+        await("it was not removed") { panel().isEmpty() && stored().map { it.title } == listOf("Only one") }
+
+        // Once its summary is gone, the group starts over.
+        service.onNotificationRemoved(alone)
+        val message = post(member(2))
+        await("the message was not removed") { panel().isEmpty() }
+        service.onNotificationRemoved(message)
+        val second = post(summary(CHAT, 3))
+        summaryWaitGoesBy()
+        await("the second summary was not removed") { panel().isEmpty() }
+        service.onNotificationRemoved(second)
+        post(summary(CHAT, 4, title = "Alone again"))
+        summaryWaitGoesBy()
+
+        await("the lone summary was not stored") { "Alone again" in stored().map { it.title } }
+        assertEquals(setOf("Only one", "One message", "Alone again"), stored().map { it.title }.toSet())
+    }
+
+    @Test
+    fun contentThatCanNotBeReadStaysInThePanelAndOnlyAppAndKindAreLogged() {
+        setLevel(CHAT, Filtered)
+        connect()
+        val broken = notification(CHAT, 1)
+        broken.notification.extras.putCharSequence(Notification.EXTRA_TITLE, Unreadable())
+
+        post(broken)
+        post(notification(CHAT, 2))
+
+        await("the readable one was not removed") { 2 !in panel() }
+        assertEquals(setOf(1), panel())
+        assertEquals(1, stored().size)
+        val log = DiagnosticLog.current.readAll()
+        assertTrue(log.contains("Notification of $CHAT, level filtered: could not be read (BadParcelableException)"))
+        assertFalse(log.contains(SECRET_TEXT))
+    }
+
+    @Test
+    @Config(shadows = [RevokedAccessShadow::class])
+    fun losingTheAccessHalfWayDoesNotCrash() {
+        setLevel(CHAT, Ignored)
+        val message = show(notification(CHAT, 1))
+        (shadowOf(service) as RevokedAccessShadow).isRevoked = true
+        service.onListenerConnected()
+        await("the levels were not read") { "Notification access lost" in DiagnosticLog.current.readAll() }
+
+        service.onNotificationPosted(message)
+
+        await("the failed removal was not logged") {
+            "Notification of $CHAT, level ignored: not removed, access lost" in DiagnosticLog.current.readAll()
+        }
+    }
+
+    @Test
+    fun theLinesAreStoredRatherThanTheTextThatCountsThem() {
+        val built = Notification.Builder(app, "channel")
+            .setContentText("2 new messages")
+            .setStyle(Notification.InboxStyle().addLine("Ana: hi").addLine("Leo: bye"))
+            .build()
+
+        assertEquals("Ana: hi\nLeo: bye", built.bodyText())
     }
 
     @Test
