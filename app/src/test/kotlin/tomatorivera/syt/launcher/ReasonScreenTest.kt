@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
@@ -131,7 +133,7 @@ class ReasonScreenTest {
         open().use {
             write(REASON)
 
-            compose.onNodeWithText("Volver al inicio").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Volver al inicio").performScrollTo().performClick()
 
             assertEquals(Intent.CATEGORY_HOME, shadowOf(app).nextStartedActivity.categories.single())
             assertEquals(emptyList<Reason>(), saved())
@@ -208,6 +210,21 @@ class ReasonScreenTest {
             scenario.moveToState(Lifecycle.State.CREATED)
 
             assertTrue(isFinishing(scenario))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h320dp-land")
+    fun everythingCanBeReachedOnAShortScreenWithALargeFont() {
+        RuntimeEnvironment.setFontScale(2f)
+
+        open(Target.Domain("youtube.com")).use {
+            write("ver si me respondieron")
+
+            listOf("Abrir pestaña nueva", "Entrar").forEach {
+                compose.onNodeWithText(it).performScrollTo().assertIsDisplayed()
+            }
+            compose.onNodeWithContentDescription("Volver al inicio").performScrollTo().assertIsDisplayed()
         }
     }
 }

@@ -119,7 +119,7 @@ class NotificationRepository(
         val cutoff = cutoff()
         val previous = dao.filtered(notification.key)?.takeIf { it.storedAt > cutoff }
         val messages = mergeConversation(
-            stored = storedConversation(previous),
+            stored = conversationOf(previous),
             incoming = incoming,
             plainText = notification.text,
             postedAt = Instant.ofEpochMilli(notification.postedAt),
@@ -128,8 +128,8 @@ class NotificationRepository(
         return notification.copy(text = conversationText(messages), messages = encodeConversation(messages))
     }
 
-    // Without it the chat would not be updated again until it expired.
-    private fun storedConversation(previous: FilteredNotificationEntity?): List<ConversationMessage> =
+    /** The messages of [previous]; none if they can't be read, or the chat would not be updated again until it expired. */
+    fun conversationOf(previous: FilteredNotificationEntity?): List<ConversationMessage> =
         try {
             decodeConversation(previous?.messages.orEmpty())
         } catch (e: JSONException) {

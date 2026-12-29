@@ -5,9 +5,9 @@ import android.content.Intent
 import android.os.Looper
 import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import java.time.Duration
@@ -98,8 +98,9 @@ class LauncherDayUsageTest {
     private fun usage(minutes: Long, unlocks: Int) =
         DayUsage(LocalDate.of(2026, 12, 15), Duration.ofMinutes(minutes), unlocks)
 
-    private fun waitForText(text: String) =
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitForDescription(description: String) = compose.waitUntil(5_000) {
+        compose.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty()
+    }
 
     @Test
     fun showsTheUnlocksAndTheTimeInUse() {
@@ -112,33 +113,33 @@ class LauncherDayUsageTest {
         at("11:55")
         open()
 
-        waitForText("1 h 15 min de uso hoy")
-        compose.onNodeWithText("1 desbloqueo").assertExists()
+        waitForDescription("1 h 15 min de uso hoy")
+        compose.onNodeWithContentDescription("1 desbloqueo").assertExists()
     }
 
     @Test
     fun aNewMinuteAndAnUnlockUpdateTheHomePageInView() {
         open()
-        waitForText("0 h 0 min de uso hoy")
+        waitForDescription("0 h 0 min de uso hoy")
 
         at("10:01")
         broadcast(Intent.ACTION_TIME_TICK)
-        waitForText("0 h 1 min de uso hoy")
+        waitForDescription("0 h 1 min de uso hoy")
 
         unlock()
-        waitForText("1 desbloqueo")
+        waitForDescription("1 desbloqueo")
     }
 
     @Test
     fun theTotalsStartAgainWhenTheDayChangesInView() {
         unlock()
         open()
-        waitForText("1 desbloqueo")
+        waitForDescription("1 desbloqueo")
 
         app.clock.set(Instant.parse("2026-12-16T00:00:00Z"))
         broadcast(Intent.ACTION_TIME_TICK)
 
-        waitForText("0 desbloqueos")
+        waitForDescription("0 desbloqueos")
     }
 
     @Test
@@ -151,8 +152,8 @@ class LauncherDayUsageTest {
         at("12:00")
         app.startDayUsageCount()
         open()
-        waitForText("0 h 20 min de uso hoy")
-        compose.onNodeWithText("1 desbloqueo").assertExists()
+        waitForDescription("0 h 20 min de uso hoy")
+        compose.onNodeWithContentDescription("1 desbloqueo").assertExists()
 
         at("12:05")
         screenOff()

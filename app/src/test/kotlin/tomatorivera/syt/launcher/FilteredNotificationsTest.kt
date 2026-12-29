@@ -1,23 +1,22 @@
 package tomatorivera.syt.launcher
 
-import org.junit.Assert.assertFalse
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.semantics.SemanticsActions
 import android.content.Intent
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -34,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -44,9 +44,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import tomatorivera.syt.launcher.data.FilteredNotificationEntity
-import tomatorivera.syt.launcher.rules.ConversationMessage
 import tomatorivera.syt.launcher.data.NotificationRepository
 import tomatorivera.syt.launcher.data.SytDatabase
+import tomatorivera.syt.launcher.rules.ConversationMessage
 
 private const val INSTAGRAM = "com.instagram.android"
 private const val X = "com.twitter.android"
@@ -116,8 +116,8 @@ class FilteredNotificationsTest {
         openList()
 
         waitForText("Newer title")
-        listOf("Instagram", "Newer text", "09:55", "X", "Older title", "Older text").forEach { waitForText(it) }
-        assertTrue(shows("14 dic") || shows("Dec 14, 10:00"))
+        listOf("Instagram, 09:55", "Newer text", "Older title", "Older text").forEach { waitForText(it) }
+        assertTrue(shows("X, 14 dic, 10:00") || shows("X, Dec 14, 10:00"))
         assertTrue(top("Newer title") < top("Older title"))
     }
 
@@ -127,7 +127,7 @@ class FilteredNotificationsTest {
 
         openList()
 
-        waitForText("com.example.gone")
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("com.example.gone, ", substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -146,7 +146,7 @@ class FilteredNotificationsTest {
         openList()
         waitForText("Goes")
 
-        compose.onAllNodesWithText("Descartar").onFirst().performClick()
+        compose.onAllNodesWithContentDescription("Descartar la notificación de Instagram").onFirst().performClick()
 
         waitForNoText("Goes")
         assertEquals(listOf("Stays"), stored())
@@ -159,12 +159,12 @@ class FilteredNotificationsTest {
         openList()
         waitForText("First")
 
-        compose.onNodeWithText("Descartar todas").performClick()
+        compose.onNodeWithContentDescription("Descartar todas").performClick()
         compose.onNodeWithText("Cancelar").performClick()
         assertEquals(2, stored().size)
 
+        compose.onNodeWithContentDescription("Descartar todas").performClick()
         compose.onNodeWithText("Descartar todas").performClick()
-        compose.onAllNodesWithText("Descartar todas").onLast().performClick()
 
         waitForText("No hay notificaciones filtradas.")
         assertTrue(stored().isEmpty())
@@ -209,13 +209,13 @@ class FilteredNotificationsTest {
         save("u", INSTAGRAM, "Before the update", "two")
         openList()
         waitForText("Listed")
-        compose.onNodeWithText("Descartar todas").performClick()
+        compose.onNodeWithContentDescription("Descartar todas").performClick()
         app.clock.set(app.clock.instant().plusSeconds(1))
         save("u", INSTAGRAM, "Updated", "three")
         save("b", INSTAGRAM, "Arrived", "four")
         waitForText("Arrived")
 
-        compose.onAllNodesWithText("Descartar todas").onLast().performClick()
+        compose.onNodeWithText("Descartar todas").performClick()
 
         waitForNoText("Listed")
         assertEquals(setOf("Updated", "Arrived"), stored().toSet())
@@ -345,7 +345,7 @@ class FilteredNotificationsTest {
         save("a", INSTAGRAM, "Title", "Text")
         openList()
         waitForText("Title")
-        compose.onNodeWithText("Descartar todas").performClick()
+        compose.onNodeWithContentDescription("Descartar todas").performClick()
 
         scenario?.onActivity {
             InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, Intent(Intent.ACTION_MAIN))
@@ -355,5 +355,22 @@ class FilteredNotificationsTest {
         waitForNoText("Title")
         waitForNoText("¿Descartar todas las notificaciones filtradas?")
         assertEquals(listOf("Title"), stored())
+    }
+
+    @Test
+    fun aChatSaysWhoWroteEachMessageOnItsOwnLine() {
+        val now = app.clock.instant()
+        val messages = listOf(
+            ConversationMessage("Nico", "Llevo el carbón", now.plusSeconds(1)),
+            ConversationMessage("Juli", "Yo la ensalada", now.plusSeconds(2)),
+        )
+        runBlocking {
+            val notification = FilteredNotificationEntity("a", INSTAGRAM, "Asado", "", now.toEpochMilli(), now.toEpochMilli())
+            app.notificationRepository.savePosted(notification, messages)
+        }
+
+        openList()
+
+        waitForText("Nico Llevo el carbón\nJuli Yo la ensalada")
     }
 }

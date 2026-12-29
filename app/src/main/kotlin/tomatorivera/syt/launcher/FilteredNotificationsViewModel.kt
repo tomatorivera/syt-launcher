@@ -31,6 +31,7 @@ import tomatorivera.syt.launcher.data.NotificationRepository
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.Access
+import tomatorivera.syt.launcher.rules.ConversationMessage
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.evaluate
 import tomatorivera.syt.launcher.rules.expiryCutoff
@@ -54,6 +55,8 @@ class FilteredItem(
     val storedAt: Long,
     // The app it came from, if it can still be opened.
     val app: InstalledApp?,
+    // The messages of a chat, to show who wrote each.
+    val messages: List<ConversationMessage> = emptyList(),
 )
 
 /** The list of filtered notifications. [observe] keeps it current, and runs only while its page is on screen. */
@@ -127,6 +130,7 @@ class FilteredNotificationsViewModel(
                 isConversation = notification.messages.isNotEmpty(),
                 storedAt = notification.storedAt,
                 app = app,
+                messages = repository.conversationOf(notification),
             )
         }
     }

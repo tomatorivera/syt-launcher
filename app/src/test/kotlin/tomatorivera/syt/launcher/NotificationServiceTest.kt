@@ -694,7 +694,8 @@ class NotificationServiceTest {
         setLevel(CHAT, Ignored)
 
         ActivityScenario.launch(LauncherActivity::class.java).use {
-            compose.waitUntil(WAIT_MS) { settingsShowsTheNotice() }
+            val notice = hasText(app.getString(R.string.launcher_notice_notification_access_off))
+            compose.waitUntil(WAIT_MS) { compose.onAllNodes(notice).fetchSemanticsNodes().isNotEmpty() }
         }
     }
 }
