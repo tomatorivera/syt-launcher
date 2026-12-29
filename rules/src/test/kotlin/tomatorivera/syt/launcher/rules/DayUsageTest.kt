@@ -1,120 +1,116 @@
 package tomatorivera.syt.launcher.rules
 
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class DayUsageTest {
-    private val now = ZonedDateTime.of(2026, 12, 15, 10, 0, 0, 0, ZoneOffset.UTC)
+    private val utc = ZoneId.of("UTC")
+    private val today = LocalDate.of(2026, 12, 15)
 
-    private fun at(time: String, date: String = "2026-12-15") =
-        LocalDateTime.parse("${date}T$time").toInstant(ZoneOffset.UTC)
+    private fun at(time: String, day: LocalDate = today, zone: ZoneId = utc): ZonedDateTime =
+        LocalDateTime.parse("${day}T$time").atZone(zone)
 
-    private fun resumed(time: String, app: String = "a", date: String = "2026-12-15") =
-        UsageEvent.Resumed(at(time, date), app, "$app.Main")
+    private val empty = UsageCount(DayUsage(today))
 
-    private fun paused(time: String, app: String = "a", date: String = "2026-12-15") =
-        UsageEvent.Paused(at(time, date), app, "$app.Main")
-
-    private fun minutes(vararg events: UsageEvent) = dayUsage(events.toList(), now, "syt").screenTime.toMinutes()
+    private fun usage(minutes: Long, unlocks: Int, day: LocalDate = today) =
+        DayUsage(day, Duration.ofMinutes(minutes), unlocks)
 
     @Test
-    fun `intervals add up`() {
-        assertEquals(25, minutes(resumed("08:00"), paused("08:10"), resumed("09:00", "b"), paused("09:15", "b")))
+    fun `without events there is nothing`() {
+        assertEquals(usage(0, 0), empty.observed(at("10:00"), inUse = false).totals)
     }
 
     @Test
-    fun `an open interval counts until now`() {
-        assertEquals(30, minutes(resumed("09:30")))
+    fun `a span lasts from the unlock to the screen going off`() {
+        val count = empty.unlocked(at("08:00")).screenOff(at("08:20"))
+
+        assertEquals(usage(20, 1), count.totals)
+        assertNull(count.openSince)
     }
 
     @Test
-    fun `an interval across midnight counts from midnight`() {
-        assertEquals(20, minutes(resumed("23:00", date = "2026-12-14"), paused("00:20")))
+    fun `an open span counts up to each look`() {
+        val count = empty.unlocked(at("08:00")).observed(at("08:05"), inUse = true).observed(at("08:12"), inUse = true)
+
+        assertEquals(usage(12, 1), count.totals)
     }
 
     @Test
-    fun `a day before midnight does not count`() {
-        assertEquals(0, minutes(resumed("20:00", date = "2026-12-14"), paused("21:00", date = "2026-12-14")))
+    fun `the screen on without unlocking does not count`() {
+        val count = empty.observed(at("08:00"), inUse = false).screenOff(at("08:30"))
+
+        assertEquals(usage(0, 0), count.totals)
     }
 
     @Test
-    fun `overlapping apps count once`() {
-        assertEquals(30, minutes(resumed("08:00"), resumed("08:10", "b"), paused("08:20"), paused("08:30", "b")))
+    fun `without a lock the time counts from the screen on`() {
+        val count = empty.observed(at("08:00"), inUse = true).screenOff(at("08:10"))
+
+        assertEquals(usage(10, 0), count.totals)
     }
 
     @Test
-    fun `changing activity inside an app keeps counting`() {
-        val events = arrayOf(
-            UsageEvent.Resumed(at("08:00"), "a", "First"),
-            UsageEvent.Resumed(at("08:05"), "a", "Second"),
-            UsageEvent.Paused(at("08:05"), "a", "First"),
-            UsageEvent.Paused(at("08:30"), "a", "Second"),
-        )
-        assertEquals(30, minutes(*events))
-    }
+    fun `time found not in use does not count`() {
+        val count = empty.unlocked(at("08:00")).observed(at("08:05"), inUse = true).observed(at("09:00"), inUse = false)
 
-    private fun stopped(time: String, app: String = "a") = UsageEvent.Stopped(at(time), app, "$app.Main")
-
-    @Test
-    fun `the late stop of a screen does not close the next one of the same class`() {
-        assertEquals(30, minutes(resumed("08:00"), paused("08:10"), resumed("08:10"), stopped("08:11"), paused("08:30")))
+        assertEquals(usage(5, 1), count.totals)
+        assertNull(count.openSince)
     }
 
     @Test
-    fun `a stop closes a screen whose pause never arrived`() {
-        assertEquals(10, minutes(resumed("08:00"), stopped("08:10")))
+    fun `a span that crosses midnight counts from midnight`() {
+        val yesterday = today.minusDays(1)
+        val count = UsageCount(DayUsage(yesterday)).unlocked(at("23:50", yesterday)).screenOff(at("00:15"))
+
+        assertEquals(usage(15, 0), count.totals)
     }
 
     @Test
-    fun `the screen going off ends the interval even without a pause`() {
-        assertEquals(10, minutes(resumed("08:00"), UsageEvent.ScreenOff(at("08:10")), UsageEvent.ScreenOn(at("09:00"))))
+    fun `a new day starts from zero`() {
+        val yesterday = today.minusDays(1)
+        val count = UsageCount(usage(90, 7, yesterday)).observed(at("09:00"), inUse = false)
+
+        assertEquals(usage(0, 0), count.totals)
     }
 
     @Test
-    fun `an app resumed with the screen off counts from the screen coming on`() {
-        val events = arrayOf(
-            UsageEvent.ScreenOff(at("08:00")),
-            resumed("08:30"),
-            UsageEvent.ScreenOn(at("08:40")),
-            paused("08:50"),
-        )
-        assertEquals(10, minutes(*events))
+    fun `a process that dies in the middle of a span counts only up to the last look`() {
+        val before = empty.unlocked(at("08:00")).observed(at("08:07"), inUse = true)
+
+        // Only the totals are kept; the phone is in use again when the process starts.
+        val after = UsageCount(before.totals).observed(at("09:00"), inUse = true).screenOff(at("09:03"))
+
+        assertEquals(usage(10, 1), after.totals)
     }
 
     @Test
-    fun `the launcher does not count`() {
-        assertEquals(10, minutes(resumed("08:00", "syt"), paused("09:00", "syt"), resumed("09:00"), paused("09:10")))
-    }
-
-    @Test
-    fun `the events are needed from a day before midnight`() {
-        assertEquals(at("00:00", "2026-12-14"), usageEventsStart(now))
-    }
-
-    @Test
-    fun `without events there is no usage`() {
-        assertEquals(DayUsage(Duration.ZERO, 0), dayUsage(emptyList(), now, "syt"))
-    }
-
-    @Test
-    fun `only the unlocks since midnight count`() {
-        val events = listOf("23:00" to "2026-12-14", "00:00" to "2026-12-15", "09:00" to "2026-12-15")
-            .map { (time, date) -> UsageEvent.Unlocked(at(time, date)) }
-        assertEquals(2, dayUsage(events, now, "syt").unlocks)
-    }
-
-    @Test
-    fun `a day with a time change lasts what the clock really ran`() {
-        // In Madrid, 2027-03-28 jumps from 02:00 to 03:00.
+    fun `a day with a clock change counts the real time`() {
         val zone = ZoneId.of("Europe/Madrid")
-        fun madrid(hour: Int) = ZonedDateTime.of(2027, 3, 28, hour, 0, 0, 0, zone)
-        val events = listOf(UsageEvent.Resumed(madrid(0).minusHours(1).toInstant(), "a", "a.Main"))
+        val springForward = LocalDate.of(2026, 3, 29)
+        val count = UsageCount(DayUsage(springForward))
+            .unlocked(at("01:00", springForward, zone))
+            .screenOff(at("04:00", springForward, zone))
 
-        assertEquals(3, dayUsage(events, madrid(4), "syt").screenTime.toHours())
+        assertEquals(usage(120, 1, springForward), count.totals)
+    }
+
+    @Test
+    fun `changing the time of the phone adds nothing`() {
+        val count = empty.unlocked(at("08:00")).clockChanged(at("13:00")).screenOff(at("13:02"))
+
+        assertEquals(usage(2, 1), count.totals)
+    }
+
+    @Test
+    fun `a clock set back never takes time away`() {
+        val count = empty.unlocked(at("08:00")).screenOff(at("07:00"))
+
+        assertEquals(usage(0, 1), count.totals)
     }
 }

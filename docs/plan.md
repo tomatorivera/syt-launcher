@@ -31,5 +31,4 @@ Mientras dura esta etapa se sigue usando el launcher actual.
 ## Etapa 4 — Extras
 
 1. **Historial.** Razones e intentos bloqueados, por objetivo y por semana.
-2. **Diagnóstico completo.** Estado de permisos y servicios, bloqueos de este momento y visor del log.
-3. **Escala de grises.** **→ main**
+2. **Diagnóstico completo.** Estado de permisos y servicios, bloqueos de este momento y visor del log. **→ main**

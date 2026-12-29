@@ -99,3 +99,28 @@ data class ManualBlockWithTargets(
     foreignKeys = [ForeignKey(BlockedAttemptEntity::class, ["id"], ["attemptId"], onDelete = ForeignKey.CASCADE)],
 )
 data class BlockedAttemptManualCauseEntity(val attemptId: Long, val manualBlockId: Long, val end: String)
+
+/** A target marked to require a reason: [kind] is `app` (the value is a package name) or `domain`. */
+@Entity(tableName = "reason_prompts", primaryKeys = ["kind", "value"])
+data class ReasonPromptEntity(val kind: String, val value: String)
+
+/**
+ * A reason the user wrote. [at] is the local date and time in ISO-8601. It has no foreign key to the prompt: reasons
+ * are kept forever, also after the mark is removed.
+ */
+@Entity(tableName = "reasons")
+data class ReasonEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val kind: String,
+    val value: String,
+    val text: String,
+    val at: String,
+)
+
+/** The settings of the reason prompts, in the single row whose [id] is [ReasonSettingsEntity.ROW]. */
+@Entity(tableName = "reason_settings")
+data class ReasonSettingsEntity(@PrimaryKey val id: Int, val minLength: Int) {
+    companion object {
+        const val ROW = 0
+    }
+}

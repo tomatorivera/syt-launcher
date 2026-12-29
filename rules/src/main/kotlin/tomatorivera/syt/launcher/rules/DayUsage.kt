@@ -2,89 +2,49 @@ package tomatorivera.syt.launcher.rules
 
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZonedDateTime
 
-/** Something the phone recorded that matters to the statistics of the day. */
-sealed interface UsageEvent {
-    val at: Instant
-
-    /** An activity came to the foreground. */
-    data class Resumed(override val at: Instant, val packageName: String, val activity: String) : UsageEvent
-
-    /** An activity left the foreground. */
-    data class Paused(override val at: Instant, val packageName: String, val activity: String) : UsageEvent
-
-    /** An activity is no longer visible. It normally follows the [Paused] of the same activity. */
-    data class Stopped(override val at: Instant, val packageName: String, val activity: String) : UsageEvent
-
-    data class ScreenOn(override val at: Instant) : UsageEvent
-
-    data class ScreenOff(override val at: Instant) : UsageEvent
-
-    data class Unlocked(override val at: Instant) : UsageEvent
-}
-
-/** How much the phone was used since local midnight. */
-data class DayUsage(val screenTime: Duration, val unlocks: Int)
-
-/** Local midnight of the day of [now], where the [DayUsage] starts (RF-11). */
-fun startOfDay(now: ZonedDateTime): Instant = now.toLocalDate().atStartOfDay(now.zone).toInstant()
-
-/** From when the events are needed: a day before midnight, to see what was already open at midnight. */
-fun usageEventsStart(now: ZonedDateTime): Instant = startOfDay(now).minus(Duration.ofDays(1))
+/** How much the phone was used on [day], from local midnight (RF-11): the time in use and the unlocks. */
+data class DayUsage(val day: LocalDate, val screenTime: Duration = Duration.ZERO, val unlocks: Int = 0)
 
 /**
- * The time with an app in the foreground and the screen on, and the unlocks, from local midnight to [now].
- * The [events] may start before midnight, so that an app opened the day before counts from midnight.
- * The apps of [excludedPackage] don't count, and two apps at the same time count once.
+ * The running count of the day's usage. The phone is in use with the screen on and unlocked. [totals] has the time up
+ * to the last moment the phone was known to be in use; [openSince] is that moment while it still is, and null when it
+ * isn't. Only [totals] outlives the process, so whatever happens after it dies is never counted.
+ *
+ * Every operation takes the current time, and starts the count again when it is a new day.
  */
-fun dayUsage(events: List<UsageEvent>, now: ZonedDateTime, excludedPackage: String): DayUsage {
-    val midnight = startOfDay(now)
-    val until = now.toInstant()
-    val foreground = mutableSetOf<Pair<String, String>>()
-    // Paused and still to be stopped: that stop is late news, and may arrive after another screen of the same class.
-    val stopPending = mutableSetOf<Pair<String, String>>()
-    var screenOn = true
-    var usingSince: Instant? = null
-    var screenTime = Duration.ZERO
-    var unlocks = 0
-
-    fun countUpTo(end: Instant) {
-        val start = usingSince ?: return
-        val from = maxOf(start, midnight)
-        if (end > from) screenTime += Duration.between(from, end)
+data class UsageCount(val totals: DayUsage, val openSince: Instant? = null) {
+    /** The user unlocked the phone, so it is in use. */
+    fun unlocked(now: ZonedDateTime): UsageCount {
+        val settled = settled(now)
+        return UsageCount(settled.totals.copy(unlocks = settled.totals.unlocks + 1), now.toInstant())
     }
 
-    for (event in events.sortedBy { it.at }) {
-        if (event.at > until) break
-        when (event) {
-            is UsageEvent.Resumed ->
-                if (event.packageName != excludedPackage) foreground += event.packageName to event.activity
-            is UsageEvent.Paused -> {
-                val screen = event.packageName to event.activity
-                foreground -= screen
-                stopPending += screen
-            }
-            is UsageEvent.Stopped -> {
-                val screen = event.packageName to event.activity
-                if (!stopPending.remove(screen)) foreground -= screen
-            }
-            is UsageEvent.ScreenOn -> screenOn = true
-            is UsageEvent.ScreenOff -> {
-                screenOn = false
-                // Android resumes what is on screen again when it wakes; this also forgets an app whose pause was lost.
-                foreground.clear()
-            }
-            is UsageEvent.Unlocked -> if (event.at >= midnight) unlocks++
-        }
-        val using = screenOn && foreground.isNotEmpty()
-        if (using && usingSince == null) {
-            usingSince = event.at
-        } else if (!using) {
-            countUpTo(event.at)
-            usingSince = null
-        }
+    /** The screen went off: what was open ends here. */
+    fun screenOff(now: ZonedDateTime): UsageCount = settled(now).copy(openSince = null)
+
+    /**
+     * The phone was looked at and found [inUse] or not. In use, the time since the last look counts. Not in use, the
+     * open time is dropped: when it ended isn't known.
+     */
+    fun observed(now: ZonedDateTime, inUse: Boolean): UsageCount =
+        if (inUse) settled(now).copy(openSince = now.toInstant()) else copy(openSince = null).settled(now)
+
+    /** The phone's time was changed: how long the open time lasted can't be told, so it starts over. */
+    fun clockChanged(now: ZonedDateTime): UsageCount {
+        val dropped = copy(openSince = null).settled(now)
+        return if (openSince == null) dropped else dropped.copy(openSince = now.toInstant())
     }
-    countUpTo(until)
-    return DayUsage(screenTime, unlocks)
+
+    /** Adds the open time up to [now], only the part since midnight if it started the day before. */
+    private fun settled(now: ZonedDateTime): UsageCount {
+        val today = now.toLocalDate()
+        val kept = if (totals.day == today) totals else DayUsage(today)
+        val since = openSince ?: return UsageCount(kept)
+        val midnight = today.atStartOfDay(now.zone).toInstant()
+        val added = maxOf(Duration.between(maxOf(since, midnight), now.toInstant()), Duration.ZERO)
+        return UsageCount(kept.copy(screenTime = kept.screenTime + added), now.toInstant())
+    }
 }

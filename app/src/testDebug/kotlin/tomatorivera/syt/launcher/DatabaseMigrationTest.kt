@@ -107,6 +107,24 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migratingFrom5To6KeepsTheRowsAndAddsTheReasonTables() {
+        helper.createDatabase(DATABASE, 5).use { db ->
+            db.execSQL("INSERT INTO rules (id, name, type, isActive) VALUES (1, 'Night', 'block_during', 1)")
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 6, true).use { db ->
+            db.query("SELECT name FROM rules").use {
+                it.moveToFirst()
+                assertEquals("Night", it.getString(0))
+            }
+            db.execSQL("INSERT INTO reason_prompts (kind, value) VALUES ('domain', 'youtube.com')")
+            db.execSQL("INSERT INTO reasons (id, kind, value, text, at) VALUES (1, 'app', 'a.b', 'some text', '2026-12-15T10:00')")
+            db.execSQL("INSERT INTO reason_settings (id, minLength) VALUES (0, 20)")
+            db.query("SELECT * FROM reasons").use { assertEquals(1, it.count) }
+        }
+    }
+
     private companion object {
         const val DATABASE = "migration-test"
     }

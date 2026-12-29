@@ -1,31 +1,35 @@
 package tomatorivera.syt.launcher
 
-import android.app.AppOpsManager
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStatsManager
+import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Looper
-import android.os.Process
-import android.provider.Settings
+import android.os.PowerManager
+import android.view.accessibility.AccessibilityEvent
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowUsageStatsManager
+import tomatorivera.syt.launcher.data.DayUsageStore
+import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.rules.DayUsage
 
-/** The clock of [TestSytApplication] is fixed at 10:00 on 2026-12-15, in UTC. */
+/**
+ * The clock of [TestSytApplication] is fixed at 10:00 on 2026-12-15, in UTC, and the phone starts in use: screen on and
+ * unlocked.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestSytApplication::class)
 class LauncherDayUsageTest {
@@ -34,7 +38,6 @@ class LauncherDayUsageTest {
 
     private val app = ApplicationProvider.getApplicationContext<TestSytApplication>()
     private var scenario: ActivityScenario<LauncherActivity>? = null
-    private val noAccess = "Dar acceso a uso para ver las estadísticas de hoy"
 
     @After
     fun close() {
@@ -45,66 +48,68 @@ class LauncherDayUsageTest {
         scenario = ActivityScenario.launch(LauncherActivity::class.java)
     }
 
-    // MODE_DEFAULT is what a phone has until the user decides; Robolectric would otherwise allow the op.
-    private fun setUsageAccess(mode: Int) {
-        shadowOf(app.getSystemService(AppOpsManager::class.java))
-            .setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), app.packageName, mode)
-    }
-
-    private fun giveUsageAccess() = setUsageAccess(AppOpsManager.MODE_ALLOWED)
-
-    private fun record(time: String, type: Int, packageName: String = "com.instagram.android") {
-        val event = ShadowUsageStatsManager.EventBuilder.buildEvent()
-            .setTimeStamp(Instant.parse(time).toEpochMilli())
-            .setEventType(type)
-            .setPackage(packageName)
-            .setClass("$packageName.Main")
-            .build()
-        shadowOf(app.getSystemService(UsageStatsManager::class.java)).addEvent(event)
-    }
-
-    private fun waitForText(text: String) =
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
-
-    @Test
-    fun showsTheUnlocksAndTheScreenTimeSinceMidnight() {
-        giveUsageAccess()
-        record("2026-12-14T23:30:00Z", UsageEvents.Event.ACTIVITY_RESUMED)
-        record("2026-12-15T00:15:00Z", UsageEvents.Event.ACTIVITY_PAUSED)
-        record("2026-12-15T08:00:00Z", UsageEvents.Event.KEYGUARD_HIDDEN)
-        record("2026-12-15T08:00:00Z", UsageEvents.Event.ACTIVITY_RESUMED)
-        record("2026-12-15T09:00:00Z", UsageEvents.Event.SCREEN_NON_INTERACTIVE)
-        record("2026-12-15T09:30:00Z", UsageEvents.Event.SCREEN_INTERACTIVE)
-        record("2026-12-15T09:30:00Z", UsageEvents.Event.KEYGUARD_HIDDEN)
-        record("2026-12-15T09:30:00Z", UsageEvents.Event.ACTIVITY_RESUMED, app.packageName)
-        open()
-
-        waitForText("1 h 15 min de uso hoy")
-        compose.onNodeWithText("2 desbloqueos").assertExists()
-        compose.onNodeWithText(noAccess).assertDoesNotExist()
-    }
+    private fun at(time: String) = app.clock.set(Instant.parse("2026-12-15T$time:00Z"))
 
     private fun broadcast(action: String) {
         app.sendBroadcast(Intent(action))
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    @Test
-    fun unlockingWithTheLauncherInViewReadsTheUnlockAgain() {
-        giveUsageAccess()
-        open()
-        waitForText("0 desbloqueos")
+    private fun screenOff() {
+        shadowOf(app.getSystemService(PowerManager::class.java)).setIsInteractive(false)
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
+        broadcast(Intent.ACTION_SCREEN_OFF)
+    }
 
-        record("2026-12-15T09:59:00Z", UsageEvents.Event.KEYGUARD_HIDDEN)
+    private fun screenOn() {
+        shadowOf(app.getSystemService(PowerManager::class.java)).setIsInteractive(true)
+        broadcast(Intent.ACTION_SCREEN_ON)
+    }
+
+    private fun unlock() {
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
         broadcast(Intent.ACTION_USER_PRESENT)
+    }
 
+    private fun stored() = DayUsageStore(app).read()
+
+    private fun usage(minutes: Long, unlocks: Int) =
+        DayUsage(LocalDate.of(2026, 12, 15), Duration.ofMinutes(minutes), unlocks)
+
+    private fun waitForText(text: String) =
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test
+    fun showsTheUnlocksAndTheTimeInUse() {
+        at("11:00")
+        screenOff()
+        at("11:30")
+        screenOn()
+        at("11:40")
+        unlock()
+        at("11:55")
+        open()
+
+        waitForText("1 h 15 min de uso hoy")
+        compose.onNodeWithText("1 desbloqueo").assertExists()
+    }
+
+    @Test
+    fun aNewMinuteAndAnUnlockUpdateTheHomePageInView() {
+        open()
+        waitForText("0 h 0 min de uso hoy")
+
+        at("10:01")
+        broadcast(Intent.ACTION_TIME_TICK)
+        waitForText("0 h 1 min de uso hoy")
+
+        unlock()
         waitForText("1 desbloqueo")
     }
 
     @Test
     fun theTotalsStartAgainWhenTheDayChangesInView() {
-        giveUsageAccess()
-        record("2026-12-15T08:00:00Z", UsageEvents.Event.KEYGUARD_HIDDEN)
+        unlock()
         open()
         waitForText("1 desbloqueo")
 
@@ -115,29 +120,51 @@ class LauncherDayUsageTest {
     }
 
     @Test
-    fun withoutAccessATextOpensTheAndroidSetting() {
-        setUsageAccess(AppOpsManager.MODE_DEFAULT)
+    fun theCountSurvivesANewProcessWithoutCountingTheTimeItWasDead() {
+        unlock()
+        at("10:20")
+        app.dayUsageTracker.observe()
+        app.dayUsageTracker.stop()
+
+        at("12:00")
+        app.startDayUsageCount()
         open()
-        waitForText(noAccess)
+        waitForText("0 h 20 min de uso hoy")
+        compose.onNodeWithText("1 desbloqueo").assertExists()
 
-        compose.onNodeWithText(noAccess).performClick()
+        at("12:05")
+        screenOff()
+        assertEquals(usage(25, 1), stored())
+    }
 
-        scenario?.onActivity {
-            assertEquals(Settings.ACTION_USAGE_ACCESS_SETTINGS, shadowOf(it).nextStartedActivity.action)
+    @Test
+    fun theAlarmStoresTheTimeUpToNow() {
+        at("10:30")
+        app.sendBroadcast(Intent(app, ReevaluationReceiver::class.java))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(usage(30, 0), stored())
+        // The alarm is also set again, off the main thread; it must not outlive the test.
+        awaitUntil("the alarm to be set after firing") {
+            DiagnosticLog.current.readAll().contains("because the alarm fired")
         }
     }
 
     @Test
-    fun theUsageAppearsWhenComingBackWithAccess() {
-        setUsageAccess(AppOpsManager.MODE_DEFAULT)
-        record("2026-12-15T08:00:00Z", UsageEvents.Event.KEYGUARD_HIDDEN)
-        open()
-        waitForText(noAccess)
+    fun accessibilityEventsStoreTheTimeAtMostOnceAMinute() {
+        val service = Robolectric.setupService(ControlService::class.java)
+        fun event() = service.onAccessibilityEvent(AccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED))
 
-        scenario?.moveToState(Lifecycle.State.CREATED)
-        giveUsageAccess()
-        scenario?.moveToState(Lifecycle.State.RESUMED)
+        at("10:10")
+        event()
+        assertEquals(usage(10, 0), stored())
 
-        waitForText("1 desbloqueo")
+        app.clock.set(Instant.parse("2026-12-15T10:10:59Z"))
+        event()
+        assertEquals(usage(10, 0), stored())
+
+        at("10:11")
+        event()
+        assertEquals(usage(11, 0), stored())
     }
 }

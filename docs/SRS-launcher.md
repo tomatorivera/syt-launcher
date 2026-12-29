@@ -206,7 +206,7 @@ bloqueado = regla "No molestar" con DND activo
 | ID | Requisito |
 |---|---|
 | RF-50 | **Cambios que aflojan con retraso:** todo cambio que reduce alguna restricción queda pendiente durante 24 h antes de aplicarse. Ejemplos: borrar o desactivar una regla, sacar objetivos, achicar franjas de bloqueo, ampliar franjas permitidas, crear otra regla "Permitir solo en" que sume horario a un objetivo, quitar el pedido de razón, bajar el mínimo de caracteres o pasar una app a un nivel de notificación más visible. |
-| RF-51 | Los cambios que endurecen restricciones se aplican al instante. Los cambios estéticos y la escala de grises también: no se consideran restricciones. |
+| RF-51 | Los cambios que endurecen restricciones se aplican al instante. Los cambios estéticos también: no se consideran restricciones. |
 | RF-52 | Los cambios pendientes se ven en una lista con cuenta regresiva y pueden cancelarse en cualquier momento. |
 | RF-53 | _Eliminado en la versión 2.0._ Era el bloqueo de las pantallas de Ajustes de Android. Ver [ADR 0001](adr/0001-no-proteger-ajustes-de-android.md). |
 | RF-82 | **Margen para deshacer:** durante los 10 minutos posteriores a un cambio que endurece, incluido un bloqueo manual, se puede volver al estado anterior sin esperar 24 h. |
@@ -215,11 +215,7 @@ bloqueado = regla "No molestar" con DND activo
 
 ### 3.12 Escala de grises
 
-| ID | Requisito |
-|---|---|
-| RF-54 | El usuario puede definir franjas horarias en las que la pantalla pasa a escala de grises. |
-| RF-55 | Requiere otorgar una sola vez, vía ADB, el permiso `WRITE_SECURE_SETTINGS`. Si no está otorgado, la función se muestra deshabilitada con las instrucciones. |
-| RF-56 | La escala de grises también puede vincularse a DND activo (opcional). |
+_Eliminada (RF-54, RF-55 y RF-56)._ Si hace falta, se activa desde Android.
 
 ### 3.13 Registro de errores y diagnóstico
 
@@ -299,12 +295,10 @@ Ver [ADR 0005](adr/0005-main-publica-la-version-diaria.md).
 |---|---|---|
 | Categoría `HOME` en el manifest | Ser launcher | Elegir la app como inicio predeterminado |
 | `QUERY_ALL_PACKAGES` | Listar apps instaladas | Automático (sideload) |
-| `PACKAGE_USAGE_STATS` | Desbloqueos y tiempo de uso | Manual: Ajustes → Acceso a uso |
 | `AccessibilityService` | Detectar la app en primer plano, leer la URL de Chrome | Manual: habilitar configuración restringida + Accesibilidad |
 | `NotificationListenerService` | Filtrar notificaciones (fase 3) | Manual: Ajustes → Acceso a notificaciones |
 | `RECEIVE_BOOT_COMPLETED` | Reprogramar alarmas al reiniciar | Automático |
 | `USE_EXACT_ALARM` | Cambios de franja puntuales (ver `docs/adr/0007`) | Automático en Android 13 |
-| `WRITE_SECURE_SETTINGS` | Escala de grises | Una vez vía `adb shell pm grant` |
 
 El estado de DND se lee sin ningún permiso especial, a confirmar en el dispositivo durante la fase 1.
 
@@ -348,7 +342,7 @@ El primer arranque incluye un asistente que guía el otorgamiento de cada permis
 | **1. Control** | Publicación desde `main`, scripts, log, crashes y reporte; Configuración básica, servicio de accesibilidad, motor de reglas, pantalla de bloqueo, Chrome, razones, DND y, al final de la fase, cambios con retraso | RF-04, RF-25 a RF-28, RF-32 a RF-43, RF-46, RF-47, RF-50 a RF-52, RF-57 a RF-64, RF-69 a RF-75, RF-78 a RF-88 |
 | **2. Launcher** | Navegación, fondo, pantalla Principal con estadísticas, favoritas, Todas las apps | RF-01 a RF-15, RF-76, RF-77 |
 | **3. Notificaciones** | Listener, niveles por app, pantalla de filtradas | RF-17 a RF-24 |
-| **4. Extras** | Historial, pantalla de diagnóstico completa, escala de grises | RF-48, RF-49, RF-54 a RF-56, RF-65 a RF-68 |
+| **4. Extras** | Historial, pantalla de diagnóstico completa | RF-48, RF-49, RF-65 a RF-68 |
 
 Durante la fase 1 se sigue usando el launcher actual: el servicio de control funciona con cualquiera. Hasta que exista la pantalla de diagnóstico, "Generar reporte" está en Configuración.
 
@@ -378,4 +372,4 @@ Durante la fase 1 se sigue usando el launcher actual: el servicio de control fun
 | Se pierde la clave de firma y no se puede actualizar la app | Guardar una copia fuera del repo |
 | StayFree, que también usa accesibilidad, bloquea las mismas apps y confunde las pruebas | No ponerle límites sobre las apps que se prueban |
 | Android detiene el servicio por batería | Excluir la app de la optimización de batería en el asistente inicial |
-| El tiempo de uso no coincide con Bienestar digital | Aceptado; se documenta como aproximación |
+| El tiempo de uso no coincide con Bienestar digital | Aceptado como aproximación: syt cuenta por su cuenta, sin permiso de Acceso a uso, y no suma lo que pasa mientras Android tiene cerrado su proceso |

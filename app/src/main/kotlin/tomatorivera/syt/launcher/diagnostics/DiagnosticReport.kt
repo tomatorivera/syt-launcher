@@ -34,7 +34,6 @@ data class ReportData(
     val controlServiceActive: Boolean,
     val exactAlarmsAllowed: Boolean,
     val batteryOptimizationIgnored: Boolean,
-    val usageAccessGranted: Boolean,
     /** Whether Android's Do Not Disturb is on right now, in any mode. */
     val doNotDisturbActive: Boolean,
     /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
@@ -48,6 +47,9 @@ data class ReportData(
     val chromeAddressBarRead: Boolean?,
     /** The end of each manual block in progress; nothing about which apps they block. */
     val manualBlockEnds: List<LocalDateTime>,
+    /** How many targets require a reason; never which, nor the reasons. */
+    val reasonPromptCount: Int,
+    val minReasonLength: Int,
     val lastCrash: String?,
     val logLines: List<String>,
     val fullLog: Boolean,
@@ -78,7 +80,6 @@ fun buildReport(data: ReportData): String {
         appendLine("Alarmas exactas: ${if (data.exactAlarmsAllowed) "permitidas" else "no permitidas"}")
         appendLine("No molestar: ${if (data.doNotDisturbActive) "activo" else "inactivo"}")
         appendLine("Optimización de batería: ${if (data.batteryOptimizationIgnored) "desactivada para syt" else "activa para syt"}")
-        appendLine("Acceso a uso: ${if (data.usageAccessGranted) "otorgado" else "no otorgado"}")
         appendLine()
         appendLine("== Configuración ==")
         appendLine("Modo detallado: ${if (data.verbose) "sí" else "no"}")
@@ -86,6 +87,8 @@ fun buildReport(data: ReportData): String {
         data.rules.countsByType.toSortedMap().forEach { (type, count) -> appendLine("  ${type.name}: $count") }
         appendLine("Reglas \"No molestar\": ${data.rules.countsByType[RuleType.DoNotDisturb] ?: 0}")
         appendLine("Bloqueos manuales en curso: ${data.manualBlockEnds.size}" + manualBlockEndsText(data.manualBlockEnds))
+        appendLine("Objetivos con pedido de razón: ${data.reasonPromptCount}")
+        appendLine("Mínimo de caracteres de la razón: ${data.minReasonLength}")
         appendLine("Sitios como objetivo: ${data.domainTargets}")
         appendLine("Barra de direcciones de Chrome: ${chromeBarText(data.chromeAddressBarRead)}")
         appendLine("Apps esenciales: ${data.essentialPackages.sorted().joinToString().ifEmpty { "ninguna" }}")

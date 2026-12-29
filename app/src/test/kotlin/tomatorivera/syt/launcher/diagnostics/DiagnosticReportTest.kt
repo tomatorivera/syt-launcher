@@ -31,12 +31,12 @@ class DiagnosticReportTest {
         serviceActive: Boolean = false,
         exactAlarms: Boolean = true,
         batteryIgnored: Boolean = true,
-        usageAccess: Boolean = false,
         doNotDisturbActive: Boolean = false,
         nextReevaluation: LocalDateTime? = null,
         rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
         essentialPackages: Set<String> = emptySet(),
         manualBlockEnds: List<LocalDateTime> = emptyList(),
+        reasonPromptCount: Int = 0,
         domainTargets: Int = 0,
         chromeAddressBarRead: Boolean? = null,
     ) = buildReport(
@@ -46,7 +46,6 @@ class DiagnosticReportTest {
             controlServiceActive = serviceActive,
             exactAlarmsAllowed = exactAlarms,
             batteryOptimizationIgnored = batteryIgnored,
-            usageAccessGranted = usageAccess,
             doNotDisturbActive = doNotDisturbActive,
             nextReevaluation = nextReevaluation,
             rules = rules,
@@ -54,6 +53,8 @@ class DiagnosticReportTest {
             domainTargets = domainTargets,
             chromeAddressBarRead = chromeAddressBarRead,
             manualBlockEnds = manualBlockEnds,
+            reasonPromptCount = reasonPromptCount,
+            minReasonLength = 50,
             lastCrash = lastCrash,
             logLines = lines,
             fullLog = fullLog,
@@ -61,14 +62,10 @@ class DiagnosticReportTest {
     )
 
     @Test
-    fun saysWhetherTheUsageAccessIsGranted() {
-        assertTrue(report(usageAccess = true).contains("Acceso a uso: otorgado"))
-        assertTrue(report().contains("Acceso a uso: no otorgado"))
-    }
-
-    @Test
     fun countsTheDomainTargetsWithoutNamingThem() {
         assertTrue(report(domainTargets = 3).contains("Sitios como objetivo: 3"))
+        assertTrue(report(reasonPromptCount = 2).contains("Objetivos con pedido de razón: 2"))
+        assertTrue(report().contains("Mínimo de caracteres de la razón: 50"))
     }
 
     @Test
