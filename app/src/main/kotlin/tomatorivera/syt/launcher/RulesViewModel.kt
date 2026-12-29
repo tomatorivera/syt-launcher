@@ -13,7 +13,7 @@ import tomatorivera.syt.launcher.rules.ChangedEntity
 import tomatorivera.syt.launcher.rules.DeleteRule
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.SetRuleActive
-import tomatorivera.syt.launcher.rules.entity
+import tomatorivera.syt.launcher.rules.lockedEntities
 
 /** The list of rules in Settings. `null` until the first read of the database. */
 class RulesViewModel(
@@ -26,7 +26,7 @@ class RulesViewModel(
 
     /** The rules with a pending change, which can't be changed until it is applied or cancelled. */
     val lockedRules: StateFlow<Set<Long>> = changes.pending
-        .map { pending -> pending.mapNotNull { (it.request.entity as? ChangedEntity.OfRule)?.ruleId }.toSet() }
+        .map { pending -> lockedEntities(pending).filterIsInstance<ChangedEntity.OfRule>().map { it.ruleId }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
 
     fun setActive(rule: Rule, isActive: Boolean) {

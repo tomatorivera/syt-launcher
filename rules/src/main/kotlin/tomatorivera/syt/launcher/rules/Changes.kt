@@ -122,6 +122,24 @@ private fun Rule.withActive(active: Boolean): Rule =
 /** A change that loosens and waits until [dueAt] to be applied. */
 data class PendingChange(val id: Long, val request: ChangeRequest, val requestedAt: Instant, val dueAt: Instant)
 
+/** What has a change waiting: nothing else can be done to it until that is applied or cancelled. */
+fun lockedEntities(pending: List<PendingChange>): Set<ChangedEntity> = pending.mapNotNullTo(mutableSetOf()) { it.request.entity }
+
+/** Whether [entity] is one of the [lockedEntities]. What doesn't exist yet (null) never is. */
+fun isLocked(entity: ChangedEntity?, pending: List<PendingChange>): Boolean = entity != null && entity in lockedEntities(pending)
+
+/**
+ * The [windows] that stop making sense once [request] is applied, [kind] being what it did to the restrictions (a change
+ * that had to wait loosens). They are those of what it changes, unless it changed no restriction: a tightening change
+ * gets its own window in their place, undoing past a change that waited would take that one back too, and a removal
+ * leaves nothing to take an older change back from.
+ */
+fun windowsClosedBy(request: ChangeRequest, kind: ChangeKind, windows: List<UndoWindow>): List<UndoWindow> {
+    val removes = request is DeleteRule || request is RemoveReasonPrompt
+    if (kind == ChangeKind.Neutral && !removes) return emptyList()
+    return windows.filter { it.revert.entity == request.entity }
+}
+
 /** How long after a tightening change it can be undone without waiting. */
 val UNDO_WINDOW: Duration = Duration.ofMinutes(10)
 
@@ -173,7 +191,7 @@ enum class UndoDecision {
 fun decideUndo(current: Restrictions, window: UndoWindow, pending: List<PendingChange>, now: Instant): UndoDecision =
     when {
         !window.isOpenAt(now) -> UndoDecision.Expired
-        pending.any { it.request.entity == window.revert.entity } -> UndoDecision.Locked
+        isLocked(window.revert.entity, pending) -> UndoDecision.Locked
         current.after(window.revert) == null -> UndoDecision.Missing
         else -> UndoDecision.Apply
     }
@@ -205,7 +223,7 @@ fun decide(
 ): ChangeDecision {
     val after = current.after(request) ?: return ChangeDecision.Missing
     val entity = request.entity
-    if (entity != null && pending.any { it.request.entity == entity }) return ChangeDecision.Locked
+    if (isLocked(entity, pending)) return ChangeDecision.Locked
     if (request is CreateManualBlock || request is ExtendManualBlock) return ChangeDecision.Apply(ChangeKind.Tightening)
     // The undo of the same entity goes away or stays as it is with this request, so it is not a way around it.
     val alternatives = pending.map { it.request } +

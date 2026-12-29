@@ -25,7 +25,6 @@ import tomatorivera.syt.launcher.rules.AddReasonPrompt
 import tomatorivera.syt.launcher.rules.ChangeDecision
 import tomatorivera.syt.launcher.rules.ChangeKind
 import tomatorivera.syt.launcher.rules.ChangeRequest
-import tomatorivera.syt.launcher.rules.ChangedEntity
 import tomatorivera.syt.launcher.rules.CreateManualBlock
 import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.DeleteRule
@@ -46,8 +45,8 @@ import tomatorivera.syt.launcher.rules.UndoWindow
 import tomatorivera.syt.launcher.rules.after
 import tomatorivera.syt.launcher.rules.decide
 import tomatorivera.syt.launcher.rules.decideUndo
-import tomatorivera.syt.launcher.rules.entity
 import tomatorivera.syt.launcher.rules.revertOf
+import tomatorivera.syt.launcher.rules.windowsClosedBy
 
 /** What happened to a request. */
 sealed interface ChangeResult {
@@ -181,14 +180,9 @@ class ConfigChanges(
         // The id of what was just created isn't part of the request.
         val created = createdId?.let { " as $it" }.orEmpty()
         val message = "Requested ${describe(request)}: ${kindText(kind)}, applied$created"
-        // A removal leaves nothing to take an older change back from.
-        val removed = request is DeleteRule || request is RemoveReasonPrompt
-        if (kind != ChangeKind.Tightening) {
-            if (removed) forgetUndo(request.entity)
-            return Outcome(ChangeResult.Applied, message)
-        }
+        closeUndoWindows(request, kind)
+        if (kind != ChangeKind.Tightening) return Outcome(ChangeResult.Applied, message)
         val revert = revertOf(request, before, createdId)
-        forgetUndo(revert.entity)
         val expiresAt = clock.instant() + UNDO_WINDOW
         changeDao.insertUndoWindow(
             UndoWindowEntity(0, OperationCodec.encode(request), OperationCodec.encode(revert), expiresAt.toEpochMilli()),
@@ -196,8 +190,8 @@ class ConfigChanges(
         return Outcome(ChangeResult.Undoable(expiresAt), message)
     }
 
-    private suspend fun forgetUndo(entity: ChangedEntity?) {
-        storedUndoWindows().filter { it.revert.entity == entity }.forEach { changeDao.deleteUndoWindow(it.id) }
+    private suspend fun closeUndoWindows(request: ChangeRequest, kind: ChangeKind) {
+        windowsClosedBy(request, kind, storedUndoWindows()).forEach { changeDao.deleteUndoWindow(it.id) }
     }
 
     /** Drops a pending change: what it would have changed stays as it is. */
@@ -237,8 +231,8 @@ class ConfigChanges(
             Outcome(ChangeResult.Missing, "Discarded $what: it no longer exists", isRejection = true)
         } else {
             write(change.request)
-            // Undoing an earlier change now would also take this one back, which nothing decided.
-            forgetUndo(change.request.entity)
+            // It waited because it loosens.
+            closeUndoWindows(change.request, ChangeKind.Loosening)
             Outcome(ChangeResult.Applied, "Applied $what")
         }
         changeDao.deletePending(change.id)

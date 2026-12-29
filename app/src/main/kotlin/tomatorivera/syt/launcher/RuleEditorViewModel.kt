@@ -25,7 +25,7 @@ import tomatorivera.syt.launcher.rules.ScheduledSlot
 import tomatorivera.syt.launcher.rules.SlotRule
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.TimeSlot
-import tomatorivera.syt.launcher.rules.entity
+import tomatorivera.syt.launcher.rules.isLocked
 import tomatorivera.syt.launcher.rules.validate
 
 /**
@@ -77,7 +77,7 @@ class RuleEditorViewModel(
         }
         if (ruleId != Rule.NEW_ID) {
             viewModelScope.launch {
-                changes.pending.collect { pending -> locked = pending.any { it.request.entity == ChangedEntity.OfRule(ruleId) } }
+                changes.pending.collect { pending -> locked = isLocked(ChangedEntity.OfRule(ruleId), pending) }
             }
             viewModelScope.launch {
                 val rule = repository.get(ruleId) ?: return@launch

@@ -22,8 +22,8 @@ import tomatorivera.syt.launcher.rules.ChangedEntity
 import tomatorivera.syt.launcher.rules.RemoveReasonPrompt
 import tomatorivera.syt.launcher.rules.SetMinReasonLength
 import tomatorivera.syt.launcher.rules.Target
-import tomatorivera.syt.launcher.rules.entity
 import tomatorivera.syt.launcher.rules.isValidMinReasonLength
+import tomatorivera.syt.launcher.rules.lockedEntities
 
 /** The "Pedido de razón" section of Settings: the marked targets and the minimum length of a reason. */
 class ReasonPromptsViewModel(
@@ -38,7 +38,7 @@ class ReasonPromptsViewModel(
         .map { prompts -> prompts.map { it.target } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
-    private val pendingEntities = changes.pending.map { pending -> pending.map { it.request.entity }.toSet() }
+    private val pendingEntities = changes.pending.map(::lockedEntities)
 
     /** The marked targets with a pending change, which can't be changed until it is applied or cancelled. */
     val lockedTargets: StateFlow<Set<Target>> = pendingEntities

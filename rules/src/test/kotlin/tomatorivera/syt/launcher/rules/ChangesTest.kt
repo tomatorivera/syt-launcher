@@ -231,6 +231,27 @@ class ChangesTest {
         }
 
     @Test
+    fun aChangeClosesTheUndoOfWhatItChangesUnlessItRestrictsTheSame() {
+        val windows = listOf(window(SaveRule(work.copy(slots = listOf(slot(8, 18)))), current))
+
+        assertEquals(windows, windowsClosedBy(SaveRule(work.copy(name = "Job")), ChangeKind.Tightening, windows))
+        assertEquals(windows, windowsClosedBy(SetRuleActive(1, false), ChangeKind.Loosening, windows))
+        assertEquals(windows, windowsClosedBy(DeleteRule(1), ChangeKind.Neutral, windows))
+        assertEquals(emptyList<UndoWindow>(), windowsClosedBy(SaveRule(work.copy(name = "Job")), ChangeKind.Neutral, windows))
+        assertEquals(emptyList<UndoWindow>(), windowsClosedBy(DeleteRule(2), ChangeKind.Loosening, windows))
+    }
+
+    @Test
+    fun whatHasAChangeWaitingIsLocked() {
+        val waiting = listOf(pending(DeleteRule(1)), pending(SaveRule(work.copy(id = Rule.NEW_ID)), id = 2))
+
+        assertEquals(setOf(ChangedEntity.OfRule(1)), lockedEntities(waiting))
+        assertEquals(true, isLocked(ChangedEntity.OfRule(1), waiting))
+        assertEquals(false, isLocked(ChangedEntity.OfRule(2), waiting))
+        assertEquals(false, isLocked(null, waiting))
+    }
+
+    @Test
     fun theNextWakeUpIsTheNextEdgeOrPendingChange() {
         val zone = ZoneId.of("UTC")
         val soon = pending(DeleteRule(1)).copy(dueAt = now + Duration.ofMinutes(1))

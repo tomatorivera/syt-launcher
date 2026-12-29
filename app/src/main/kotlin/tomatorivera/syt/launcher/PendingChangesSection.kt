@@ -28,6 +28,7 @@ import kotlinx.coroutines.delay
 import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.RestoreRule
 import tomatorivera.syt.launcher.rules.entity
+import tomatorivera.syt.launcher.rules.isLocked
 
 /** The changes waiting to be applied, each with how long is left and a way to cancel it. */
 @Composable
@@ -71,7 +72,7 @@ fun UndoSection(viewModel: ChangesViewModel) {
     )
     if (shown.isEmpty()) Text(stringResource(R.string.settings_undo_empty))
     shown.forEach { window ->
-        val locked = pending.any { it.request.entity == window.revert.entity }
+        val locked = isLocked(window.revert.entity, pending)
         // A deleted rule is only named by what would bring it back.
         val names = rules + listOfNotNull((window.revert as? RestoreRule)?.rule)
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
