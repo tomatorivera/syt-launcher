@@ -3,6 +3,7 @@ package tomatorivera.syt.launcher
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.os.Bundle
+import android.text.format.DateFormat
 import android.util.Size
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -59,8 +60,8 @@ import tomatorivera.syt.launcher.ui.SytColors
 import tomatorivera.syt.launcher.ui.SytIcon
 import tomatorivera.syt.launcher.ui.SytScreen
 import tomatorivera.syt.launcher.ui.SytType
+import tomatorivera.syt.launcher.ui.clockFormatter
 import tomatorivera.syt.launcher.ui.enableSytEdgeToEdge
-import tomatorivera.syt.launcher.ui.rememberTimeFormatter
 
 /** The launcher's background: the system's wallpaper or an image of the user's, and how dark it is. */
 class WallpaperActivity : ComponentActivity() {
@@ -161,7 +162,7 @@ private fun WallpaperScreen(viewModel: WallpaperViewModel, favoritesViewModel: F
 /** A small picture of the home screen. It says nothing to accessibility services. */
 @Composable
 private fun Preview(wallpaper: Wallpaper, favorites: List<InstalledApp>, modifier: Modifier = Modifier) {
-    val time = rememberTimeFormatter()
+    val time = clockFormatter(DateFormat.is24HourFormat(LocalContext.current))
     val clock = LocalContext.current.sytApplication.clock
     Box(
         modifier.width(210.dp).height(400.dp).clip(RoundedCornerShape(20.dp))
