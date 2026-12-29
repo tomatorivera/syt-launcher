@@ -80,6 +80,9 @@ private fun FilteredRow(item: FilteredItem, onOpen: () -> Unit, onDiscard: () ->
         if (item.title.isNotEmpty()) {
             Text(item.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
         }
+        if (item.title.isEmpty() && item.text.isEmpty()) {
+            Text(stringResource(R.string.filtered_no_text), color = Color.White)
+        }
         if (item.text.isNotEmpty()) {
             Text(item.text, color = Color.White, maxLines = TEXT_LINES, overflow = TextOverflow.Ellipsis)
         }

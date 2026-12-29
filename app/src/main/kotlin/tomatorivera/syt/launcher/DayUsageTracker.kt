@@ -52,7 +52,7 @@ class DayUsageTracker(
                 Intent.ACTION_USER_PRESENT -> update { now -> unlocked(now, isInUse()) }
                 Intent.ACTION_SCREEN_OFF -> update { now -> screenOff(now) }
                 // Screen on: in use only if nothing has to be unlocked.
-                else -> update { now -> screenOn(now, isInUse()) }
+                Intent.ACTION_SCREEN_ON -> update { now -> screenOn(now, isInUse()) }
             }
         }
     }
@@ -61,9 +61,9 @@ class DayUsageTracker(
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_USER_PRESENT)
         }
         context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        context.registerForUnlock(receiver)
         // The phone may already be in use.
         observe()
     }

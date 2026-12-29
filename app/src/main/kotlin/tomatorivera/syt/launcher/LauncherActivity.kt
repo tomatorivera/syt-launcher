@@ -163,7 +163,8 @@ class LauncherActivity : ComponentActivity() {
             link.send(this, 0, null, null, null, null, startFromVisibleScreen())
             true
         } catch (e: PendingIntent.CanceledException) {
-            DiagnosticLog.current.error(LogComponent.Launcher, "The link of a notification of $packageName was cancelled", e)
+            // Expected: some apps cancel the link when the notification goes.
+            DiagnosticLog.current.info(LogComponent.Launcher, "The link of a notification of $packageName was cancelled", e)
             false
         }
 
