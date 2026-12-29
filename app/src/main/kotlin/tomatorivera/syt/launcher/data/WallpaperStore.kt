@@ -3,7 +3,10 @@ package tomatorivera.syt.launcher.data
 import android.content.ContentResolver
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.ImageDecoder
+import android.graphics.PixelFormat
+import android.graphics.PorterDuff
 import android.graphics.Rect
 import android.net.Uri
 import android.util.AtomicFile
@@ -59,22 +62,25 @@ class WallpaperStore(
         scope.launch { changing.withLock { if (copy.baseFile.exists()) show(read()) } }
     }
 
-    fun setVeil(percent: Int) {
-        val veil = percent.coerceIn(0, MAX_VEIL)
-        preferences.edit { putInt(VEIL_KEY, veil) }
-        _wallpaper.update { it.copy(veil = veil) }
-    }
+    /** Darkens the background right away, without saving it: for while the user is still choosing. */
+    fun showVeil(percent: Int) = _wallpaper.update { it.copy(veil = percent.coerceIn(0, MAX_VEIL)) }
+
+    /** Keeps the veil shown now. */
+    fun saveVeil() = preferences.edit { putInt(VEIL_KEY, _wallpaper.value.veil) }
 
     /**
-     * Uses a copy of the image at [source], reduced to fill a screen of the given size and no larger. Returns false,
-     * and leaves the background as it was, if it can't be read or saved.
+     * Uses a copy of the image at [source], reduced to fill the screen held upright, whichever way [screen] is turned,
+     * and no larger. Returns false, and keeps showing the background as it was, if it can't be read or saved.
      */
     suspend fun choose(source: Uri, screen: Size): Boolean = scope.async {
         changing.withLock {
-            val image = reduced(source, screen)
-            val saved = image != null && save(image)
-            if (saved) show(image)
-            saved
+            // The launcher is seen upright, even if the phone is on its side while choosing.
+            val upright = Size(min(screen.width, screen.height), max(screen.width, screen.height))
+            val image = reduced(source, upright)
+            // What is shown is the saved copy, so it looks the same as after a restart.
+            val stored = if (image != null && save(image)) read() else null
+            if (stored != null) show(stored)
+            stored != null
         }
     }.await()
 
@@ -91,7 +97,7 @@ class WallpaperStore(
         try {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(copy.baseFile))
         } catch (e: IOException) {
-            log.error(LogComponent.Launcher, "Could not read the wallpaper image, using the system's", e)
+            log.error(LogComponent.Launcher, "Could not read the wallpaper image", e)
             null
         }
 
@@ -101,6 +107,11 @@ class WallpaperStore(
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, source)) { decoder, info, _ ->
                 // It has to be in memory the app can read, to be saved.
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                // The copy has no transparency: what was see-through is black.
+                decoder.setPostProcessor { canvas ->
+                    canvas.drawColor(Color.BLACK, PorterDuff.Mode.DST_OVER)
+                    PixelFormat.OPAQUE
+                }
                 val scale = min(
                     1f,
                     max(screen.width.toFloat() / info.size.width, screen.height.toFloat() / info.size.height),

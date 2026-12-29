@@ -10,6 +10,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.util.Size
 import android.view.WindowManager
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
@@ -145,7 +147,8 @@ class WallpaperTest {
 
     @Test
     fun theVeilGoesUpToNinetyPercent() {
-        app.wallpaperStore.setVeil(100)
+        app.wallpaperStore.showVeil(100)
+        app.wallpaperStore.saveVeil()
 
         assertEquals(90, storedAgain().veil)
     }
@@ -172,6 +175,46 @@ class WallpaperTest {
         runBlocking { app.wallpaperStore.choose(picture(width * 8, height * 2), Size(width, height)) }
 
         assertEquals(width to height, copySize())
+    }
+
+    @Test
+    fun anImageChosenWithThePhoneOnItsSideIsStillCutForItUpright() {
+        runBlocking { app.wallpaperStore.choose(picture(1280, 1920), Size(480, 320)) }
+
+        assertEquals(320 to 480, copySize())
+    }
+
+    @Test
+    fun aTransparentImageIsShownOverBlackAsItWillBeAfterARestart() {
+        val file = File(app.cacheDir, "transparent.png")
+        val transparent = Bitmap.createBitmap(40, 80, Bitmap.Config.ARGB_8888)
+        file.outputStream().use { transparent.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+        runBlocking { app.wallpaperStore.choose(Uri.fromFile(file), Size(320, 480)) }
+
+        val shown = requireNotNull(app.wallpaperStore.wallpaper.value.image).copy(Bitmap.Config.ARGB_8888, false)
+        assertEquals(Color.BLACK, shown.getPixel(20, 40))
+    }
+
+    @Test
+    fun theVeilFollowsTheDragAndIsSavedOnRelease() {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            val slider = compose.onNodeWithContentDescription("Velo oscuro").performScrollTo()
+            slider.performTouchInput {
+                down(centerLeft)
+                // Past the end: the first pixels of a drag don't move the slider.
+                moveTo(centerRight + Offset(width.toFloat(), 0f))
+            }
+            compose.waitForIdle()
+
+            assertEquals(90, app.wallpaperStore.wallpaper.value.veil)
+            assertEquals(50, storedAgain().veil)
+
+            slider.performTouchInput { up() }
+            compose.waitForIdle()
+
+            assertEquals(90, storedAgain().veil)
+        }
     }
 
     @Test

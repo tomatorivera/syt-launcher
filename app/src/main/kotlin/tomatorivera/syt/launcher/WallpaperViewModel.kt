@@ -21,7 +21,9 @@ class WallpaperViewModel(private val store: WallpaperStore, private val log: Dia
     var failed by mutableStateOf(false)
         private set
 
-    fun setVeil(percent: Int) = store.setVeil(percent)
+    fun showVeil(percent: Int) = store.showVeil(percent)
+
+    fun saveVeil() = store.saveVeil()
 
     fun choose(image: Uri, screen: Size) {
         failed = false

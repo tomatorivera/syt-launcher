@@ -60,7 +60,8 @@ fun WallpaperSection(viewModel: WallpaperViewModel) {
     val description = stringResource(R.string.settings_wallpaper_veil_description)
     Slider(
         value = wallpaper.veil.toFloat(),
-        onValueChange = { viewModel.setVeil(it.roundToInt()) },
+        onValueChange = { viewModel.showVeil(it.roundToInt()) },
+        onValueChangeFinished = viewModel::saveVeil,
         valueRange = 0f..WallpaperStore.MAX_VEIL.toFloat(),
         modifier = Modifier.semantics { contentDescription = description },
     )
