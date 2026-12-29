@@ -1,9 +1,7 @@
 package tomatorivera.syt.launcher
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -83,7 +81,7 @@ class ReasonScreenActivity : ComponentActivity() {
         setContent {
             SytTheme {
                 viewModel.target?.let {
-                    ReasonScreen(appLabel, it is Target.Domain, viewModel, onHome = ::goHome, onNewTab = ::openNewTab)
+                    ReasonScreen(appLabel, it is Target.Domain, viewModel, onHome = ::goHome, onNewTab = { openNewTab(LogComponent.BlockScreen) })
                 }
             }
         }
@@ -120,35 +118,11 @@ class ReasonScreenActivity : ComponentActivity() {
             return
         }
         appLabel = when (target) {
-            is Target.App -> labelOf(target.packageName)
+            is Target.App -> labelOf(target.packageName, LogComponent.BlockScreen)
             is Target.Domain -> target.name
         }
         viewModel.show(target)
         DiagnosticLog.current.info(LogComponent.BlockScreen, "Reason screen shown for ${target.logName}")
-    }
-
-    private fun labelOf(packageName: String): String =
-        try {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
-        } catch (e: PackageManager.NameNotFoundException) {
-            DiagnosticLog.current.error(LogComponent.BlockScreen, "Could not read the name of $packageName", e)
-            packageName
-        }
-
-    /** Opens a new tab in Chrome, which leaves the site behind, and closes this screen. */
-    private fun openNewTab() {
-        try {
-            startActivity(chromeNewTabIntent())
-        } catch (e: ActivityNotFoundException) {
-            DiagnosticLog.current.error(LogComponent.BlockScreen, "Could not open a new tab in Chrome", e)
-            return
-        }
-        finish()
-    }
-
-    private fun goHome() {
-        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        finish()
     }
 
     companion object {
