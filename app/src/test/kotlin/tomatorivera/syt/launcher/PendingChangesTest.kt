@@ -318,6 +318,26 @@ class UndoWindowTest {
     }
 
     @Test
+    fun undoingADeactivationDoesNotBringBackAnEditMadeWhileTheRuleWasOff() {
+        fun allow(name: String, from: LocalTime, to: LocalTime) = AllowOnlyRule(
+            DomainRule.NEW_ID, name, true, setOf(INSTAGRAM), listOf(ScheduledSlot.everyDay(TimeSlot(from, to))),
+        )
+        val original = allow("A", LocalTime.of(10, 0), LocalTime.of(11, 0))
+        val id = runBlocking {
+            app.ruleRepository.save(allow("X", LocalTime.of(10, 0), LocalTime.of(10, 30)))
+            app.ruleRepository.save(original)
+        }
+        assertEquals(ChangeResult.Undoable(expiry), submit(SetRuleActive(id, false)))
+        val allDay = listOf(ScheduledSlot.everyDay(TimeSlot(LocalTime.of(0, 0), LocalTime.of(23, 59))))
+        val inactive = rules().single { it.id == id } as AllowOnlyRule
+        assertEquals(ChangeResult.Applied, submit(SaveRule(inactive.copy(slots = allDay))))
+
+        assertEquals(ChangeResult.Applied, undo())
+
+        assertEquals(original.copy(id = id), rules().single { it.id == id })
+    }
+
+    @Test
     fun freeTimeAddedWhileARuleCanBeUndoneWaits() {
         runBlocking {
             app.ruleRepository.save(

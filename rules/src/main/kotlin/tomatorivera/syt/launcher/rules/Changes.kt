@@ -133,14 +133,18 @@ data class UndoWindow(val id: Long, val request: ChangeRequest, val revert: Oper
     fun isOpenAt(now: Instant): Boolean = now < expiresAt
 }
 
-/** How to undo [request], applied on [before]; [createdId] is the id of what it created, when it created something. */
+/**
+ * How to undo [request], applied on [before]; [createdId] is the id of what it created, when it created something.
+ * It brings the whole entity back as it was, whatever was edited since.
+ */
 fun revertOf(request: ChangeRequest, before: Restrictions, createdId: Long?): Operation {
     fun previousRule(id: Long) = requireNotNull(before.rule(id)) { "Rule $id was not there before the change" }
     return when (request) {
         is SaveRule ->
             if (request.rule.id == Rule.NEW_ID) DeleteRule(requireNotNull(createdId)) else SaveRule(previousRule(request.rule.id))
         is DeleteRule -> RestoreRule(previousRule(request.ruleId))
-        is SetRuleActive -> SetRuleActive(request.ruleId, previousRule(request.ruleId).isActive)
+        // The whole rule: an edit that changes nothing while it is off must not come back with it.
+        is SetRuleActive -> SaveRule(previousRule(request.ruleId))
         is AddReasonPrompt -> RemoveReasonPrompt(request.target)
         is RemoveReasonPrompt -> AddReasonPrompt(request.target)
         is SetMinReasonLength -> SetMinReasonLength(before.minReasonLength)

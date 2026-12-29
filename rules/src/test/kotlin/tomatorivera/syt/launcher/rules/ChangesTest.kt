@@ -178,6 +178,59 @@ class ChangesTest {
     }
 
     @Test
+    fun undoingGivesBackExactlyWhatThereWasEvenAfterANeutralEdit() {
+        val lunch = AllowOnlyRule(2, "Lunch", true, setOf(instagram), listOf(slot(13, 14)))
+        val dinner = AllowOnlyRule(3, "Dinner", true, setOf(instagram), listOf(slot(20, 21)))
+        val inactive = work.copy(isActive = false)
+        val start = LocalDateTime.of(2026, 12, 15, 10, 0)
+        val block = ManualBlock(4, setOf(instagram), start, start.plusHours(1))
+        val cases = listOf<Pair<Restrictions, ChangeRequest>>(
+            current to SaveRule(work.copy(id = Rule.NEW_ID, slots = listOf(slot(18, 20)))),
+            current to SaveRule(work.copy(slots = listOf(slot(8, 18)))),
+            Restrictions(listOf(inactive)) to SetRuleActive(1, true),
+            Restrictions(listOf(lunch, dinner)) to SetRuleActive(3, false),
+            Restrictions(listOf(lunch, dinner)) to DeleteRule(3),
+            current to AddReasonPrompt(instagram),
+            current to SetMinReasonLength(current.minReasonLength + 1),
+            current to CreateManualBlock(setOf(instagram), start, start.plusHours(1)),
+            current.copy(manualBlocks = listOf(block)) to ExtendManualBlock(4, start.plusHours(2)),
+        )
+
+        cases.forEach { (before, request) ->
+            assertEquals(ChangeDecision.Apply(ChangeKind.Tightening), decide(before, request, emptyList()), "$request")
+            var changed = before.after(request)!!
+            val createdId = (changed.rules.map { it.id } + changed.manualBlocks.map { it.id })
+                .minOrNull()!!.takeIf { it < 0 }
+            val window = window(request, before, createdId)
+
+            neutralEdits(changed, request.entity ?: window.revert.entity!!).forEach { edit ->
+                assertEquals(ChangeDecision.Apply(ChangeKind.Neutral), decide(changed, edit, emptyList(), listOf(window)), "$edit")
+                changed = changed.after(edit)!!
+            }
+
+            assertEquals(before, undo(changed, window), "$request")
+        }
+    }
+
+    /** Edits of [entity] that change no restriction, which leave its undo open. A manual block has none. */
+    private fun neutralEdits(restrictions: Restrictions, entity: ChangedEntity): List<ChangeRequest> =
+        when (entity) {
+            is ChangedEntity.OfRule -> when (val rule = restrictions.rule(entity.ruleId)) {
+                null -> emptyList()
+                is AllowOnlyRule -> listOfNotNull(
+                    SaveRule(rule.copy(name = "Renamed")),
+                    // While it is inactive its slots count for nothing.
+                    SaveRule(rule.copy(name = "Renamed", slots = listOf(slot(0, 23)))).takeIf { !rule.isActive },
+                )
+                is BlockDuringRule -> listOf(SaveRule(rule.copy(name = "Renamed")))
+                is DoNotDisturbRule -> listOf(SaveRule(rule.copy(name = "Renamed")))
+            }
+            is ChangedEntity.OfReasonPrompt -> listOf(AddReasonPrompt(entity.target))
+            ChangedEntity.MinReasonLength -> listOf(SetMinReasonLength(restrictions.minReasonLength))
+            is ChangedEntity.OfManualBlock -> emptyList()
+        }
+
+    @Test
     fun theNextWakeUpIsTheNextEdgeOrPendingChange() {
         val zone = ZoneId.of("UTC")
         val soon = pending(DeleteRule(1)).copy(dueAt = now + Duration.ofMinutes(1))
