@@ -1,29 +1,29 @@
 package tomatorivera.syt.launcher
 
-import tomatorivera.syt.launcher.diagnostics.LogComponent
-import org.junit.Assert.assertTrue
-import org.junit.Assert.assertFalse
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsDisplayed
 import android.content.Context
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.time.Clock
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.diagnostics.LogComponent
 
 @RunWith(RobolectricTestRunner::class)
 // Tall enough for the whole list: a lazy list only composes what fits on the screen.

@@ -1,7 +1,5 @@
 package tomatorivera.syt.launcher
 
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.onNodeWithTag
 import android.content.ClipboardManager
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,13 +9,15 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import androidx.lifecycle.Lifecycle
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.runBlocking
