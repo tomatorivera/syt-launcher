@@ -16,6 +16,7 @@ import tomatorivera.syt.launcher.rules.RemoveReasonPrompt
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.SaveRule
 import tomatorivera.syt.launcher.rules.SetMinReasonLength
+import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.SetRuleActive
 import tomatorivera.syt.launcher.rules.UNDO_WINDOW
 
@@ -39,6 +40,11 @@ fun Resources.changeText(request: ChangeRequest, rules: List<Rule>, labels: Map<
         is RemoveReasonPrompt -> getString(R.string.change_remove_reason_prompt, targetText(request.target, labels))
         is SetMinReasonLength ->
             getQuantityString(R.plurals.change_min_reason_length, request.length, request.length)
+        is SetNotificationLevel -> getString(
+            R.string.change_set_notification_level,
+            targetText(request.app, labels),
+            getString(request.level.label),
+        )
         is CreateManualBlock -> getString(
             R.string.change_create_manual_block,
             request.targets.map { targetText(it, labels) }.sorted().joinToString(),

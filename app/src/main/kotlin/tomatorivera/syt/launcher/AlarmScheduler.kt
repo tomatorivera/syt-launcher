@@ -25,6 +25,7 @@ enum class RescheduleReason(val text: String) {
     RulesChanged("the rules changed"),
     ManualBlockChanged("a manual block changed"),
     ReasonPromptsChanged("the reason prompts changed"),
+    NotificationLevelsChanged("the notification levels changed"),
     ServiceConnected("the control service connected"),
     AlarmFired("the alarm fired"),
     Boot("the phone restarted"),
@@ -60,7 +61,9 @@ class AlarmScheduler(
         restrictions: Restrictions,
         pending: List<PendingChange>,
         now: Instant = clock.instant(),
-    ): LocalDateTime? = nextWakeUp(restrictions, pending, now, clock.zone)?.atZone(clock.zone)?.toLocalDateTime()
+    ): LocalDateTime? = nextWakeUp(restrictions, pending, now, clock.zone)?.let(::local)
+
+    private fun local(instant: Instant): LocalDateTime = LocalDateTime.ofInstant(instant, clock.zone)
 
     fun now(): Instant = clock.instant()
 
@@ -92,13 +95,15 @@ class AlarmScheduler(
     }
 
     private fun schedule(state: ScheduledState, now: Instant, reason: RescheduleReason) {
-        val next = nextReevaluation(state.restrictions, state.pending, now)
-        if (next == null) {
+        // As an instant up to the alarm: a local time doesn't say which of the two passes of a repeated hour it is.
+        val wakeUp = nextWakeUp(state.restrictions, state.pending, now, clock.zone)
+        if (wakeUp == null) {
             alarmManager.cancel(pendingIntent())
             log.info(LogComponent.Alarms, "No alarm set because ${reason.text}: nothing starts or ends")
             return
         }
-        val triggerAt = next.atZone(clock.zone).toInstant().toEpochMilli()
+        val triggerAt = wakeUp.toEpochMilli()
+        val next = local(wakeUp)
         if (alarmManager.canScheduleExactAlarms()) {
             alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent())
             log.info(LogComponent.Alarms, "Alarm set for $next because ${reason.text}")

@@ -151,3 +151,22 @@ data class ReasonSettingsEntity(@PrimaryKey val id: Int, val minLength: Int) {
         const val ROW = 0
     }
 }
+
+/** An app whose notifications don't stay in the panel: [level] is `filtered` or `ignored`. */
+@Entity(tableName = "notification_levels")
+data class NotificationLevelEntity(@PrimaryKey val packageName: String, val level: String)
+
+/**
+ * A notification taken off the panel to be read later, one per notification [key]: an update replaces it. [postedAt]
+ * is in epoch milliseconds. [title] and [text] are private: they stay in the database, so this class never prints them.
+ */
+@Entity(tableName = "filtered_notifications")
+data class FilteredNotificationEntity(
+    @PrimaryKey val key: String,
+    val packageName: String,
+    val title: String,
+    val text: String,
+    val postedAt: Long,
+) {
+    override fun toString(): String = "FilteredNotificationEntity($packageName)"
+}

@@ -15,6 +15,7 @@ import tomatorivera.syt.launcher.rules.RestoreRule
 import tomatorivera.syt.launcher.rules.SaveRule
 import tomatorivera.syt.launcher.rules.SetManualBlockEnd
 import tomatorivera.syt.launcher.rules.SetMinReasonLength
+import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.SetRuleActive
 import tomatorivera.syt.launcher.rules.Target
 
@@ -31,6 +32,7 @@ object OperationCodec {
     private const val ADD_REASON_PROMPT = "add_reason_prompt"
     private const val REMOVE_REASON_PROMPT = "remove_reason_prompt"
     private const val SET_MIN_REASON_LENGTH = "set_min_reason_length"
+    private const val SET_NOTIFICATION_LEVEL = "set_notification_level"
 
     private const val CREATE_MANUAL_BLOCK = "create_manual_block"
     private const val EXTEND_MANUAL_BLOCK = "extend_manual_block"
@@ -46,6 +48,8 @@ object OperationCodec {
             is AddReasonPrompt -> listOf(ADD_REASON_PROMPT, targetText(operation.target))
             is RemoveReasonPrompt -> listOf(REMOVE_REASON_PROMPT, targetText(operation.target))
             is SetMinReasonLength -> listOf(SET_MIN_REASON_LENGTH, operation.length.toString())
+            is SetNotificationLevel ->
+                listOf(SET_NOTIFICATION_LEVEL, operation.app.packageName, operation.level.storedName)
             is CreateManualBlock -> listOf(
                 CREATE_MANUAL_BLOCK,
                 operation.targets.joinToString(",", transform = ::targetText),
@@ -70,6 +74,7 @@ object OperationCodec {
             ADD_REASON_PROMPT -> AddReasonPrompt(target(fields[2]))
             REMOVE_REASON_PROMPT -> RemoveReasonPrompt(target(fields[2]))
             SET_MIN_REASON_LENGTH -> SetMinReasonLength(fields[2].toInt())
+            SET_NOTIFICATION_LEVEL -> SetNotificationLevel(Target.App(fields[2]), notificationLevelOf(fields[3]))
             CREATE_MANUAL_BLOCK -> CreateManualBlock(
                 listOfTexts(fields[2]).map(::target).toSet(),
                 LocalDateTime.parse(fields[3]),

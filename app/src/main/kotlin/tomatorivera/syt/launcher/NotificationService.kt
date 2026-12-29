@@ -1,0 +1,193 @@
+package tomatorivera.syt.launcher
+
+import android.app.Notification
+import android.database.sqlite.SQLiteException
+import android.os.BadParcelableException
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import tomatorivera.syt.launcher.data.FilteredNotificationEntity
+import tomatorivera.syt.launcher.data.storedName
+import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.NotificationAction
+import tomatorivera.syt.launcher.rules.NotificationLevel
+import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.groupSummaryAction
+import tomatorivera.syt.launcher.rules.notificationAction
+
+private const val SUMMARY_WAIT_MS = 1_000L
+
+/**
+ * Takes the notifications of the apps that are not Normal off Android's panel, storing those of the filtered ones.
+ * What the domain says is done with each, also with those already there when it connects or when a level changes.
+ * Their title and text are never logged (RF-64).
+ */
+class NotificationService : NotificationListenerService() {
+    private val log get() = DiagnosticLog.current
+
+    // Only the main thread touches these.
+    private var connection: CoroutineScope? = null
+    private var levels = emptyMap<Target.App, NotificationLevel>()
+
+    // The groups that had something besides their summary, and the pending looks at summaries, both by group key.
+    private val groupsWithMembers = mutableSetOf<String>()
+    private val summaryChecks = mutableMapOf<String, Job>()
+
+    // In the order they arrived, so an update is never stored before what it replaces.
+    private val order = Mutex()
+
+    override fun onListenerConnected() {
+        log.info(LogComponent.Notifications, "Notification listener connected")
+        sytApplication.isNotificationListenerConnected = true
+        connection?.cancel()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        connection = scope
+        scope.launch {
+            sytApplication.notificationRepository.levels.distinctUntilChanged().collect { current ->
+                levels = current
+                // Without levels there is nothing to do with them, so they aren't even asked for.
+                if (current.isNotEmpty()) panel().forEach(::handle)
+            }
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        log.info(LogComponent.Notifications, "Notification listener disconnected")
+        stop()
+    }
+
+    override fun onDestroy() {
+        stop()
+        super.onDestroy()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        handle(sbn)
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (Target.App(sbn.packageName) !in levels) return
+        val group = sbn.groupKey
+        if (sbn.isGroupSummary) {
+            // The group starts over: a later summary on its own is all the app sent.
+            groupsWithMembers -= group
+        } else if (sbn.isGroup && panel().any { it.groupKey == group && it.isGroupSummary }) {
+            checkSummaryLater(group)
+        }
+    }
+
+    private fun stop() {
+        sytApplication.isNotificationListenerConnected = false
+        connection?.cancel()
+        connection = null
+        levels = emptyMap()
+        groupsWithMembers.clear()
+        summaryChecks.clear()
+    }
+
+    private fun handle(posted: StatusBarNotification) {
+        val level = levels[Target.App(posted.packageName)] ?: return
+        if (posted.isGroupSummary) {
+            checkSummaryLater(posted.groupKey)
+            return
+        }
+        if (posted.isGroup) groupsWithMembers += posted.groupKey
+        val action = notificationAction(level, posted.isClearable)
+        if (action == NotificationAction.Keep) {
+            log.debug(LogComponent.Notifications, "${describe(posted, level)}: left, it can't be dismissed")
+            return
+        }
+        connection?.launch {
+            order.withLock { carryOut(action, posted, level) }
+        }
+    }
+
+    // Android drops with a summary also what of its group it hasn't delivered yet, so it is looked at after a wait.
+    private fun checkSummaryLater(group: String) {
+        val scope = connection ?: return
+        summaryChecks.remove(group)?.cancel()
+        summaryChecks[group] = scope.launch {
+            delay(SUMMARY_WAIT_MS)
+            order.withLock { checkSummary(group) }
+        }
+    }
+
+    private suspend fun checkSummary(group: String) {
+        val ofGroup = panel().filter { it.groupKey == group }
+        val summary = ofGroup.firstOrNull { it.isGroupSummary } ?: return
+        val level = levels[Target.App(summary.packageName)] ?: return
+        val hasOthers = ofGroup.any { !it.isGroupSummary }
+        if (hasOthers) groupsWithMembers += group
+        val action = groupSummaryAction(level, summary.isClearable, hasOthers, group in groupsWithMembers)
+        if (action == NotificationAction.Keep) {
+            log.debug(LogComponent.Notifications, "${describe(summary, level)}: left, it can't be removed yet")
+        } else {
+            carryOut(action, summary, level)
+        }
+    }
+
+    private suspend fun carryOut(action: NotificationAction, posted: StatusBarNotification, level: NotificationLevel) {
+        val what = describe(posted, level)
+        val isStored = action == NotificationAction.SaveAndRemove
+        // Left in the panel if it can't be stored, so it isn't lost.
+        if (isStored && !store(posted, what)) return
+        try {
+            cancelNotification(posted.key)
+            log.info(LogComponent.Notifications, "$what: ${if (isStored) "stored and removed" else "removed"}")
+        } catch (e: SecurityException) {
+            log.error(LogComponent.Notifications, "$what: not removed, access lost", e)
+        }
+    }
+
+    /** What is in the panel, nothing if Android no longer lets this listener see it. */
+    private fun panel(): List<StatusBarNotification> =
+        try {
+            activeNotifications?.toList().orEmpty()
+        } catch (e: SecurityException) {
+            log.error(LogComponent.Notifications, "Notification access lost, the panel can't be read", e)
+            emptyList()
+        }
+
+    private fun describe(posted: StatusBarNotification, level: NotificationLevel): String =
+        "Notification of ${posted.packageName}, level ${level.storedName}"
+
+    private suspend fun store(posted: StatusBarNotification, what: String): Boolean =
+        try {
+            sytApplication.notificationRepository.saveFiltered(
+                FilteredNotificationEntity(
+                    key = posted.key,
+                    packageName = posted.packageName,
+                    title = posted.notification.titleText(),
+                    text = posted.notification.bodyText(),
+                    postedAt = posted.postTime,
+                ),
+            )
+            true
+        } catch (e: SQLiteException) {
+            log.error(LogComponent.Database, "$what: could not be stored", e)
+            false
+        } catch (e: BadParcelableException) {
+            logUnreadable(what, e)
+        } catch (e: ClassCastException) {
+            logUnreadable(what, e)
+        }
+
+    // Without the exception itself: its message can quote the content (RF-64).
+    private fun logUnreadable(what: String, e: RuntimeException): Boolean {
+        log.error(LogComponent.Notifications, "$what: could not be read (${e.javaClass.simpleName})")
+        return false
+    }
+}
+
+private val StatusBarNotification.isGroupSummary: Boolean
+    get() = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0

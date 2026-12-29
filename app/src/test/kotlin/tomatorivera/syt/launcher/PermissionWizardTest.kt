@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
@@ -55,6 +56,10 @@ class PermissionWizardTest {
 
     private fun becomeHomeScreen() = shadowOf(app.getSystemService(RoleManager::class.java)).addHeldRole(RoleManager.ROLE_HOME)
 
+    private fun giveNotificationAccess() =
+        shadowOf(app.getSystemService(NotificationManager::class.java))
+            .setNotificationListenerAccessGranted(ComponentName(app, NotificationService::class.java), true)
+
     private fun openSettings(): Intent? {
         var intent: Intent? = null
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
@@ -92,6 +97,7 @@ class PermissionWizardTest {
         enableAccessibility()
         excludeFromBatteryOptimizations()
         becomeHomeScreen()
+        giveNotificationAccess()
         assertNull(openSettings())
 
         // Losing one later doesn't bring it up: the notices and Diagnostics say so.
@@ -114,6 +120,10 @@ class PermissionWizardTest {
             waitFor(homeScreen)
             click("Abrir ajuste")
             assertEquals(Settings.ACTION_HOME_SETTINGS, startedAction())
+            click("Saltear")
+            waitFor("Acceso a notificaciones")
+            click("Abrir ajuste")
+            assertEquals(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS, startedAction())
             click("Saltear")
 
             waitFor(done)

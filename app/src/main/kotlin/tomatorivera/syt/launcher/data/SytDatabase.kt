@@ -23,8 +23,10 @@ import androidx.room.RoomDatabase
         FavoriteEntity::class,
         PendingChangeEntity::class,
         UndoWindowEntity::class,
+        NotificationLevelEntity::class,
+        FilteredNotificationEntity::class,
     ],
-    version = 8,
+    version = 10,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -32,6 +34,8 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10),
     ],
     exportSchema = true,
 )
@@ -47,6 +51,8 @@ abstract class SytDatabase : RoomDatabase() {
     abstract fun favoriteDao(): FavoriteDao
 
     abstract fun changeDao(): ChangeDao
+
+    abstract fun notificationDao(): NotificationDao
 
     companion object {
         fun open(context: Context): SytDatabase =

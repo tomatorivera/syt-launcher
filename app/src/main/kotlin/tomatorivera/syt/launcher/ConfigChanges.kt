@@ -13,12 +13,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.data.ManualBlockRepository
+import tomatorivera.syt.launcher.data.NotificationRepository
 import tomatorivera.syt.launcher.data.OperationCodec
 import tomatorivera.syt.launcher.data.PendingChangeEntity
 import tomatorivera.syt.launcher.data.ReasonRepository
 import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.data.SytDatabase
 import tomatorivera.syt.launcher.data.UndoWindowEntity
+import tomatorivera.syt.launcher.data.storedName
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.AddReasonPrompt
@@ -38,6 +40,7 @@ import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.SaveRule
 import tomatorivera.syt.launcher.rules.SetManualBlockEnd
 import tomatorivera.syt.launcher.rules.SetMinReasonLength
+import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.SetRuleActive
 import tomatorivera.syt.launcher.rules.UNDO_WINDOW
 import tomatorivera.syt.launcher.rules.UndoDecision
@@ -82,6 +85,7 @@ class ConfigChanges(
     private val rules: RuleRepository,
     private val reasons: ReasonRepository,
     private val manualBlocks: ManualBlockRepository,
+    private val notifications: NotificationRepository,
     private val clock: Clock,
     private val delay: Duration,
     private val onChanged: suspend (RescheduleReason) -> Unit,
@@ -154,6 +158,7 @@ class ConfigChanges(
             is AddReasonPrompt, is RemoveReasonPrompt, is SetMinReasonLength -> RescheduleReason.ReasonPromptsChanged
             is CreateManualBlock, is ExtendManualBlock, is DeleteManualBlock, is SetManualBlockEnd ->
                 RescheduleReason.ManualBlockChanged
+            is SetNotificationLevel -> RescheduleReason.NotificationLevelsChanged
         }
 
     private suspend fun decideAndWrite(request: ChangeRequest): Outcome =
@@ -244,6 +249,7 @@ class ConfigChanges(
         manualBlocks = manualBlocks.getAll(),
         reasonPrompts = reasons.currentPrompts(),
         minReasonLength = reasons.currentMinLength(),
+        notificationLevels = notifications.currentLevels(),
     )
 
     private suspend fun storedPending(): List<PendingChange> = changeDao.pending().mapNotNull(::toPendingChange)
@@ -261,6 +267,7 @@ class ConfigChanges(
             is AddReasonPrompt -> reasons.mark(setOf(operation.target))
             is RemoveReasonPrompt -> reasons.unmark(operation.target)
             is SetMinReasonLength -> reasons.setMinLength(operation.length)
+            is SetNotificationLevel -> notifications.setLevel(operation.app, operation.level)
             is CreateManualBlock -> return manualBlocks.store(operation.targets, operation.start, operation.end)
             is ExtendManualBlock -> manualBlocks.storeExtension(operation.blockId, operation.end)
             is RestoreRule -> rules.restore(operation.rule)
@@ -316,6 +323,9 @@ class ConfigChanges(
             is AddReasonPrompt -> "adding a reason prompt"
             is RemoveReasonPrompt -> "removing a reason prompt"
             is SetMinReasonLength -> "setting the minimum reason length to ${request.length}"
+            // The app and the level are what the log of notifications may say (RF-64).
+            is SetNotificationLevel ->
+                "setting the notification level of ${request.app.packageName} to ${request.level.storedName}"
             is CreateManualBlock -> "a manual block until ${request.end} (${request.targets.size} targets)"
             is ExtendManualBlock -> "extending manual block ${request.blockId} until ${request.end}"
         }

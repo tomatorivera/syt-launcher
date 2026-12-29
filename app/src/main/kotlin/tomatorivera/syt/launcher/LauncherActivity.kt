@@ -23,6 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
@@ -47,7 +48,9 @@ class LauncherActivity : ComponentActivity() {
                     is24HourFormat = { DateFormat.is24HourFormat(app) },
                     usageTotals = app.dayUsageTracker.usage,
                     countUsage = app.dayUsageTracker::observe,
-                    readNotices = { pendingNotices(app, DiagnosticLog.current) },
+                    readNotices = {
+                        pendingNotices(app, DiagnosticLog.current, app.notificationRepository.levels.first())
+                    },
                     wallpapers = app.wallpaperStore.wallpaper,
                 )
             }
@@ -91,11 +94,15 @@ class LauncherActivity : ComponentActivity() {
         viewModel.refresh()
     }
 
+    private fun openPermission(permission: SystemPermission) =
+        openSystemSettings(permission.settingsIntent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
     private fun openNotice(notice: Notice) {
         when (notice) {
             Notice.Crash -> openCrashReport()
-            Notice.ControlServiceOff -> openSystemSettings(SystemPermission.Accessibility.settingsIntent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            Notice.BatteryOptimized -> openSystemSettings(SystemPermission.Battery.settingsIntent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Notice.ControlServiceOff -> openPermission(SystemPermission.Accessibility)
+            Notice.NotificationAccessOff -> openPermission(SystemPermission.Notifications)
+            Notice.BatteryOptimized -> openPermission(SystemPermission.Battery)
         }
     }
 

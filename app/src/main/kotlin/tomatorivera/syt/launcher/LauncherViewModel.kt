@@ -50,7 +50,7 @@ class LauncherViewModel(
     private val is24HourFormat: () -> Boolean,
     private val usageTotals: Flow<DayUsage?>,
     private val countUsage: () -> Unit,
-    private val readNotices: () -> List<Notice>,
+    private val readNotices: suspend () -> List<Notice>,
     private val wallpapers: StateFlow<Wallpaper>,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {

@@ -13,6 +13,8 @@ private val now = Instant.parse("2026-12-15T10:00:00Z")
 
 private val instagram = Target.App("com.instagram.android")
 
+private const val FIRST_CREATED_ID = 100L
+
 private fun app(index: Int) = Target.App("com.example.app$index")
 
 private fun pending(request: ChangeRequest, id: Long) = PendingChange(id, request, now, now.plusSeconds(86_400))
@@ -79,21 +81,20 @@ class ReachabilityTest {
     fun aRequestIsDelayedExactlyWhenSomeCombinationOfTheChangesWouldLoosenWithIt() {
         val random = Random(33)
         var delayed = 0
+        var undoneCreations = 0
+        var restorations = 0
         repeat(1_500) { case ->
-            val current = randomRestrictions(random)
+            val (current, windows) = afterSomeTightening(random, randomRestrictions(random))
             val request = randomRequest(random, current)
             if (current.after(request) == null) return@repeat
-            val others = (1..random.nextInt(0, 6)).map { randomRequest(random, current) }
-            val waiting = others.filterIndexed { index, _ -> index % 2 == 0 }
+            val waiting = (1..random.nextInt(0, 4)).map { randomRequest(random, current) }
                 .filter { it.entity == null || it.entity != request.entity }
                 .distinctBy { it.entity ?: it }
                 .mapIndexed { index, other -> pending(other, index + 1L) }
-            val windows = others.filterIndexed { index, _ -> index % 2 == 1 }
-                .filter { current.after(it) != null && it.entity != null }
-                .distinctBy { it.entity }
-                .mapIndexed { index, other -> UndoWindow(index + 1L, other, revertOf(other, current, null), now + UNDO_WINDOW) }
             val alternatives = waiting.map { it.request } +
                 windows.map { it.revert }.filter { request.entity == null || it.entity != request.entity }
+            undoneCreations += alternatives.count { it is DeleteRule && it.ruleId >= FIRST_CREATED_ID }
+            restorations += alternatives.count { it is RestoreRule && current.rule(it.rule.id) == null }
 
             val loosens = (0 until (1 shl alternatives.size)).any { chosen ->
                 val base = alternatives.filterIndexed { index, _ -> chosen and (1 shl index) != 0 }
@@ -105,13 +106,46 @@ class ReachabilityTest {
             assertEquals(loosens, decision == ChangeDecision.Delay, "case $case: $current $request $alternatives")
             if (loosens) delayed++
         }
-        // Both answers have to come up for the comparison to mean anything.
+        // Both answers, and each kind of undo, have to come up for the comparison to mean anything.
         assertTrue(delayed in 200..1_300, "delayed $delayed")
+        assertTrue(undoneCreations > 100, "undone creations $undoneCreations")
+        assertTrue(restorations > 20, "restorations $restorations")
+    }
+
+    /**
+     * Applies some changes that don't wait to [start], as the app does: what is left, and the windows to undo those
+     * that tightened.
+     */
+    private fun afterSomeTightening(random: Random, start: Restrictions): Pair<Restrictions, List<UndoWindow>> {
+        var current = start
+        var windows = emptyList<UndoWindow>()
+        var nextId = FIRST_CREATED_ID
+        repeat(random.nextInt(0, 16)) { step ->
+            val request = randomRequest(random, current)
+            val applied = current.after(request) ?: return@repeat
+            val kind = classify(current, applied)
+            if (kind == ChangeKind.Loosening) return@repeat
+            val creates = request is SaveRule && request.rule.id == Rule.NEW_ID
+            val createdId = if (creates) nextId++ else null
+            val after = if (request is SaveRule && createdId != null) {
+                current.copy(rules = current.rules + request.rule.withId(createdId))
+            } else {
+                applied
+            }
+            windows = windows - windowsClosedBy(request, kind, windows).toSet()
+            if (kind == ChangeKind.Tightening) {
+                windows = windows + UndoWindow(step + 1L, request, revertOf(request, current, createdId), now + UNDO_WINDOW)
+            }
+            current = after
+        }
+        return current to windows
     }
 
     private fun everyDay(from: Int, to: Int) = ScheduledSlot.everyDay(TimeSlot(LocalTime.of(from, 0), LocalTime.of(to, 0)))
 
     private val pool = listOf(instagram, Target.Domain("youtube.com"), Target.Domain("m.youtube.com"))
+
+    private val apps = listOf(instagram, app(1))
 
     private fun randomTargets(random: Random) = pool.filter { random.nextBoolean() }.toSet().ifEmpty { setOf(pool.random(random)) }
 
@@ -132,17 +166,20 @@ class ReachabilityTest {
         rules = (1L..random.nextLong(1, 5)).map { randomRule(random, it) },
         reasonPrompts = pool.filter { random.nextBoolean() }.map(::ReasonPrompt),
         minReasonLength = random.nextInt(50, 53),
+        notificationLevels = apps.associateWith { NotificationLevel.entries.random(random) }
+            .filterValues { it != NotificationLevel.Normal },
     )
 
     private fun randomRequest(random: Random, current: Restrictions): ChangeRequest {
-        val id = current.rules.random(random).id
-        return when (random.nextInt(8)) {
+        val id = current.rules.randomOrNull(random)?.id ?: 1L
+        return when (random.nextInt(10)) {
             0 -> SaveRule(randomRule(random, Rule.NEW_ID))
             1, 2 -> SaveRule(randomRule(random, id))
             3 -> DeleteRule(id)
             4 -> SetRuleActive(id, random.nextBoolean())
             5 -> AddReasonPrompt(pool.random(random))
             6 -> RemoveReasonPrompt(pool.random(random))
+            7, 8 -> SetNotificationLevel(apps.random(random), NotificationLevel.entries.random(random))
             else -> SetMinReasonLength(random.nextInt(50, 53))
         }
     }

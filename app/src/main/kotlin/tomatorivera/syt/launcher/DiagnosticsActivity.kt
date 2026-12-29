@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.io.File
 import java.time.Clock
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
@@ -81,10 +82,11 @@ class DiagnosticsActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { reportViewModel.shareRequests.collect(::startShare) }
         }
-        // The service can connect after the screen is already showing it as not connected.
+        // A service can connect after the screen is already showing it as not connected.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                sytApplication.controlServiceChanges.collect { viewModel.refresh() }
+                merge(sytApplication.controlServiceChanges, sytApplication.notificationListenerChanges)
+                    .collect { viewModel.refresh() }
             }
         }
         setContent {

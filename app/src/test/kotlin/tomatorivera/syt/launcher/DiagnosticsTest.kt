@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
@@ -59,6 +60,10 @@ class DiagnosticsTest {
 
     private fun becomeHomeScreen() = shadowOf(app.getSystemService(RoleManager::class.java)).addHeldRole(RoleManager.ROLE_HOME)
 
+    private fun giveNotificationAccess() =
+        shadowOf(app.getSystemService(NotificationManager::class.java))
+            .setNotificationListenerAccessGranted(ComponentName(app, NotificationService::class.java), true)
+
     private fun inEntry(permission: SystemPermission, text: String) =
         hasText(text) and hasAnyAncestor(hasTestTag(permissionTag(permission)))
 
@@ -95,6 +100,11 @@ class DiagnosticsTest {
             assertEquals(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, battery.action)
             assertEquals("package:${app.packageName}", battery.dataString)
             assertEquals(Settings.ACTION_HOME_SETTINGS, clickAndGetIntent(SystemPermission.HomeScreen, "Abrir ajuste").action)
+            compose.onNode(inEntry(SystemPermission.Notifications, "Abrir ajuste")).performScrollTo()
+            assertEquals(
+                Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS,
+                clickAndGetIntent(SystemPermission.Notifications, "Abrir ajuste").action,
+            )
         }
     }
 
@@ -113,8 +123,10 @@ class DiagnosticsTest {
         enableAccessibility(true)
         excludeFromBatteryOptimizations(true)
         becomeHomeScreen()
+        giveNotificationAccess()
         val service = Robolectric.setupService(ControlService::class.java)
         service.onServiceConnected()
+        Robolectric.setupService(NotificationService::class.java).onListenerConnected()
 
         diagnostics {
             SystemPermission.entries.forEach { waitForState(it, "Activo") }
@@ -208,6 +220,19 @@ class DiagnosticsTest {
             Robolectric.setupService(ControlService::class.java).onServiceConnected()
 
             waitForState(SystemPermission.Accessibility, "Activo")
+        }
+    }
+
+    @Test
+    fun theNotificationListenerConnectingWithTheScreenInFrontMakesItsAccessActive() {
+        giveNotificationAccess()
+
+        diagnostics {
+            waitForState(SystemPermission.Notifications, "Otorgado, sin conectar")
+
+            Robolectric.setupService(NotificationService::class.java).onListenerConnected()
+
+            waitForState(SystemPermission.Notifications, "Activo")
         }
     }
 

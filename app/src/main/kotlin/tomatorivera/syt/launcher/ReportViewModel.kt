@@ -25,6 +25,7 @@ import tomatorivera.syt.launcher.diagnostics.ReportData
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
 import tomatorivera.syt.launcher.diagnostics.buildReport
 import tomatorivera.syt.launcher.diagnostics.summarize
+import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.PendingChange
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
@@ -99,6 +100,7 @@ class ReportViewModel(
                         undoableChangeCount = undoable,
                         reasonPromptCount = restrictions.reasonPrompts.size,
                         minReasonLength = restrictions.minReasonLength,
+                        notificationLevels = restrictions.notificationLevels.values.groupingBy { it }.eachCount(),
                         essentialPackages = essentials.filterIsInstance<Target.App>().map { it.packageName }.toSet(),
                         lastCrash = log.readLastCrash(),
                         logLines = if (full) log.readAllLines() else log.readLastLines(REPORT_LINES),

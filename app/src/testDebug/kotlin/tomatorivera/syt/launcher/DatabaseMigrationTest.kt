@@ -151,6 +151,35 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migratingFrom8To9KeepsTheRowsAndAddsTheNotificationLevels() {
+        helper.createDatabase(DATABASE, 8).use { db ->
+            db.execSQL("INSERT INTO rules (id, name, type, isActive) VALUES (1, 'Night', 'block_during', 1)")
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 9, true).use { db ->
+            db.query("SELECT * FROM rules").use { assertEquals(1, it.count) }
+            db.execSQL("INSERT INTO notification_levels (packageName, level) VALUES ('com.instagram.android', 'filtered')")
+            db.query("SELECT * FROM notification_levels").use { assertEquals(1, it.count) }
+        }
+    }
+
+    @Test
+    fun migratingFrom9To10KeepsTheRowsAndAddsTheFilteredNotifications() {
+        helper.createDatabase(DATABASE, 9).use { db ->
+            db.execSQL("INSERT INTO notification_levels (packageName, level) VALUES ('com.instagram.android', 'filtered')")
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 10, true).use { db ->
+            db.query("SELECT * FROM notification_levels").use { assertEquals(1, it.count) }
+            db.execSQL(
+                "INSERT INTO filtered_notifications (`key`, packageName, title, text, postedAt) " +
+                    "VALUES ('k', 'com.instagram.android', 'Title', 'Text', 0)",
+            )
+            db.query("SELECT * FROM filtered_notifications").use { assertEquals(1, it.count) }
+        }
+    }
+
     private companion object {
         const val DATABASE = "migration-test"
     }

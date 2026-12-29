@@ -56,6 +56,15 @@ enum class SystemPermission(
             if (isHomeScreen(context)) PermissionState.Active else PermissionState.Missing
 
         override fun settingsIntent(context: Context) = Intent(Settings.ACTION_HOME_SETTINGS)
+    },
+    Notifications(R.string.permission_notifications, R.string.permission_notifications_purpose, isRestrictedSetting = true) {
+        override fun state(context: Context) = when {
+            !isNotificationAccessGranted(context) -> PermissionState.Missing
+            !context.sytApplication.isNotificationListenerConnected -> PermissionState.NotRunning
+            else -> PermissionState.Active
+        }
+
+        override fun settingsIntent(context: Context) = notificationAccessSettings(context)
     };
 
     abstract fun state(context: Context): PermissionState

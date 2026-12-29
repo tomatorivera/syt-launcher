@@ -48,12 +48,20 @@ import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
 import tomatorivera.syt.launcher.rules.ManualBlock
 import tomatorivera.syt.launcher.rules.Rule
+import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.Target
 
 class SettingsActivity : ComponentActivity() {
     // Read again each time Settings comes back to the foreground.
     private var notices by mutableStateOf(emptyList<Notice>())
     private var homeScreen by mutableStateOf(false)
+
+    // Empty until they are read, off the main thread.
+    private var levels = emptyMap<Target.App, NotificationLevel>()
+
+    private val notificationLevelsViewModel: NotificationLevelsViewModel by viewModels {
+        viewModelFactory { initializer { sytApplication.notificationLevelsViewModel() } }
+    }
 
     private val rulesViewModel: RulesViewModel by viewModels {
         viewModelFactory {
@@ -120,6 +128,7 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        readNoticesAsLevelsChange()
         offerPermissionWizard()
         setContent {
             SytTheme {
@@ -133,6 +142,7 @@ class SettingsActivity : ComponentActivity() {
                     onPickReasonTargets = { reasonTargetsPicker.launch(AppPickerActivity.intent(this, it)) },
                     favoritesViewModel,
                     wallpaperViewModel,
+                    notificationLevelsViewModel,
                     onOpenCrashReport = ::openCrashReport,
                     onEditRule = ::editRule,
                     onEditManualBlock = ::editManualBlock,
@@ -151,9 +161,18 @@ class SettingsActivity : ComponentActivity() {
         if (missingPermissions(this).isNotEmpty()) startActivity(Intent(this, PermissionWizardActivity::class.java))
     }
 
+    private fun readNoticesAsLevelsChange() {
+        lifecycleScope.launch {
+            sytApplication.notificationRepository.levels.collect {
+                levels = it
+                notices = pendingNotices(this@SettingsActivity, DiagnosticLog.current, it)
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
-        notices = pendingNotices(this, DiagnosticLog.current)
+        notices = pendingNotices(this, DiagnosticLog.current, levels)
         homeScreen = isHomeScreen(this)
         applyDueChanges()
     }
@@ -186,6 +205,7 @@ private fun SettingsScreen(
     onPickReasonTargets: (Set<Target>) -> Unit,
     favoritesViewModel: FavoritesViewModel,
     wallpaperViewModel: WallpaperViewModel,
+    notificationLevelsViewModel: NotificationLevelsViewModel,
     onOpenCrashReport: () -> Unit,
     onEditRule: (Long) -> Unit,
     onEditManualBlock: (Long) -> Unit,
@@ -201,6 +221,8 @@ private fun SettingsScreen(
                 when (notice) {
                     Notice.ControlServiceOff ->
                         ControlServiceNotice(onOpenAppInfo) { onOpenPermission(SystemPermission.Accessibility) }
+                    Notice.NotificationAccessOff ->
+                        NotificationAccessNotice { onOpenPermission(SystemPermission.Notifications) }
                     Notice.BatteryOptimized -> BatteryOptimizationNotice { onOpenPermission(SystemPermission.Battery) }
                     Notice.Crash -> Text(
                         text = stringResource(R.string.settings_crash_notice),
@@ -225,6 +247,7 @@ private fun SettingsScreen(
             RulesSection(rulesViewModel, onEditRule)
             ManualBlocksSection(manualBlocksViewModel, changesViewModel, onEditManualBlock)
             ReasonPromptsSection(reasonPromptsViewModel, onPickReasonTargets)
+            NotificationsSection(notificationLevelsViewModel)
             HistorySection()
             DiagnosticsSection()
         }

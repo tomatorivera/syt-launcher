@@ -1,6 +1,7 @@
 package tomatorivera.syt.launcher.diagnostics
 
 import java.time.LocalDateTime
+import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.RuleType
 
@@ -41,6 +42,8 @@ data class ReportData(
     /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
     val nextReevaluation: LocalDateTime?,
     val rules: RulesSummary,
+    /** How many apps have each level other than Normal; never which. */
+    val notificationLevels: Map<NotificationLevel, Int>,
     /** The packages that can never be blocked, as detected now. They are apps, not targets of the user's rules. */
     val essentialPackages: Set<String>,
     /** How many different web domains the rules and manual blocks target; never which. */
@@ -96,6 +99,8 @@ fun buildReport(data: ReportData): String {
         appendLine("Cambios que se pueden deshacer: ${data.undoableChangeCount}")
         appendLine("Objetivos con pedido de razón: ${data.reasonPromptCount}")
         appendLine("Mínimo de caracteres de la razón: ${data.minReasonLength}")
+        appendLine("Apps con notificaciones filtradas: ${data.notificationLevels[NotificationLevel.Filtered] ?: 0}")
+        appendLine("Apps con notificaciones ignoradas: ${data.notificationLevels[NotificationLevel.Ignored] ?: 0}")
         appendLine("Sitios como objetivo: ${data.domainTargets}")
         appendLine("Barra de direcciones de Chrome: ${chromeBarText(data.chromeAddressBarRead)}")
         appendLine("Apps esenciales: ${data.essentialPackages.sorted().joinToString().ifEmpty { "ninguna" }}")

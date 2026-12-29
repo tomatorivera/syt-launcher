@@ -3,12 +3,14 @@ package tomatorivera.syt.launcher
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
+import tomatorivera.syt.launcher.data.storedName
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.BlockDuringRule
 import tomatorivera.syt.launcher.rules.DoNotDisturbRule
 import tomatorivera.syt.launcher.rules.DomainParse
+import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
 import tomatorivera.syt.launcher.rules.Target
@@ -97,4 +99,12 @@ fun parseTestManualBlock(spec: String): TestManualBlock? {
     val targets = parseTestTargets(parts[0]) ?: return null
     val minutes = parts[1].trim().toLongOrNull() ?: return null
     return TestManualBlock(targets, minutes)
+}
+
+/** An app and its notification level, written `package;normal|filtered|ignored`; null when it can't be read. */
+fun parseTestNotificationLevel(spec: String): Pair<Target.App, NotificationLevel>? {
+    val parts = spec.split(";").map { it.trim() }
+    if (parts.size != 2 || parts[0].isEmpty()) return null
+    val level = NotificationLevel.entries.firstOrNull { it.storedName == parts[1] } ?: return null
+    return Target.App(parts[0]) to level
 }
