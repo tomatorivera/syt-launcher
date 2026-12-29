@@ -147,6 +147,12 @@
     <string name="block_releases_dnd_date">Se libera al desactivar No molestar y no antes del %1$s a las %2$s</string>
     <string name="block_no_release">No se libera en la próxima semana</string>
     <string name="block_home">Volver al inicio</string>
+    <!-- What the block screen shows next to its icons; the sentences above are what is read out. -->
+    <string name="block_no_release_shown">No en la próxima semana</string>
+    <string name="block_releases_dnd_shown">Al desactivar No molestar</string>
+    <string name="block_moment_tomorrow">mañana %1$s</string>
+    <string name="block_moment_date">%1$s %2$s</string>
+    <string name="block_moment_after_dnd">No molestar, desde %1$s</string>
     <string name="reason_title">¿Para qué entrás a %1$s?</string>
     <string name="reason_label">Tu razón</string>
     <string name="reason_counter">%1$d/%2$d</string>

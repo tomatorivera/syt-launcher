@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -153,6 +154,17 @@ class BlockScreenTest {
             assertEquals(1, log.split("Block screen shown for com.instagram.android").size - 1)
         }
     }
+
+    @Test
+    fun theReleaseTimeFollowsThe12HourSetting() {
+        Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "12")
+
+        ActivityScenario.launch<BlockScreenActivity>(intent(LocalDateTime.of(2026, 12, 15, 17, 0))).use {
+            compose.onNodeWithContentDescription("Se libera a las 5:00", substring = true).assertIsDisplayed()
+            compose.onNodeWithContentDescription("PM", substring = true, ignoreCase = true).assertIsDisplayed()
+        }
+    }
+
 
     private fun assertHomeStarted() {
         val home = shadowOf(app).nextStartedActivity
