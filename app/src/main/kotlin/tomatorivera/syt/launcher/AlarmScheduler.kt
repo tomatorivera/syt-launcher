@@ -7,6 +7,10 @@ import android.content.Intent
 import android.database.sqlite.SQLiteException
 import java.time.Clock
 import java.time.LocalDateTime
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
@@ -44,6 +48,14 @@ class AlarmScheduler(
     /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
     fun nextReevaluation(restrictions: Restrictions): LocalDateTime? = nextChange(restrictions, LocalDateTime.now(clock))
 
+    private val reschedules = MutableStateFlow(0)
+
+    /**
+     * Emits when collected and each time the alarm is set again (the rules or the manual blocks changed, it fired, the
+     * time changed): whoever shows what is blocked evaluates again then, without polling.
+     */
+    val reevaluations: Flow<Unit> = reschedules.map {}
+
     // Reading what is stored and setting the alarm happen together, so a slow call can't overwrite a newer alarm.
     private val lock = Mutex()
 
@@ -57,6 +69,7 @@ class AlarmScheduler(
         } catch (e: SQLiteException) {
             log.error(LogComponent.Database, "Could not read the rules to set the alarm because ${reason.text}", e)
         }
+        reschedules.update { it + 1 }
     }
 
     private fun schedule(restrictions: Restrictions, reason: RescheduleReason) {

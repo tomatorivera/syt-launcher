@@ -28,15 +28,19 @@ class TestSytApplication : SytApplication() {
     private fun descendants(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
         (0 until node.childCount).mapNotNull(node::getChild).flatMap { listOf(it) + descendants(it) }
 
-    override val installedApps: InstalledApps = InstalledApps { FAKE_APPS }
+    /** What is installed; the tests of the launcher change it, and announce it with the package broadcast. */
+    @Volatile
+    var apps: List<InstalledApp> = FAKE_APPS
+
+    override val installedApps: InstalledApps = InstalledApps { apps }
 
     companion object {
         val FAKE_APPS = listOf(
-            InstalledApp("com.twitter.android", "X"),
-            InstalledApp("tomatorivera.syt.launcher", "syt"),
-            InstalledApp("tomatorivera.syt.launcher.dev", "syt dev"),
-            InstalledApp("com.instagram.android", "Instagram"),
-            InstalledApp("com.android.chrome", "chrome"),
+            InstalledApp("com.twitter.android", "X", "com.twitter.android.Main"),
+            InstalledApp("tomatorivera.syt.launcher", "syt", "tomatorivera.syt.launcher.Main"),
+            InstalledApp("tomatorivera.syt.launcher.dev", "syt dev", "tomatorivera.syt.launcher.dev.Main"),
+            InstalledApp("com.instagram.android", "Instagram", "com.instagram.android.Main"),
+            InstalledApp("com.android.chrome", "chrome", "com.android.chrome.Main"),
         )
     }
 }

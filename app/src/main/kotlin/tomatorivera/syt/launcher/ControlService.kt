@@ -48,7 +48,8 @@ class ControlService : AccessibilityService() {
     private var restrictions = Restrictions(emptyList())
 
     // The app whose block screen is up. While it is, more events from the same app are the same attempt (an app can
-    // emit several window events per launch). Any other window, a foreign package or the system UI, ends it.
+    // emit several window events per launch). Any other window (a foreign package, the system UI or another screen of
+    // syt, like the launcher) ends it.
     // Events arrive on the main thread, the only one that touches this and the cache below.
     private var blockedPackage: String? = null
 
@@ -208,7 +209,10 @@ class ControlService : AccessibilityService() {
         val isScreen = className != null && isActivity(ComponentName(packageName, className))
         if (!isScreen && promptedTarget != null) return
         setForeground(null)
-        if (isScreen) leaveTargets()
+        if (!isScreen) return
+        // The block screen keeps its attempt going, as the covered app can still emit events after it shows up.
+        if (className != BlockScreenActivity::class.java.name) blockedPackage = null
+        leaveTargets()
     }
 
     /** The user is no longer in any target, so the time out of them starts counting. */

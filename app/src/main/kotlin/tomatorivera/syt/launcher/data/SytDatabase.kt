@@ -20,9 +20,15 @@ import androidx.room.RoomDatabase
         ReasonPromptEntity::class,
         ReasonEntity::class,
         ReasonSettingsEntity::class,
+        FavoriteEntity::class,
     ],
-    version = 5,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 4, to = 5)],
+    version = 6,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
+    ],
     exportSchema = true,
 )
 abstract class SytDatabase : RoomDatabase() {
@@ -33,6 +39,8 @@ abstract class SytDatabase : RoomDatabase() {
     abstract fun blockedAttemptDao(): BlockedAttemptDao
 
     abstract fun reasonDao(): ReasonDao
+
+    abstract fun favoriteDao(): FavoriteDao
 
     companion object {
         fun open(context: Context): SytDatabase =

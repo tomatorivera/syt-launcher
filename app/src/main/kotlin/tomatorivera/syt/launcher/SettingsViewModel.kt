@@ -36,6 +36,7 @@ class SettingsViewModel(
     private val essentialApps: EssentialApps,
     private val isControlServiceEnabled: () -> Boolean,
     private val isIgnoringBatteryOptimizations: () -> Boolean,
+    private val isHomeScreen: () -> Boolean,
     private val doNotDisturbActive: () -> Boolean,
     private val chromeAddressBarRead: () -> Boolean?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -48,9 +49,13 @@ class SettingsViewModel(
     var ignoringBatteryOptimizations by mutableStateOf(isIgnoringBatteryOptimizations())
         private set
 
+    var homeScreen by mutableStateOf(isHomeScreen())
+        private set
+
     fun refreshPlatformState() {
         controlServiceEnabled = isControlServiceEnabled()
         ignoringBatteryOptimizations = isIgnoringBatteryOptimizations()
+        homeScreen = isHomeScreen()
     }
 
     var verbose by mutableStateOf(log.isVerbose)

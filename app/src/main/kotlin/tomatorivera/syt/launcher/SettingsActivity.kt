@@ -77,6 +77,7 @@ class SettingsActivity : ComponentActivity() {
                     essentialApps = sytApplication.essentialApps,
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                     isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
+                    isHomeScreen = { isHomeScreen(this@SettingsActivity) },
                     doNotDisturbActive = { sytApplication.doNotDisturb.read() },
                     chromeAddressBarRead = { sytApplication.chromeAddressBar.lastReadWorked },
                 )
@@ -93,6 +94,12 @@ class SettingsActivity : ComponentActivity() {
     private val manualBlocksViewModel: ManualBlocksViewModel by viewModels {
         viewModelFactory {
             initializer { ManualBlocksViewModel(sytApplication.manualBlockRepository, sytApplication.installedApps, sytApplication.clock) }
+        }
+    }
+
+    private val favoritesViewModel: FavoritesViewModel by viewModels {
+        viewModelFactory {
+            initializer { FavoritesViewModel(sytApplication.favoriteRepository, sytApplication.appListCache.apps) }
         }
     }
 
@@ -124,6 +131,7 @@ class SettingsActivity : ComponentActivity() {
                     manualBlocksViewModel,
                     reasonPromptsViewModel,
                     onPickReasonTargets = { reasonTargetsPicker.launch(AppPickerActivity.intent(this, it)) },
+                    favoritesViewModel,
                     onCopy = ::copyReport,
                     onShare = viewModel::shareReport,
                     onEditRule = ::editRule,
@@ -131,6 +139,7 @@ class SettingsActivity : ComponentActivity() {
                     onOpenAppInfo = ::openAppInfo,
                     onOpenAccessibility = ::openAccessibilitySettings,
                     onRequestBatteryExclusion = ::requestBatteryExclusion,
+                    onChooseHomeScreen = ::openHomeSettings,
                 )
             }
         }
@@ -153,6 +162,8 @@ class SettingsActivity : ComponentActivity() {
         openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
     private fun openAccessibilitySettings() = openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+
+    private fun openHomeSettings() = openSettings(Intent(Settings.ACTION_HOME_SETTINGS))
 
     private fun requestBatteryExclusion() =
         openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null)))
@@ -212,6 +223,7 @@ private fun SettingsScreen(
     manualBlocksViewModel: ManualBlocksViewModel,
     reasonPromptsViewModel: ReasonPromptsViewModel,
     onPickReasonTargets: (Set<Target>) -> Unit,
+    favoritesViewModel: FavoritesViewModel,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     onEditRule: (Long) -> Unit,
@@ -219,6 +231,7 @@ private fun SettingsScreen(
     onOpenAppInfo: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onRequestBatteryExclusion: () -> Unit,
+    onChooseHomeScreen: () -> Unit,
 ) {
     var confirmingClear by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -247,6 +260,8 @@ private fun SettingsScreen(
                 text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            HomeScreenSection(viewModel.homeScreen, onChooseHomeScreen)
+            FavoritesSection(favoritesViewModel)
             RulesSection(rulesViewModel, onEditRule)
             ManualBlocksSection(manualBlocksViewModel, onEditManualBlock)
             ReasonPromptsSection(reasonPromptsViewModel, onPickReasonTargets)
