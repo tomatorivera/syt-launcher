@@ -1,8 +1,6 @@
 package tomatorivera.syt.launcher
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -33,17 +31,20 @@ class InitialChoiceViewModel(
     private val changes: ConfigChanges,
     ownPackage: String,
     suggestions: () -> Set<Target.App>,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
-    /** The apps marked; it starts with the suggested ones. */
-    var selected by mutableStateOf(emptySet<Target.App>())
-        private set
+    /**
+     * The package names of the apps marked; it starts with the suggested ones. Saved, so what is marked stays if the
+     * process is closed, and `null` until there is something to mark.
+     */
+    val selected: StateFlow<ArrayList<String>?> = savedState.getStateFlow(SELECTED, null)
 
     private val suggested = MutableStateFlow<Set<Target.App>?>(null)
 
     init {
         viewModelScope.launch {
             val found = withContext(Dispatchers.IO) { suggestions() }
-            selected = found
+            if (selected.value == null) mark(found.map { it.packageName })
             suggested.value = found
         }
     }
@@ -63,15 +64,21 @@ class InitialChoiceViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     fun toggle(app: Target.App) {
-        selected = if (app in selected) selected - app else selected + app
+        val marked = selected.value.orEmpty()
+        mark(if (app.packageName in marked) marked - app.packageName else marked + app.packageName)
+    }
+
+    private fun mark(packageNames: List<String>) {
+        savedState[SELECTED] = ArrayList(packageNames)
     }
 
     fun confirm() {
-        val notifying = selected
+        val notifying = selected.value.orEmpty().mapTo(mutableSetOf()) { Target.App(it) }
         viewModelScope.launch { changes.confirmInitialNotificationChoice(notifying) }
     }
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+        const val SELECTED = "selected"
     }
 }

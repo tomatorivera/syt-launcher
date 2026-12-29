@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import tomatorivera.syt.launcher.rules.NotificationLevel
@@ -46,6 +47,7 @@ class InitialChoiceActivity : ComponentActivity() {
                     app.configChanges,
                     app.packageName,
                     suggestions = { app.suggestedNotifyingApps(app.essentialApps) },
+                    savedState = createSavedStateHandle(),
                 )
             }
         }
@@ -85,7 +87,8 @@ private fun InitialChoiceScreen(viewModel: InitialChoiceViewModel, onMade: () ->
 @Composable
 private fun ChoiceRow(app: ChoiceApp, viewModel: InitialChoiceViewModel) {
     val kept = app.kept
-    val checked = if (kept == null) app.app in viewModel.selected else kept == NotificationLevel.Normal
+    val selected by viewModel.selected.collectAsState()
+    val checked = if (kept == null) app.app.packageName in selected.orEmpty() else kept == NotificationLevel.Normal
     Row(
         modifier = Modifier.fillMaxWidth().toggleable(
             value = checked,
