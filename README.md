@@ -196,4 +196,4 @@ La clave de firma está fuera del repo, en `~/.local/share/syt-launcher/`, y en 
 
 ## Flujo de trabajo
 
-El proyecto lo hacen una persona y varios agentes de IA. [Cómo trabajamos](docs/workflow.md) lo explica, [las pruebas manuales](docs/pruebas-manuales.md) muestran qué se probó en el celular, y las reglas que siguen los agentes están en [docs/agents/workflow.md](docs/agents/workflow.md).
+Ver [docs/agents/workflow.md](docs/agents/workflow.md).
