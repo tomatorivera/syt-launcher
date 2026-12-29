@@ -16,6 +16,7 @@
                 <action android:name="tomatorivera.syt.launcher.CLEAR_REASON_PROMPTS" />
                 <action android:name="tomatorivera.syt.launcher.SET_MIN_REASON_LENGTH" />
                 <action android:name="tomatorivera.syt.launcher.SET_NOTIFICATION_LEVEL" />
+                <action android:name="tomatorivera.syt.launcher.AGE_NOTIFICATIONS" />
             </intent-filter>
         </receiver>
     </application>
