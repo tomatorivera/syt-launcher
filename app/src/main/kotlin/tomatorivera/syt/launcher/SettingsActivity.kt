@@ -8,6 +8,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,7 +33,7 @@ class SettingsActivity : ComponentActivity() {
     // Read again each time Settings comes back to the foreground.
     private var notices by mutableStateOf(emptyList<Notice>())
     private var homeScreen by mutableStateOf(false)
-    private var missingPermissionCount by mutableStateOf(0)
+    private var missingPermissionCount by mutableIntStateOf(0)
 
     // Empty until they are read, off the main thread.
     private var levels = NotificationLevels()
