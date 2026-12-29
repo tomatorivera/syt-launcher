@@ -223,7 +223,6 @@
     <string name="settings_notification_access_hint">Como la app no viene de la Play Store, puede que primero tengas que permitir la "configuración restringida" desde la info de la app (menú de tres puntos).</string>
     <string name="settings_notification_access_give">Dar acceso</string>
     <string name="history_title">Historial</string>
-    <string name="settings_open_history">Ver historial</string>
     <string name="history_previous_week">Anterior</string>
     <string name="history_next_week">Siguiente</string>
     <string name="history_week">%1$s – %2$s</string>
@@ -246,7 +245,6 @@
     <string name="permission_active">Activo</string>
     <string name="permission_open_setting">Abrir ajuste</string>
 
-    <string name="settings_open_diagnostics">Abrir diagnóstico</string>
     <string name="diagnostics_permissions">Permisos y servicios</string>
     <string name="diagnostics_rules">Reglas activas ahora</string>
     <string name="diagnostics_rules_empty">Ninguna regla está bloqueando ahora.</string>
@@ -329,4 +327,5 @@
     <string name="settings_notifications_choice_pending">Falta elegir</string>
     <string name="settings_notifications_retention_row">Borrar filtradas</string>
     <string name="wizard_progress">Paso %1$d de %2$d</string>
+    <string name="settings_diagnostics_missing">Falta %1$d</string>
 </resources>

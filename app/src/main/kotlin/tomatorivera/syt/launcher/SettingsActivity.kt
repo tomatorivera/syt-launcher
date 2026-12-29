@@ -33,7 +33,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.launch
@@ -54,6 +56,7 @@ class SettingsActivity : ComponentActivity() {
     // Read again each time Settings comes back to the foreground.
     private var notices by mutableStateOf(emptyList<Notice>())
     private var homeScreen by mutableStateOf(false)
+    private var missingPermissionCount by mutableStateOf(0)
 
     // Empty until they are read, off the main thread.
     private var levels = NotificationLevels()
@@ -101,22 +104,30 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    // For how many blocked attempts this week has.
+    private val historyViewModel: HistoryViewModel by viewModels {
+        viewModelFactory { initializer { sytApplication.historyViewModel() } }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         readNoticesAsLevelsChange()
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { historyViewModel.observe() } }
         offerPermissionWizard()
         setContent {
             SytTheme {
                 SettingsScreen(
                     notices,
                     homeScreen,
+                    missingPermissionCount,
                     rulesViewModel,
                     changesViewModel,
                     manualBlocksViewModel,
                     reasonPromptsViewModel,
                     favoritesViewModel,
                     notificationLevelsViewModel,
+                    historyViewModel,
                     onOpenCrashReport = ::openCrashReport,
                     onOpenAppInfo = { openSystemSettings(appInfoIntent(this)) },
                     onOpenPermission = { openSystemSettings(it.settingsIntent(this)) },
@@ -146,6 +157,7 @@ class SettingsActivity : ComponentActivity() {
         super.onResume()
         notices = pendingNotices(this, DiagnosticLog.current, levels)
         homeScreen = isHomeScreen(this)
+        missingPermissionCount = missingPermissions(this).size
         applyDueChanges()
     }
 
@@ -268,15 +280,36 @@ private fun RetentionRow(viewModel: NotificationLevelsViewModel) {
 }
 
 @Composable
+private fun HistoryRow(viewModel: HistoryViewModel) {
+    val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
+    val attempts = state?.history?.attempts?.sumOf { it.count }
+    SettingsRow(R.drawable.ic_history, stringResource(R.string.history_title), attempts?.toString()) {
+        context.startActivity(Intent(context, HistoryActivity::class.java))
+    }
+}
+
+@Composable
+private fun DiagnosticsRow(missing: Int) {
+    val context = LocalContext.current
+    val state = if (missing > 0) stringResource(R.string.settings_diagnostics_missing, missing) else null
+    SettingsRow(R.drawable.ic_activity, stringResource(R.string.settings_diagnostics), state) {
+        context.startActivity(Intent(context, DiagnosticsActivity::class.java))
+    }
+}
+
+@Composable
 private fun SettingsScreen(
     notices: List<Notice>,
     homeScreen: Boolean,
+    missingPermissions: Int,
     rulesViewModel: RulesViewModel,
     changesViewModel: ChangesViewModel,
     manualBlocksViewModel: ManualBlocksViewModel,
     reasonPromptsViewModel: ReasonPromptsViewModel,
     favoritesViewModel: FavoritesViewModel,
     notificationLevelsViewModel: NotificationLevelsViewModel,
+    historyViewModel: HistoryViewModel,
     onOpenCrashReport: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onOpenPermission: (SystemPermission) -> Unit,
@@ -318,8 +351,8 @@ private fun SettingsScreen(
             HomeScreenRow(homeScreen) { onOpenPermission(SystemPermission.HomeScreen) }
             NotificationLevelsRow(notificationLevelsViewModel)
             RetentionRow(notificationLevelsViewModel)
-            HistorySection()
-            DiagnosticsSection()
+            HistoryRow(historyViewModel)
+            DiagnosticsRow(missingPermissions)
         }
     }
 }

@@ -81,3 +81,12 @@ class HistoryViewModel(
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+/** What [HistoryViewModel] is made of, for the screens that use it. */
+fun SytApplication.historyViewModel() = HistoryViewModel(
+    reasons = reasonRepository,
+    attempts = blockedAttempts,
+    apps = appListCache.apps,
+    clock = clock,
+    minuteTicks = minuteTicks(),
+)

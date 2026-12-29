@@ -248,8 +248,8 @@ class DiagnosticsTest {
     @Test
     fun settingsOpensDiagnostics() {
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
-            waitFor("Abrir diagnóstico")
-            compose.onNodeWithText("Abrir diagnóstico").performScrollTo().performClick()
+            waitFor("Diagnóstico")
+            compose.onNodeWithText("Diagnóstico").performScrollTo().performClick()
             compose.waitForIdle()
 
             var intent: Intent? = null

@@ -45,6 +45,8 @@ data class WeekHistory(
     val filter: Target?,
     val reasons: List<Reason>,
     val attempts: List<DayBlockedAttempts>,
+    /** The attempts of the whole week for each target, to compare them: the [filter] doesn't apply. */
+    val attemptsByTarget: Map<Target, Int>,
 )
 
 /**
@@ -66,5 +68,6 @@ fun weekHistory(week: Week, reasons: List<Reason>, attempts: List<BlockedAttempt
         filter = filter,
         reasons = weekReasons.filter { filter == null || it.target == filter }.sortedByDescending { it.at },
         attempts = days.map { DayBlockedAttempts(it, counts[it] ?: 0) },
+        attemptsByTarget = weekAttempts.groupingBy { it.target }.eachCount(),
     )
 }

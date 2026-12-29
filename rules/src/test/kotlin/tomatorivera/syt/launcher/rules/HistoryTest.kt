@@ -56,6 +56,20 @@ class HistoryTest {
     }
 
     @Test
+    fun `attempts are also counted by target over the week, whatever the filter`() {
+        val attempts = listOf(
+            BlockedAttemptTime(instagram, at(14)),
+            BlockedAttemptTime(instagram, at(16)),
+            BlockedAttemptTime(youtube, at(16)),
+            BlockedAttemptTime(youtube, at(13)),
+        )
+
+        val history = weekHistory(week, emptyList(), attempts, filter = youtube)
+
+        assertEquals(mapOf<Target, Int>(instagram to 2, youtube to 1), history.attemptsByTarget)
+    }
+
+    @Test
     fun `a day with a time change counts as one day`() {
         // In Santiago the clocks jump from 00:00 to 01:00 on Sunday 2026-09-06, a day of 23 hours.
         val santiago = ZoneId.of("America/Santiago")
