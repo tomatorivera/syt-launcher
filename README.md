@@ -107,6 +107,12 @@ Borrar todas las reglas:
 adb shell am broadcast -a tomatorivera.syt.launcher.CLEAR_RULES -p tomatorivera.syt.launcher.dev
 ```
 
+Pedir el borrado de todas las reglas como lo hace la pantalla: lo que afloja queda pendiente (en la versión de prueba, 1 minuto):
+
+```bash
+adb shell am broadcast -a tomatorivera.syt.launcher.REQUEST_DELETE_RULES -p tomatorivera.syt.launcher.dev
+```
+
 Crear un bloqueo manual. El formato es `objetivo,objetivo;minutos` (los objetivos como en las reglas, por ejemplo `site:youtube.com`): empieza ya y termina dentro de esos minutos (como mucho 1440). Se valida igual que desde la pantalla, así que rechaza las apps esenciales. Instagram, 2 minutos:
 
 ```bash

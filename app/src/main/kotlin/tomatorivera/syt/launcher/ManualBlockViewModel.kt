@@ -17,6 +17,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.ManualBlockRepository
+import tomatorivera.syt.launcher.rules.CreateManualBlock
+import tomatorivera.syt.launcher.rules.ExtendManualBlock
 import tomatorivera.syt.launcher.rules.ManualBlock
 import tomatorivera.syt.launcher.rules.ManualBlockError
 import tomatorivera.syt.launcher.rules.Target
@@ -37,6 +39,8 @@ class ManualBlockViewModel(
     private val installedApps: InstalledApps,
     private val essentialApps: EssentialApps,
     private val clock: Clock,
+    private val changes: ConfigChanges,
+    private val announce: (List<ChangeResult>) -> Unit,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     val isExtension: Boolean get() = blockId != ManualBlock.NEW_ID
@@ -104,11 +108,8 @@ class ManualBlockViewModel(
         }
         if (errors.isNotEmpty()) return
         viewModelScope.launch {
-            if (block == null) {
-                repository.create(targets, now, end)
-            } else {
-                repository.extend(block.id, end)
-            }
+            val request = if (block == null) CreateManualBlock(targets, now, end) else ExtendManualBlock(block.id, end)
+            announce(listOf(changes.submit(request)))
             saved = true
         }
     }

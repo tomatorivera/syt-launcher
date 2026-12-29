@@ -51,6 +51,8 @@ android {
         release {
             signingConfig = releaseSigning
             buildConfigField("String", "LOG_TAG", "\"syt\"")
+            // How long a loosening change waits (RF-52, RF-85).
+            buildConfigField("long", "CHANGE_DELAY_MINUTES", "1440L")
             // Exact commit time, with its time zone offset (%cI is ISO 8601).
             buildConfigField("String", "BUILD_DATE", "\"${headCommitDate("%cI")}\"")
         }
@@ -59,6 +61,7 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             buildConfigField("String", "LOG_TAG", "\"syt-dev\"")
+            buildConfigField("long", "CHANGE_DELAY_MINUTES", "1L")
             // Commit day only, so the test build doesn't change its inputs on every commit of the same day.
             buildConfigField("String", "BUILD_DATE", "\"${headCommitDate("%cs")}\"")
         }

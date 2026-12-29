@@ -47,6 +47,10 @@ data class ReportData(
     val chromeAddressBarRead: Boolean?,
     /** The end of each manual block in progress; nothing about which apps they block. */
     val manualBlockEnds: List<LocalDateTime>,
+    /** When each pending change applies; nothing about what it changes. */
+    val pendingChangeDues: List<LocalDateTime>,
+    /** How many tightening changes are still inside their undo window. */
+    val undoableChangeCount: Int,
     /** How many targets require a reason; never which, nor the reasons. */
     val reasonPromptCount: Int,
     val minReasonLength: Int,
@@ -87,6 +91,8 @@ fun buildReport(data: ReportData): String {
         data.rules.countsByType.toSortedMap().forEach { (type, count) -> appendLine("  ${type.name}: $count") }
         appendLine("Reglas \"No molestar\": ${data.rules.countsByType[RuleType.DoNotDisturb] ?: 0}")
         appendLine("Bloqueos manuales en curso: ${data.manualBlockEnds.size}" + manualBlockEndsText(data.manualBlockEnds))
+        appendLine("Cambios pendientes: ${data.pendingChangeDues.size}" + pendingDuesText(data.pendingChangeDues))
+        appendLine("Cambios que se pueden deshacer: ${data.undoableChangeCount}")
         appendLine("Objetivos con pedido de razón: ${data.reasonPromptCount}")
         appendLine("Mínimo de caracteres de la razón: ${data.minReasonLength}")
         appendLine("Sitios como objetivo: ${data.domainTargets}")
@@ -105,6 +111,9 @@ fun buildReport(data: ReportData): String {
 
 private fun manualBlockEndsText(ends: List<LocalDateTime>): String =
     if (ends.isEmpty()) "" else " (hasta ${ends.sorted().joinToString()})"
+
+private fun pendingDuesText(dues: List<LocalDateTime>): String =
+    if (dues.isEmpty()) "" else " (se aplican ${dues.sorted().joinToString()})"
 
 private fun chromeBarText(read: Boolean?): String =
     when (read) {

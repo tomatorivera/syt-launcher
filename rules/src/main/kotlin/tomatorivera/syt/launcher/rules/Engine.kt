@@ -96,7 +96,7 @@ private fun activeSlotRules(restrictions: Restrictions): List<SlotRule> =
 private fun SlotRule.coversAt(at: LocalDateTime): Boolean = slots.any { it.occurrenceCovering(at) != null }
 
 /** What blocks [target] at [at]: the rules, in their order, then the manual blocks in progress. */
-private fun causesAt(restrictions: Restrictions, target: Target, at: LocalDateTime, doNotDisturb: Boolean): List<BlockCause> {
+internal fun causesAt(restrictions: Restrictions, target: Target, at: LocalDateTime, doNotDisturb: Boolean): List<BlockCause> {
     val rules = restrictions.rules.filter { it.isActive && it.targets.cover(target) }
     val allowOnly = rules.filterIsInstance<AllowOnlyRule>()
     val denying = if (allowOnly.none { it.coversAt(at) }) allowOnly else emptyList()

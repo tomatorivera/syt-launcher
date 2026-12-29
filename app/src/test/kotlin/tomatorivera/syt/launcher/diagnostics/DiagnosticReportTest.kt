@@ -53,6 +53,8 @@ class DiagnosticReportTest {
             domainTargets = domainTargets,
             chromeAddressBarRead = chromeAddressBarRead,
             manualBlockEnds = manualBlockEnds,
+            pendingChangeDues = emptyList(),
+            undoableChangeCount = 0,
             reasonPromptCount = reasonPromptCount,
             minReasonLength = 50,
             lastCrash = lastCrash,

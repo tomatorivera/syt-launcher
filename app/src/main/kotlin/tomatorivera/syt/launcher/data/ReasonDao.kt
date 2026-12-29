@@ -12,6 +12,9 @@ interface ReasonDao {
     @Query("SELECT * FROM reason_prompts ORDER BY kind, value")
     fun observePrompts(): Flow<List<ReasonPromptEntity>>
 
+    @Query("SELECT * FROM reason_prompts ORDER BY kind, value")
+    suspend fun prompts(): List<ReasonPromptEntity>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertPrompts(prompts: List<ReasonPromptEntity>)
 
@@ -23,6 +26,9 @@ interface ReasonDao {
 
     @Query("SELECT minLength FROM reason_settings WHERE id = ${ReasonSettingsEntity.ROW}")
     fun observeMinLength(): Flow<Int?>
+
+    @Query("SELECT minLength FROM reason_settings WHERE id = ${ReasonSettingsEntity.ROW}")
+    suspend fun minLength(): Int?
 
     @Upsert
     suspend fun saveSettings(settings: ReasonSettingsEntity)
