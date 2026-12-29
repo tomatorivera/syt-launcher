@@ -26,6 +26,9 @@
     <!-- Pedir que Android no detenga el servicio de control por la optimización de batería. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Acceso a uso, para las estadísticas del día. Lo da el usuario en los Ajustes de Android. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+
     <!-- Sin permiso de Internet ni copia de seguridad: los datos no salen del celular (ver docs/adr/0004). -->
     <application
         android:name=".SytApplication"

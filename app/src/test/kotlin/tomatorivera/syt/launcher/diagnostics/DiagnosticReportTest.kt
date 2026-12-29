@@ -31,6 +31,7 @@ class DiagnosticReportTest {
         serviceActive: Boolean = false,
         exactAlarms: Boolean = true,
         batteryIgnored: Boolean = true,
+        usageAccess: Boolean = false,
         doNotDisturbActive: Boolean = false,
         nextReevaluation: LocalDateTime? = null,
         rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
@@ -45,6 +46,7 @@ class DiagnosticReportTest {
             controlServiceActive = serviceActive,
             exactAlarmsAllowed = exactAlarms,
             batteryOptimizationIgnored = batteryIgnored,
+            usageAccessGranted = usageAccess,
             doNotDisturbActive = doNotDisturbActive,
             nextReevaluation = nextReevaluation,
             rules = rules,
@@ -57,6 +59,12 @@ class DiagnosticReportTest {
             fullLog = fullLog,
         ),
     )
+
+    @Test
+    fun saysWhetherTheUsageAccessIsGranted() {
+        assertTrue(report(usageAccess = true).contains("Acceso a uso: otorgado"))
+        assertTrue(report().contains("Acceso a uso: no otorgado"))
+    }
 
     @Test
     fun countsTheDomainTargetsWithoutNamingThem() {

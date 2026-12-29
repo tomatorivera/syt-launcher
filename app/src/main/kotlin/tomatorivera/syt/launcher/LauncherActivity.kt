@@ -45,6 +45,7 @@ class LauncherActivity : ComponentActivity() {
                     clock = app.clock,
                     minuteTicks = app.minuteTicks(),
                     is24HourFormat = { DateFormat.is24HourFormat(app) },
+                    readUsage = DayUsageReader(app, app.clock)::read,
                 )
             }
         }
@@ -67,6 +68,7 @@ class LauncherActivity : ComponentActivity() {
                     onOpenApp = ::openApp,
                     onOpenAppInfo = ::openAppInfo,
                     onOpenSettings = ::openSettings,
+                    onOpenUsageAccess = ::openUsageAccess,
                 )
             }
         }
@@ -79,6 +81,22 @@ class LauncherActivity : ComponentActivity() {
         homeRequests++
         logFirstFrame("home button", startedAt)
     }
+
+    // Also after the home button and after closing a dialog that didn't stop the launcher.
+    override fun onResume() {
+        super.onResume()
+        viewModel.refresh()
+    }
+
+    private fun openAndroidSetting(intent: Intent) {
+        try {
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            DiagnosticLog.current.error(LogComponent.Launcher, "Could not open an Android settings screen", e)
+        }
+    }
+
+    private fun openUsageAccess() = openAndroidSetting(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
 
     /** How long it took from [startedAt] to the next frame on screen (RNF-01), in the log in verbose mode. */
     private fun logFirstFrame(how: String, startedAt: Long) {
