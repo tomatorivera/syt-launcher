@@ -42,6 +42,7 @@ class DiagnosticsActivity : ComponentActivity() {
                     doNotDisturbActive = app.doNotDisturb::read,
                     installedApps = app.installedApps,
                     clock = app.clock,
+                    readLog = DiagnosticLog.current::readAllLines,
                 )
             }
         }

@@ -18,6 +18,10 @@ import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.diagnostics.LogEntry
+import tomatorivera.syt.launcher.diagnostics.LogLevel
+import tomatorivera.syt.launcher.diagnostics.latestEntries
+import tomatorivera.syt.launcher.diagnostics.parseLog
 import tomatorivera.syt.launcher.rules.ActiveBlock
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Rule
@@ -36,6 +40,7 @@ class DiagnosticsViewModel(
     private val doNotDisturbActive: () -> Boolean,
     private val installedApps: InstalledApps,
     private val clock: Clock,
+    private val readLog: () -> List<String>,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     var permissions by mutableStateOf(emptyList<PermissionStatus>())
@@ -45,12 +50,47 @@ class DiagnosticsViewModel(
     var current by mutableStateOf<CurrentBlocks?>(null)
         private set
 
+    private var entries = emptyList<LogEntry>()
+
+    /** The filters of the log; null lets every level or component through. */
+    var levelFilter by mutableStateOf<LogLevel?>(null)
+        private set
+
+    var componentFilter by mutableStateOf<LogComponent?>(null)
+        private set
+
+    /** The log as the viewer shows it: filtered, newest first. */
+    var shownEntries by mutableStateOf(emptyList<LogEntry>())
+        private set
+
     private var reading: Job? = null
+    private var filtering: Job? = null
+
+    fun filterByLevel(level: LogLevel?) {
+        levelFilter = level
+        filterLog()
+    }
+
+    fun filterByComponent(component: LogComponent?) {
+        componentFilter = component
+        filterLog()
+    }
+
+    private fun filterLog() {
+        filtering?.cancel()
+        filtering = viewModelScope.launch {
+            val level = levelFilter
+            val component = componentFilter
+            shownEntries = withContext(ioDispatcher) { latestEntries(entries, level, component) }
+        }
+    }
 
     fun refresh() {
         reading?.cancel()
         reading = viewModelScope.launch {
             permissions = withContext(ioDispatcher) { readPermissions() }
+            entries = withContext(ioDispatcher) { parseLog(readLog()) }
+            filterLog()
             try {
                 current = withContext(ioDispatcher) { readCurrentBlocks() }
             } catch (e: SQLiteException) {

@@ -8,11 +8,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -59,7 +62,8 @@ class DiagnosticsReportTest {
 
     private val log get() = DiagnosticLog.current
     private fun generateReport() {
-        compose.onNodeWithText("Generar reporte").performScrollTo().performClick()
+        compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToNode(hasText("Generar reporte"))
+        compose.onNodeWithText("Generar reporte").performClick()
         compose.waitUntil(timeoutMillis = 5_000) {
             onAllNodesWithTextCount("Copiar") > 0
         }
@@ -114,7 +118,8 @@ class DiagnosticsReportTest {
             assertTrue(clipboardText().contains("entry 599\n"))
             assertFalse(clipboardText().contains("entry 0\n"))
 
-            compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).performScrollTo().performClick()
+            compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToNode(hasTestTag(FULL_LOG_TAG))
+            compose.onNodeWithTag(FULL_LOG_TAG).performClick()
             generateReport()
             compose.onNodeWithText("Copiar").performScrollTo().performClick()
         }
@@ -236,7 +241,8 @@ class DiagnosticsReportTest {
     fun aReportTooBigForTheClipboardPointsToShare() {
         repeat(2_000) { log.info(LogComponent.App, "a long line of log ".repeat(5) + it) }
         ActivityScenario.launch(DiagnosticsActivity::class.java).use {
-            compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).performScrollTo().performClick()
+            compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToNode(hasTestTag(FULL_LOG_TAG))
+            compose.onNodeWithTag(FULL_LOG_TAG).performClick()
             generateReport()
             compose.onNodeWithText("Copiar").performScrollTo().performClick()
 

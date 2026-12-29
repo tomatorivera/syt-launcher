@@ -34,13 +34,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import tomatorivera.syt.launcher.rules.BlockCause
 
+/** The test tag of the checkbox of the report with the full log. */
+const val FULL_LOG_TAG = "full_log"
+
 /** The test tag of the list of the Diagnostics screen. */
 const val DIAGNOSTICS_LIST_TAG = "diagnostics_list"
 
 /** The test tag of the entry of [permission]. */
 fun permissionTag(permission: SystemPermission) = "permission_${permission.name}"
 
-// The header, the permissions, the current blocks and the report's controls come before it.
+// The header, the permissions, the current blocks and the report's controls come before it. The log goes after it.
 private const val REPORT_PREVIEW_INDEX = 4
 
 private const val PREVIEW_CHARACTERS = 4000
@@ -74,8 +77,14 @@ fun DiagnosticsScreen(
             item { Section { viewModel.current?.let { Blocks(it) } } }
             item { Section { ReportControls(reportViewModel, onCleared = viewModel::refresh) } }
             if (report != null) {
-                item { Section { ReportPreview(report, onCopy, reportViewModel::shareReport) } }
+                item {
+                    Section {
+                        ReportPreview(report, onCopy, reportViewModel::shareReport)
+                        reportViewModel.message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+                    }
+                }
             }
+            logViewer(viewModel)
         }
     }
 }
@@ -163,7 +172,11 @@ private fun ReportControls(viewModel: ReportViewModel, onCleared: () -> Unit) {
         Switch(checked = viewModel.verbose, onCheckedChange = viewModel::onVerboseChange)
     }
     LabeledRow(stringResource(R.string.settings_full_log)) {
-        Checkbox(checked = viewModel.includeFullLog, onCheckedChange = viewModel::onIncludeFullLogChange)
+        Checkbox(
+            checked = viewModel.includeFullLog,
+            onCheckedChange = viewModel::onIncludeFullLogChange,
+            modifier = Modifier.testTag(FULL_LOG_TAG),
+        )
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Button(onClick = viewModel::generateReport, enabled = !viewModel.generatingReport) {
@@ -174,7 +187,6 @@ private fun ReportControls(viewModel: ReportViewModel, onCleared: () -> Unit) {
         }
         if (viewModel.generatingReport) CircularProgressIndicator()
     }
-    viewModel.message?.let { Text(text = stringResource(it), color = MaterialTheme.colorScheme.error) }
     CrashTestButton()
     if (confirmingClear) {
         AlertDialog(

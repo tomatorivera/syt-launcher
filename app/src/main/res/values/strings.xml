@@ -187,4 +187,9 @@
     <string name="diagnostics_blocks_empty">No hay nada bloqueado ahora.</string>
     <string name="diagnostics_block_cause">Motivo: %1$s</string>
     <string name="diagnostics_report">Reporte y log</string>
+    <string name="diagnostics_log">Últimas entradas del log</string>
+    <string name="diagnostics_log_empty">No hay entradas.</string>
+    <string name="diagnostics_all_levels">Todos los niveles</string>
+    <string name="diagnostics_all_components">Todos los componentes</string>
+    <string name="diagnostics_show_trace">Tocar para ver el detalle</string>
 </resources>
