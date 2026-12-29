@@ -105,7 +105,7 @@ private fun Restrictions.withSaved(saved: Rule): Restrictions? =
         else -> copy(rules = rules.map { if (it.id == saved.id) saved else it })
     }
 
-private fun Rule.withId(newId: Long): Rule =
+internal fun Rule.withId(newId: Long): Rule =
     when (this) {
         is AllowOnlyRule -> copy(id = newId)
         is BlockDuringRule -> copy(id = newId)
