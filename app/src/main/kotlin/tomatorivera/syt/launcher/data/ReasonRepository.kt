@@ -5,10 +5,10 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import tomatorivera.syt.launcher.rules.DEFAULT_MIN_REASON_LENGTH
-import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
 import tomatorivera.syt.launcher.rules.Reason
 import tomatorivera.syt.launcher.rules.ReasonPrompt
 import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.isValidMinReasonLength
 
 /**
  * Stores the reason prompts, their minimum length and the reasons written. Reasons are never deleted. The text of a
@@ -33,7 +33,7 @@ class ReasonRepository(private val dao: ReasonDao) {
     }
 
     suspend fun setMinLength(length: Int) {
-        require(length in MIN_REASON_LENGTH_RANGE) { "Minimum reason length out of range: $length" }
+        require(isValidMinReasonLength(length)) { "Minimum reason length out of range: $length" }
         dao.saveSettings(ReasonSettingsEntity(ReasonSettingsEntity.ROW, length))
     }
 

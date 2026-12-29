@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
-import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
+import tomatorivera.syt.launcher.rules.isValidMinReasonLength
 import tomatorivera.syt.launcher.rules.validate
 import tomatorivera.syt.launcher.rules.validateManualBlock
 
@@ -78,7 +78,7 @@ class TestRulesReceiver : BroadcastReceiver() {
     }
 
     private suspend fun setMinReasonLength(app: SytApplication, length: Int): String {
-        if (length !in MIN_REASON_LENGTH_RANGE) return "invalid minimum length: $length"
+        if (!isValidMinReasonLength(length)) return "invalid minimum length: $length"
         app.reasonRepository.setMinLength(length)
         return "minimum reason length $length"
     }

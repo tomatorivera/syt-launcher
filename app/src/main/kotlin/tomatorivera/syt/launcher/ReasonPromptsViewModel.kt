@@ -18,8 +18,8 @@ import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.ReasonRepository
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
-import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
 import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.isValidMinReasonLength
 
 /** The "Pedido de razón" section of Settings: the marked targets and the minimum length of a reason. */
 class ReasonPromptsViewModel(
@@ -78,7 +78,7 @@ class ReasonPromptsViewModel(
 
     fun saveMinLength() {
         val length = minLengthText.trim().toIntOrNull()
-        if (length == null || length !in MIN_REASON_LENGTH_RANGE) {
+        if (length == null || !isValidMinReasonLength(length)) {
             minLengthRejected = true
             return
         }
