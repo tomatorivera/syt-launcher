@@ -332,7 +332,8 @@ class FilteredNotificationsTest {
     @Test
     fun theRetentionIsChosenInSettings() {
         ActivityScenario.launch(SettingsActivity::class.java).use {
-            compose.onNodeWithText("14 días").performScrollTo().performClick()
+            compose.onNodeWithText("Borrar filtradas").performScrollTo().performClick()
+            compose.onNodeWithText("14 días").performClick()
             compose.waitForIdle()
         }
 

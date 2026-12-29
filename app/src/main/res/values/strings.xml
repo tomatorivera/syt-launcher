@@ -192,13 +192,11 @@
     <string name="settings_notifications_all_normal">Todas las apps están en Normal.</string>
     <string name="settings_notifications_all_filtered">Todas las apps están en Filtrada: ninguna notifica.</string>
     <string name="settings_notifications_initial_choice">Elegir qué apps notifican</string>
-    <string name="choice_title">Qué apps notifican</string>
+    <string name="choice_title">¿Qué apps te notifican?</string>
     <string name="choice_explanation">Las marcadas siguen llegando como siempre. Las demás pasan a Filtrada, igual que las que instales después. Se confirma una sola vez: después, sumar una app tarda 24 h.</string>
     <string name="choice_kept">%1$s (%2$s)</string>
     <string name="choice_confirm">Confirmar</string>
-    <string name="settings_notifications_app">%1$s: %2$s</string>
     <string name="settings_notifications_silence_hint">Silenciá en los ajustes de Android las apps Filtradas o Ignoradas: si no, una notificación puede sonar o verse un instante antes de sacarla.</string>
-    <string name="settings_notifications_choose">Elegir niveles</string>
     <string name="settings_notifications_retention">Borrar las filtradas después de</string>
     <plurals name="settings_notifications_retention_days">
         <item quantity="one">%1$d día</item>
@@ -324,4 +322,11 @@
     <string name="settings_wallpaper_row_system">Del sistema</string>
     <string name="settings_home_screen_active">Activa</string>
     <string name="settings_home_screen_inactive">No activa</string>
+    <string name="notification_legend_normal">Notifica</string>
+    <string name="notification_legend_filtered">Se filtra</string>
+    <string name="notification_legend_ignored">Se ignora</string>
+    <string name="settings_notifications_row">Apps que notifican</string>
+    <string name="settings_notifications_choice_pending">Falta elegir</string>
+    <string name="settings_notifications_retention_row">Borrar filtradas</string>
+    <string name="wizard_progress">Paso %1$d de %2$d</string>
 </resources>

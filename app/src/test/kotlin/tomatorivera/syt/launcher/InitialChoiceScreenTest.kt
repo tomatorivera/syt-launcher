@@ -14,6 +14,8 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -152,9 +154,9 @@ class InitialChoiceScreenTest {
     }
 
     @Test
-    fun settingsOffersItOnlyUntilItIsMade() {
+    fun theLevelsScreenOffersItOnlyUntilItIsMade() {
         val offer = app.getString(R.string.settings_notifications_initial_choice)
-        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+        ActivityScenario.launch(NotificationLevelsActivity::class.java).use { scenario ->
             waitFor(offer)
             compose.onNodeWithText(offer).performScrollTo().performClick()
             compose.waitForIdle()
@@ -164,7 +166,8 @@ class InitialChoiceScreenTest {
 
             runBlocking { app.configChanges.confirmInitialNotificationChoice(setOf(Target.App(CHAT))) }
 
-            waitFor("Instagram: Normal")
+            val notifying = hasContentDescription("Normal para Instagram") and isSelected()
+            compose.waitUntil(WAIT_MS) { compose.onAllNodes(notifying).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(offer).assertDoesNotExist()
         }
     }

@@ -24,8 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -37,6 +38,15 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.Role
+import tomatorivera.syt.launcher.ui.ItemRow
+import tomatorivera.syt.launcher.rules.RETENTION_DAY_OPTIONS
+import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.NotificationLevels
 import tomatorivera.syt.launcher.ui.rememberTimeFormatter
 
@@ -212,6 +222,52 @@ private fun HomeScreenRow(isHomeScreen: Boolean, onChoose: () -> Unit) {
 }
 
 @Composable
+private fun NotificationLevelsRow(viewModel: NotificationLevelsViewModel) {
+    val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
+    val summary = state?.let { current ->
+        if (current.isInitialChoiceMade) {
+            current.apps.count { it.level == NotificationLevel.Normal }.toString()
+        } else {
+            stringResource(R.string.settings_notifications_choice_pending)
+        }
+    }
+    SettingsRow(R.drawable.ic_bell, stringResource(R.string.settings_notifications_row), summary) {
+        context.startActivity(Intent(context, NotificationLevelsActivity::class.java))
+    }
+}
+
+/** How long filtered notifications are kept, chosen right here. */
+@Composable
+private fun RetentionRow(viewModel: NotificationLevelsViewModel) {
+    val retentionDays by viewModel.retentionDays.collectAsState()
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val days = pluralStringResource(R.plurals.settings_notifications_retention_days, retentionDays, retentionDays)
+    SettingsRow(R.drawable.ic_trash_2, stringResource(R.string.settings_notifications_retention_row), days) { choosing = true }
+    if (choosing) {
+        AlertDialog(
+            onDismissRequest = { choosing = false },
+            title = { Text(stringResource(R.string.settings_notifications_retention)) },
+            text = {
+                Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                    RETENTION_DAY_OPTIONS.forEach { option ->
+                        ItemRow(
+                            title = pluralStringResource(R.plurals.settings_notifications_retention_days, option, option),
+                            modifier = Modifier.selectable(selected = option == retentionDays, role = Role.RadioButton) {
+                                choosing = false
+                                viewModel.setRetentionDays(option)
+                            },
+                            minHeight = 48.dp,
+                        ) { RadioButton(selected = option == retentionDays, onClick = null) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.settings_cancel)) } },
+        )
+    }
+}
+
+@Composable
 private fun SettingsScreen(
     notices: List<Notice>,
     homeScreen: Boolean,
@@ -260,7 +316,8 @@ private fun SettingsScreen(
             FavoritesRow(favoritesViewModel)
             WallpaperRow()
             HomeScreenRow(homeScreen) { onOpenPermission(SystemPermission.HomeScreen) }
-            NotificationsSection(notificationLevelsViewModel)
+            NotificationLevelsRow(notificationLevelsViewModel)
+            RetentionRow(notificationLevelsViewModel)
             HistorySection()
             DiagnosticsSection()
         }

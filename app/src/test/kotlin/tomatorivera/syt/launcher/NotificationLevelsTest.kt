@@ -68,7 +68,8 @@ private data class Expected(val level: NotificationLevel = Normal, val undoTo: N
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = TestSytApplication::class)
+@Config(application = TestSytApplication::class, qualifiers = "w400dp-h1600dp")
+// Tall: the list is lazy, and a row moves down it as its level changes.
 class NotificationLevelsTest {
     @get:Rule
     val compose = createEmptyComposeRule()
@@ -179,12 +180,15 @@ class NotificationLevelsTest {
 
         ActivityScenario.launch(SettingsActivity::class.java).use {
             compose.waitUntil(WAIT_MS) {
-                compose.onAllNodes(hasText("Instagram: Ignorada")).fetchSemanticsNodes().isNotEmpty()
-            }
-            compose.onNode(hasText("Instagram: Ignorada")).performScrollTo()
-            compose.waitUntil(WAIT_MS) {
                 compose.onAllNodes(hasText("Pasar las notificaciones de Instagram a Normal")).fetchSemanticsNodes().isNotEmpty()
             }
+        }
+        ActivityScenario.launch(NotificationLevelsActivity::class.java).use {
+            val ignored = hasContentDescription("Ignorada para Instagram")
+            compose.waitUntil(WAIT_MS) {
+                compose.onAllNodes(ignored and isSelected() and isNotEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNode(hasText(app.getString(R.string.settings_rule_pending))).performScrollTo()
         }
         assertEquals(
             true,
