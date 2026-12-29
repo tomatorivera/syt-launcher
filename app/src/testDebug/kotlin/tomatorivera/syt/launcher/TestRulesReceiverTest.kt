@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import android.os.Looper
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import java.time.DayOfWeek
@@ -195,6 +196,49 @@ class TestRulesReceiverTest {
 
         sendBlockCommand(TestRulesReceiver.ACTION_CLEAR_MANUAL_BLOCKS)
         awaitUntil("the manual blocks to be deleted") { storedBlocks().isEmpty() }
+    }
+
+    private fun markedTargets() = runBlocking { app.reasonRepository.prompts.first() }.map { it.target }
+
+    private fun sendReasonCommand(action: String, configure: Intent.() -> Unit, expected: String) {
+        app.sendBroadcast(Intent(action).setPackage(app.packageName).apply(configure))
+        shadowOf(Looper.getMainLooper()).idle()
+        awaitUntil("the command to answer: $expected") { logged("Test command $action: $expected") }
+    }
+
+    @Test
+    fun broadcastsReasonPromptsAndTheMinimumLength() {
+        sendReasonCommand(
+            TestRulesReceiver.ACTION_ADD_REASON_PROMPT,
+            { putExtra(TestRulesReceiver.EXTRA_TARGETS, "com.instagram.android,site:youtube.com") },
+            "reason prompt saved for 2 targets",
+        )
+        assertEquals(listOf(Target.App("com.instagram.android"), Target.Domain("youtube.com")), markedTargets())
+
+        sendReasonCommand(
+            TestRulesReceiver.ACTION_SET_MIN_REASON_LENGTH,
+            { putExtra(TestRulesReceiver.EXTRA_LENGTH, 20) },
+            "minimum reason length 20",
+        )
+        assertEquals(20, runBlocking { app.reasonRepository.minLength.first() })
+
+        sendReasonCommand(TestRulesReceiver.ACTION_CLEAR_REASON_PROMPTS, {}, "reason prompts removed")
+        assertEquals(emptyList<Target>(), markedTargets())
+    }
+
+    @Test
+    fun anEssentialTargetOrAMinimumOutOfRangeIsRejected() {
+        sendReasonCommand(
+            TestRulesReceiver.ACTION_ADD_REASON_PROMPT,
+            { putExtra(TestRulesReceiver.EXTRA_TARGETS, app.packageName) },
+            "invalid reason prompt: essential target",
+        )
+        sendReasonCommand(
+            TestRulesReceiver.ACTION_SET_MIN_REASON_LENGTH,
+            { putExtra(TestRulesReceiver.EXTRA_LENGTH, 5) },
+            "invalid minimum length: 5",
+        )
+        assertEquals(emptyList<Target>(), markedTargets())
     }
 
     private fun logged(text: String) = DiagnosticLog.current.readAll().contains(text)

@@ -1,8 +1,6 @@
 package tomatorivera.syt.launcher
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.ViewTreeObserver
@@ -55,7 +53,7 @@ class BlockScreenActivity : ComponentActivity() {
         val now = sytApplication.clock
         setContent {
             SytTheme {
-                request?.let { BlockScreen(appLabel, it, LocalDateTime.now(now), onHome = ::goHome, onNewTab = ::openNewTab) }
+                request?.let { BlockScreen(appLabel, it, LocalDateTime.now(now), onHome = ::goHome, onNewTab = { openNewTab(LogComponent.BlockScreen) }) }
             }
         }
     }
@@ -75,17 +73,9 @@ class BlockScreenActivity : ComponentActivity() {
             return
         }
         request = shown
-        appLabel = shown.domain ?: labelOf(shown.packageName)
+        appLabel = shown.domain ?: labelOf(shown.packageName, LogComponent.BlockScreen)
         logLatencyAtNextFrame(shown)
     }
-
-    private fun labelOf(packageName: String): String =
-        try {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
-        } catch (e: PackageManager.NameNotFoundException) {
-            DiagnosticLog.current.error(LogComponent.BlockScreen, "Could not read the name of $packageName", e)
-            packageName
-        }
 
     /**
      * Logs, once, how long it took from the event to the first frame drawn with this block. A frame is forced,
@@ -113,22 +103,6 @@ class BlockScreenActivity : ComponentActivity() {
         latencyListener = listener
         view.viewTreeObserver.addOnDrawListener(listener)
         view.invalidate()
-    }
-
-    /** Opens a new tab in Chrome, which leaves the blocked site behind, and closes this screen. */
-    private fun openNewTab() {
-        try {
-            startActivity(chromeNewTabIntent())
-        } catch (e: ActivityNotFoundException) {
-            DiagnosticLog.current.error(LogComponent.BlockScreen, "Could not open a new tab in Chrome", e)
-            return
-        }
-        finish()
-    }
-
-    private fun goHome() {
-        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        finish()
     }
 }
 

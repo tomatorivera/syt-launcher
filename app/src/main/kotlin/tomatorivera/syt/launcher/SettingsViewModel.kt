@@ -110,6 +110,8 @@ class SettingsViewModel(
                         domainTargets = restrictions.domains.size,
                         chromeAddressBarRead = chromeAddressBarRead(),
                         manualBlockEnds = restrictions.manualBlocks.map { it.end },
+                        reasonPromptCount = restrictions.reasonPrompts.size,
+                        minReasonLength = restrictions.minReasonLength,
                         essentialPackages = essentials.filterIsInstance<Target.App>().map { it.packageName }.toSet(),
                         lastCrash = log.readLastCrash(),
                         logLines = if (full) log.readAllLines() else log.readLastLines(REPORT_LINES),
