@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteException
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +20,8 @@ import tomatorivera.syt.launcher.rules.validate
 import tomatorivera.syt.launcher.rules.validateManualBlock
 
 /**
- * Test build only: loads and clears rules, manual blocks and reason prompts, and sets notification levels, from `adb shell am broadcast` (see "Pruebas por comando" in the README).
+ * Test build only: loads and clears rules, manual blocks and reason prompts, sets notification levels and ages filtered
+ * notifications, from `adb shell am broadcast` (see "Pruebas por comando" in the README).
  * The manifest protects it with `android.permission.DUMP`, which `adb shell` has and ordinary apps don't.
  */
 class TestRulesReceiver : BroadcastReceiver() {
@@ -57,6 +60,8 @@ class TestRulesReceiver : BroadcastReceiver() {
                         message = setMinReasonLength(context.sytApplication, intent.getIntExtra(EXTRA_LENGTH, 0))
                     ACTION_SET_NOTIFICATION_LEVEL ->
                         message = setNotificationLevel(context.sytApplication, intent.getStringExtra(EXTRA_LEVEL))
+                    ACTION_AGE_NOTIFICATIONS ->
+                        message = ageNotifications(context.sytApplication, intent.getIntExtra(EXTRA_DAYS, 0))
                     ACTION_REQUEST_DELETE_RULES -> message = requestDeletion(context.sytApplication)
                     ACTION_CLEAR_RULES -> {
                         val rules = repository.rules.first()
@@ -103,6 +108,22 @@ class TestRulesReceiver : BroadcastReceiver() {
         return "notification level of ${target.packageName} set to ${level.storedName}"
     }
 
+    /**
+     * Stores the filtered notifications again as posted and stored [days] earlier, to check their expiry without waiting or
+     * moving the phone's clock: saving each one deletes what has expired.
+     */
+    private suspend fun ageNotifications(app: SytApplication, days: Int): String {
+        if (days <= 0) return "invalid age: $days days"
+        val repository = app.notificationRepository
+        val stored = repository.filtered(Instant.EPOCH).first()
+        for (notification in stored) {
+            val age = Duration.ofDays(days.toLong()).toMillis()
+            val aged = notification.copy(postedAt = notification.postedAt - age, storedAt = notification.storedAt - age)
+            repository.saveFiltered(aged, repository.linkOf(notification.key))
+        }
+        return "${stored.size} notifications made $days days older"
+    }
+
     /** Starts a manual block as the real screen does, with its validation; the test build can also delete them. */
     private suspend fun addManualBlock(app: SytApplication, spec: String?): String {
         val block = spec?.let(::parseTestManualBlock) ?: return "invalid manual block: unreadable"
@@ -124,6 +145,8 @@ class TestRulesReceiver : BroadcastReceiver() {
         const val ACTION_CLEAR_REASON_PROMPTS = "tomatorivera.syt.launcher.CLEAR_REASON_PROMPTS"
         const val ACTION_SET_MIN_REASON_LENGTH = "tomatorivera.syt.launcher.SET_MIN_REASON_LENGTH"
         const val ACTION_SET_NOTIFICATION_LEVEL = "tomatorivera.syt.launcher.SET_NOTIFICATION_LEVEL"
+        const val ACTION_AGE_NOTIFICATIONS = "tomatorivera.syt.launcher.AGE_NOTIFICATIONS"
+        const val EXTRA_DAYS = "days"
         const val EXTRA_LEVEL = "level"
         const val EXTRA_TARGETS = "targets"
         const val EXTRA_LENGTH = "length"

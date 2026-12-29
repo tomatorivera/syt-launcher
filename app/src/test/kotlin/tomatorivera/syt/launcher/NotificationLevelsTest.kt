@@ -5,6 +5,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isNotEnabled
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -151,7 +153,8 @@ class NotificationLevelsTest {
                 shadowOf(Looper.getMainLooper()).idle()
                 level() == Filtered
             }
-            compose.waitForIdle()
+            // The screen follows the database a moment later.
+            compose.waitUntil(WAIT_MS) { compose.onAllNodes(filtered and isSelected()).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(filtered).assertIsSelected()
 
             compose.onNode(hasContentDescription("Normal para Instagram")).performClick()
@@ -163,6 +166,7 @@ class NotificationLevelsTest {
             compose.waitUntil(WAIT_MS) {
                 compose.onAllNodes(hasText(app.getString(R.string.settings_rule_pending))).fetchSemanticsNodes().isNotEmpty()
             }
+            compose.waitUntil(WAIT_MS) { compose.onAllNodes(filtered and isNotEnabled()).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(filtered).assertIsNotEnabled()
         }
     }

@@ -1,5 +1,8 @@
 package tomatorivera.syt.launcher
 
+import tomatorivera.syt.launcher.data.FilteredNotificationEntity
+import java.time.Instant
+import java.time.Duration
 import android.os.Looper
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
@@ -263,6 +266,27 @@ class TestRulesReceiverTest {
         send("com.android.shell;loud", "invalid notification level: unreadable")
 
         assertEquals(emptyMap<Target.App, NotificationLevel>(), levels())
+    }
+
+    @Test
+    fun broadcastsMakeNotificationsOlderSoTheyExpire() {
+        val now = app.clock.instant()
+        runBlocking {
+            for ((key, age) in listOf("recent" to Duration.ZERO, "older" to Duration.ofDays(5))) {
+                val postedAt = now.minus(age).toEpochMilli()
+                app.notificationRepository.saveFiltered(FilteredNotificationEntity(key, "com.android.shell", key, "", postedAt, postedAt))
+            }
+        }
+        val age = Intent(TestRulesReceiver.ACTION_AGE_NOTIFICATIONS).putExtra(TestRulesReceiver.EXTRA_DAYS, 3)
+
+        app.sendBroadcast(age.setPackage(app.packageName))
+
+        awaitUntil("no result") {
+            shadowOf(Looper.getMainLooper()).idle()
+            logged("${TestRulesReceiver.ACTION_AGE_NOTIFICATIONS}: 2 notifications made 3 days older")
+        }
+        val left = runBlocking { app.notificationRepository.filtered(Instant.EPOCH).first() }
+        assertEquals(listOf("recent"), left.map { it.key })
     }
 
     private fun logged(text: String) = DiagnosticLog.current.readAll().contains(text)

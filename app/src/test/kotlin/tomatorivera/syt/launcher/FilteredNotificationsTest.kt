@@ -1,0 +1,305 @@
+package tomatorivera.syt.launcher
+
+import android.content.Intent
+import android.os.Looper
+import android.provider.Settings
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import tomatorivera.syt.launcher.data.FilteredNotificationEntity
+import tomatorivera.syt.launcher.data.NotificationRepository
+import tomatorivera.syt.launcher.data.SytDatabase
+
+private const val INSTAGRAM = "com.instagram.android"
+private const val X = "com.twitter.android"
+
+/** The third page of the launcher. The clock of [TestSytApplication] starts at 10:00 on 2026-12-15, in UTC. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestSytApplication::class, qualifiers = "w400dp-h1600dp")
+class FilteredNotificationsTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val app = ApplicationProvider.getApplicationContext<TestSytApplication>()
+    private var scenario: ActivityScenario<LauncherActivity>? = null
+
+    @Before
+    fun use24Hours() {
+        Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
+    }
+
+    @After
+    fun close() {
+        scenario?.close()
+    }
+
+    private fun save(key: String, packageName: String, title: String, text: String, age: Duration = Duration.ZERO) =
+        runBlocking {
+            val postedAt = app.clock.instant().minus(age).toEpochMilli()
+            app.notificationRepository.saveFiltered(FilteredNotificationEntity(key, packageName, title, text, postedAt, postedAt))
+        }
+
+    private fun stored(): List<String> =
+        runBlocking { app.notificationRepository.filtered(Instant.EPOCH).first().map { it.title } }
+
+    private fun open() {
+        scenario = ActivityScenario.launch(LauncherActivity::class.java)
+    }
+
+    private fun swipeLeft() {
+        compose.onNodeWithTag(LAUNCHER_PAGER_TAG).performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+    }
+
+    private fun openList() {
+        open()
+        swipeLeft()
+        swipeLeft()
+    }
+
+    private fun shows(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitForText(text: String) = compose.waitUntil("$text to show", 5_000) { shows(text) }
+
+    private fun waitForNoText(text: String) = compose.waitUntil("$text to go", 5_000) { !shows(text) }
+
+    private fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+
+    private fun minuteGoesBy() {
+        app.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun theyShowNewestFirstWithAppTitleTextAndTime() {
+        save("a", X, "Older title", "Older text", age = Duration.ofDays(1))
+        save("b", INSTAGRAM, "Newer title", "Newer text", age = Duration.ofMinutes(5))
+
+        openList()
+
+        waitForText("Newer title")
+        listOf("Instagram", "Newer text", "09:55", "X", "Older title", "Older text").forEach { waitForText(it) }
+        assertTrue(shows("14 dic") || shows("Dec 14, 10:00"))
+        assertTrue(top("Newer title") < top("Older title"))
+    }
+
+    @Test
+    fun anAppThatIsNotInstalledShowsItsPackage() {
+        save("a", "com.example.gone", "Title", "Text")
+
+        openList()
+
+        waitForText("com.example.gone")
+    }
+
+    @Test
+    fun oneIsDiscarded() {
+        save("a", INSTAGRAM, "Stays", "one", age = Duration.ofMinutes(1))
+        save("b", INSTAGRAM, "Goes", "two")
+        openList()
+        waitForText("Goes")
+
+        compose.onAllNodesWithText("Descartar").onFirst().performClick()
+
+        waitForNoText("Goes")
+        assertEquals(listOf("Stays"), stored())
+    }
+
+    @Test
+    fun allAreDiscardedOnlyAfterConfirming() {
+        save("a", INSTAGRAM, "First", "one")
+        save("b", X, "Second", "two")
+        openList()
+        waitForText("First")
+
+        compose.onNodeWithText("Descartar todas").performClick()
+        compose.onNodeWithText("Cancelar").performClick()
+        assertEquals(2, stored().size)
+
+        compose.onNodeWithText("Descartar todas").performClick()
+        compose.onAllNodesWithText("Descartar todas").onLast().performClick()
+
+        waitForText("No hay notificaciones filtradas.")
+        assertTrue(stored().isEmpty())
+    }
+
+    @Test
+    fun withNoneTheListSaysSo() {
+        openList()
+
+        waitForText("No hay notificaciones filtradas.")
+    }
+
+    @Test
+    fun theExpiredOnesAreDeletedWhenThePageIsShownAndNotBefore() {
+        save("a", INSTAGRAM, "Old", "one")
+        app.clock.set(app.clock.instant().plus(Duration.ofDays(7)))
+        open()
+        swipeLeft()
+        assertEquals("read before its page was shown", listOf("Old"), stored())
+
+        swipeLeft()
+
+        waitForText("No hay notificaciones filtradas.")
+        assertTrue(stored().isEmpty())
+    }
+
+    @Test
+    fun oneThatExpiresWithThePageOpenLeavesTheList() {
+        save("a", INSTAGRAM, "Soon", "one", age = Duration.ofDays(7).minusMinutes(1))
+        openList()
+        waitForText("Soon")
+
+        app.clock.set(app.clock.instant().plusSeconds(60))
+        minuteGoesBy()
+
+        waitForNoText("Soon")
+    }
+
+    @Test
+    fun discardingAllKeepsWhatArrivedWithTheConfirmationOpen() {
+        save("a", INSTAGRAM, "Listed", "one")
+        save("u", INSTAGRAM, "Before the update", "two")
+        openList()
+        waitForText("Listed")
+        compose.onNodeWithText("Descartar todas").performClick()
+        app.clock.set(app.clock.instant().plusSeconds(1))
+        save("u", INSTAGRAM, "Updated", "three")
+        save("b", INSTAGRAM, "Arrived", "four")
+        waitForText("Arrived")
+
+        compose.onAllNodesWithText("Descartar todas").onLast().performClick()
+
+        waitForNoText("Listed")
+        assertEquals(setOf("Updated", "Arrived"), stored().toSet())
+    }
+
+    @Test
+    fun theNameOfAnAppWithoutAnIconIsLookedUpOnce() {
+        save("a", "com.example.hidden", "Title", "Text")
+        val lookedUp = AtomicInteger()
+        val ticks = MutableSharedFlow<Unit>(replay = 1)
+        ticks.tryEmit(Unit)
+        val viewModel = FilteredNotificationsViewModel(
+            repository = app.notificationRepository,
+            apps = MutableStateFlow(emptyList()),
+            labelOf = { lookedUp.incrementAndGet(); "Hidden" },
+            retentionDays = { app.notificationRetention.days },
+            clock = app.clock,
+            minuteTicks = ticks,
+            is24HourFormat = { true },
+            isFree = { true },
+        )
+        val observing = CoroutineScope(Dispatchers.Main).launch { viewModel.observe() }
+        try {
+            awaitList(viewModel, 1)
+            save("b", "com.example.hidden", "Another", "Text")
+            ticks.tryEmit(Unit)
+            awaitList(viewModel, 2)
+
+            assertEquals(1, lookedUp.get())
+        } finally {
+            observing.cancel()
+        }
+    }
+
+    private fun awaitList(viewModel: FilteredNotificationsViewModel, size: Int) = awaitUntil("the list") {
+        shadowOf(Looper.getMainLooper()).idle()
+        viewModel.items?.size == size
+    }
+
+    @Test
+    fun theRetentionIsNotFirstReadOnTheMainThread() {
+        var readOnMain: Boolean? = null
+        val database = SytDatabase.open(app)
+        val repository = NotificationRepository(database.notificationDao(), app.clock) {
+            readOnMain = Looper.getMainLooper().isCurrentThread
+            7
+        }
+
+        runBlocking { repository.purgeExpired() }
+
+        assertEquals(false, readOnMain)
+        database.close()
+    }
+
+    @Test
+    fun aShorterRetentionAppliesAtOnce() {
+        save("a", INSTAGRAM, "Two days old", "one", age = Duration.ofDays(2))
+        openList()
+        waitForText("Two days old")
+
+        app.notificationRetention.setDays(1)
+
+        waitForNoText("Two days old")
+    }
+
+    @Test
+    fun savingOneDeletesTheExpired() {
+        save("a", INSTAGRAM, "Old", "one")
+        app.clock.set(app.clock.instant().plus(Duration.ofDays(7)))
+
+        save("b", INSTAGRAM, "New", "two")
+
+        assertEquals(listOf("New"), stored())
+    }
+
+    @Test
+    fun theRetentionIsChosenInSettings() {
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            compose.onNodeWithText("14 días").performScrollTo().performClick()
+            compose.waitForIdle()
+        }
+
+        assertEquals(14, app.notificationRetention.days.value)
+    }
+
+    @Test
+    fun theHomeButtonReturnsFromTheList() {
+        save("a", INSTAGRAM, "Title", "Text")
+        openList()
+        waitForText("Title")
+        compose.onNodeWithText("Descartar todas").performClick()
+
+        scenario?.onActivity {
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, Intent(Intent.ACTION_MAIN))
+        }
+        compose.waitForIdle()
+
+        waitForNoText("Title")
+        waitForNoText("¿Descartar todas las notificaciones filtradas?")
+        assertEquals(listOf("Title"), stored())
+    }
+}

@@ -306,18 +306,8 @@ class ReasonServiceTest {
         assertNull(startedIntent())
     }
 
-    private fun chromeShows(address: String, change: AccessibilityNodeInfo.() -> Unit = {}) {
-        val bar = AccessibilityNodeInfo().apply {
-            packageName = CHROME
-            viewIdResourceName = "$CHROME:id/url_bar"
-            isEditable = true
-            text = address
-            change()
-        }
-        val root = AccessibilityNodeInfo().apply { packageName = CHROME }
-        shadowOf(root).addChild(bar)
-        shadowOf(service).setRootInActiveWindow(root)
-    }
+    private fun chromeShows(address: String, change: AccessibilityNodeInfo.() -> Unit = {}) =
+        service.showsInChrome(address, change)
 
     private val youtube = Target.Domain("youtube.com")
 

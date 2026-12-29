@@ -167,6 +167,8 @@ data class FilteredNotificationEntity(
     val title: String,
     val text: String,
     val postedAt: Long,
+    // When syt stored it, which its retention counts from. The default only serves the migration that adds it.
+    @ColumnInfo(defaultValue = "0") val storedAt: Long,
 ) {
     override fun toString(): String = "FilteredNotificationEntity($packageName)"
 }

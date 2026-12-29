@@ -1,6 +1,8 @@
 package tomatorivera.syt.launcher
 
 import android.app.Notification
+import android.app.PendingIntent
+import android.content.Intent
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.os.BadParcelableException
@@ -18,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.time.Duration
+import java.time.Instant
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,6 +38,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowNotificationListenerService
 import tomatorivera.syt.launcher.data.FilteredNotificationEntity
+import tomatorivera.syt.launcher.data.SytDatabase
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.NotificationLevel.Filtered
@@ -54,7 +58,7 @@ private val app get() = ApplicationProvider.getApplicationContext<TestSytApplica
 private fun setLevel(packageName: String, level: NotificationLevel) =
     runBlocking { app.notificationRepository.setLevel(Target.App(packageName), level) }
 
-private fun stored(): List<FilteredNotificationEntity> = runBlocking { app.notificationRepository.filtered.first() }
+private fun stored(): List<FilteredNotificationEntity> = runBlocking { app.notificationRepository.filtered(Instant.EPOCH).first() }
 
 /** A notification to put in the panel. */
 private class Posted(val packageName: String, val id: Int, val notification: Notification)
@@ -67,7 +71,10 @@ private fun notification(
     flags: Int = 0,
     group: String? = null,
 ): Posted {
-    val built = Notification.Builder(app, "channel").setContentTitle(title).setContentText(text).setGroup(group).build()
+    // Robolectric takes the post time from the notification's own, which has to be recent so it isn't expired at once.
+    val built = Notification.Builder(app, "channel").setContentTitle(title).setContentText(text).setGroup(group)
+        .setWhen(app.clock.instant().toEpochMilli())
+        .build()
     built.flags = built.flags or flags
     return Posted(packageName, id, built)
 }
@@ -293,6 +300,70 @@ class NotificationServiceTest {
             .build()
 
         assertEquals("Ana: hi\nLeo: bye", built.bodyText())
+    }
+
+    @Test
+    fun theExpiredOnesAreDeletedWhenItConnects() {
+        runBlocking {
+            val postedAt = app.clock.instant().toEpochMilli()
+            app.notificationRepository.saveFiltered(FilteredNotificationEntity("old", CHAT, "Old", "", postedAt, postedAt))
+        }
+        app.clock.set(app.clock.instant().plus(Duration.ofDays(7)))
+
+        service.onListenerConnected()
+
+        await("the expired one was not deleted") { stored().isEmpty() }
+    }
+
+    @Test
+    fun oneThatWasAlreadyOlderThanTheRetentionIsKeptFromWhenItIsStored() {
+        val posted = notification(CHAT, 1)
+        posted.notification.`when` = app.clock.instant().minus(Duration.ofDays(30)).toEpochMilli()
+        show(posted)
+        setLevel(CHAT, Filtered)
+
+        connect()
+
+        await("it was not taken off the panel") { panel().isEmpty() }
+        assertEquals(1, stored().size)
+    }
+
+    @Test
+    fun aFailureDeletingTheExpiredDoesNotCountAsNotStored() {
+        runBlocking {
+            val postedAt = app.clock.instant().toEpochMilli()
+            app.notificationRepository.saveFiltered(FilteredNotificationEntity("old", CHAT, "Old", "", postedAt, postedAt))
+        }
+        app.clock.set(app.clock.instant().plus(Duration.ofDays(7)))
+        SytDatabase.open(app).run {
+            openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER no_delete BEFORE DELETE ON filtered_notifications BEGIN SELECT RAISE(ABORT, 'no'); END",
+            )
+            close()
+        }
+        setLevel(CHAT, Filtered)
+        connect()
+
+        post(notification(CHAT, 1, text = "new"))
+
+        await("it was not taken off the panel") { panel().isEmpty() }
+        assertTrue(stored().any { it.text == "new" })
+        val log = DiagnosticLog.current.readAll()
+        assertTrue("Could not delete the expired notifications" in log)
+        assertFalse("could not be stored" in log)
+    }
+
+    @Test
+    fun whatOpensItIsKeptWithWhatIsStored() {
+        setLevel(CHAT, Filtered)
+        connect()
+        val link = PendingIntent.getActivity(app, 0, Intent(Intent.ACTION_VIEW), PendingIntent.FLAG_IMMUTABLE)
+        val posted = notification(CHAT, 1)
+        posted.notification.contentIntent = link
+
+        val key = post(posted).key
+
+        await("it was not stored") { stored().size == 1 && app.notificationRepository.linkOf(key) == link }
     }
 
     @Test

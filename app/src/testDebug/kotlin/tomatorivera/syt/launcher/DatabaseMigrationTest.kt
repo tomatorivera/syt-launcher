@@ -4,6 +4,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -177,6 +178,25 @@ class DatabaseMigrationTest {
                     "VALUES ('k', 'com.instagram.android', 'Title', 'Text', 0)",
             )
             db.query("SELECT * FROM filtered_notifications").use { assertEquals(1, it.count) }
+        }
+    }
+
+    @Test
+    fun migratingFrom10To11CountsTheRetentionOfTheStoredOnesFromWhenTheyWerePosted() {
+        helper.createDatabase(DATABASE, 10).use { db ->
+            db.execSQL(
+                "INSERT INTO filtered_notifications (`key`, packageName, title, text, postedAt) " +
+                    "VALUES ('k', 'com.instagram.android', 'Title', 'Text', 42)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 11, true).use { db ->
+            db.query("SELECT title, postedAt, storedAt FROM filtered_notifications").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Title", it.getString(0))
+                assertEquals(42L, it.getLong(1))
+                assertEquals(42L, it.getLong(2))
+            }
         }
     }
 

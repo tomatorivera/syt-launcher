@@ -42,7 +42,7 @@ import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.data.Wallpaper
 
 /** The pages, from left to right. */
-private enum class LauncherPage { Home, AllApps }
+private enum class LauncherPage { Home, AllApps, Notifications }
 
 const val LAUNCHER_PAGER_TAG = "launcher-pager"
 
@@ -52,8 +52,10 @@ private const val BLOCKED_ALPHA = 0.38f
 @Composable
 fun LauncherScreen(
     viewModel: LauncherViewModel,
+    notifications: FilteredNotificationsViewModel,
     homeRequests: Int,
     onOpenApp: (InstalledApp) -> Unit,
+    onOpenNotification: (FilteredItem) -> Unit,
     onOpenAppInfo: (InstalledApp) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenNotice: (Notice) -> Unit,
@@ -62,9 +64,12 @@ fun LauncherScreen(
     val scope = rememberCoroutineScope()
     // The app whose long press menu is open, by package.
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
+    // What the list showed when discarding all was asked for, each a key and when it was stored.
+    var discarding by rememberSaveable { mutableStateOf<List<Pair<String, Long>>?>(null) }
     LaunchedEffect(homeRequests) {
         if (homeRequests > 0) {
             menuFor = null
+            discarding = null
             pager.scrollToPage(LauncherPage.Home.ordinal)
         }
     }
@@ -91,8 +96,24 @@ fun LauncherScreen(
                     LauncherNotices(viewModel.notices, onOpenNotice)
                 }
                 LauncherPage.AllApps -> AllAppsPage(viewModel.allApps, actions)
+                LauncherPage.Notifications -> FilteredNotificationsPage(
+                    notifications,
+                    onOpen = onOpenNotification,
+                    onDiscardAll = {
+                        discarding = notifications.items.orEmpty().map { it.key to it.storedAt }
+                    },
+                )
             }
         }
+    }
+    discarding?.let { shown ->
+        DiscardAllDialog(
+            onConfirm = {
+                discarding = null
+                notifications.discardAll(shown)
+            },
+            onDismiss = { discarding = null },
+        )
     }
 }
 

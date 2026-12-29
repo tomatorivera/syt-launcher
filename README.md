@@ -144,6 +144,12 @@ adb shell am broadcast -a tomatorivera.syt.launcher.SET_NOTIFICATION_LEVEL -p to
     --es level "'com.android.shell;filtered'"
 ```
 
+Envejecer las notificaciones filtradas guardadas tantos días, para probar el vencimiento sin tocar el reloj (las que pasan el plazo elegido se borran):
+
+```bash
+adb shell am broadcast -a tomatorivera.syt.launcher.AGE_NOTIFICATIONS -p tomatorivera.syt.launcher.dev --ei days 8
+```
+
 Para probar el filtrado, dar el acceso a las notificaciones (y retirarlo al terminar), publicar una como `com.android.shell` y mirar el panel y la base (copiada a la PC con su `-wal`):
 
 ```bash

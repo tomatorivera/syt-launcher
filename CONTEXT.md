@@ -78,6 +78,10 @@ _Avoid_: Estadísticas, registro (el log es el de diagnóstico)
 Destino fijo de las notificaciones de una app, independiente de sus bloqueos. De más a menos visible: **Normal** (`Normal`) queda en el panel de Android, **Filtrada** (`Filtered`) solo aparece en la pantalla de filtradas e **Ignorada** (`Ignored`) se descarta.
 _Avoid_: Prioridad, importancia
 
+**Plazo de las filtradas** (`NotificationRetention`):
+Días que se conserva una notificación filtrada, contados desde que syt la guardó; una actualización de la misma notificación lo reinicia. Cumplido el plazo se borra. No es una restricción: cambiarlo se aplica al instante.
+_Avoid_: Vencimiento de la notificación (la hora que se muestra es la de publicación)
+
 ### Launcher
 
 **Favorita** (`Favorite`):

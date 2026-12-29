@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.data.NotificationRepository
+import tomatorivera.syt.launcher.data.NotificationRetentionStore
 import tomatorivera.syt.launcher.rules.ChangedEntity
 import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.SetNotificationLevel
@@ -28,8 +29,14 @@ class NotificationLevelsViewModel(
     apps: Flow<List<InstalledApp>?>,
     private val changes: ConfigChanges,
     ownPackage: String,
+    private val retention: NotificationRetentionStore,
     private val announce: (List<ChangeResult>) -> Unit,
 ) : ViewModel() {
+    /** How many days filtered notifications are kept. */
+    val retentionDays: StateFlow<Int> get() = retention.days
+
+    fun setRetentionDays(days: Int) = retention.setDays(days)
+
     /**
      * Every installed app but syt, and those that have a level and are gone, by name. Essential apps are among them:
      * they can't be blocked, but their notifications can be hidden. `null` until the first read.
@@ -68,5 +75,6 @@ fun SytApplication.notificationLevelsViewModel() = NotificationLevelsViewModel(
     appListCache.apps,
     configChanges,
     packageName,
+    notificationRetention,
     announce = { announceChanges(it, clock.zone) },
 )
