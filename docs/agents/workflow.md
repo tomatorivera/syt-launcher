@@ -24,7 +24,7 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 ## 3. Implementation
 
 - The main session is the **orchestrator**. It doesn't write the feature code: it launches the implementers, runs the code review and decides what gets fixed.
-- Implementers are Sonnet subagents. Each one receives where the project context lives (`CLAUDE.md`, `CONTEXT.md`, `docs/`), the spec and its tickets, and these rules.
+- Implementers are Sonnet subagents, at most two at the same time. Each one receives where the project context lives (`CLAUDE.md`, `CONTEXT.md`, `docs/`), the spec and its tickets, and these rules.
 - One spec, one branch, one PR: the spec branch is created from the up-to-date `dev`: `<type>/<spec-issue-number>-<short-slug>`, e.g. `feat/14-block-during-rule`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`.
 - Tickets that don't block each other are implemented in parallel, one implementer per ticket, each in its own git worktree on a ticket branch created from the spec branch (`<spec-branch>-t<ticket-number>`). Blocked tickets wait until the tickets blocking them are integrated.
 - When a ticket is done, the orchestrator merges its ticket branch into the spec branch with a normal merge. Ticket branches are never pushed as PRs.
@@ -51,6 +51,7 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 - The orchestrator merges the PR into `dev` with a merge commit (`gh pr merge --merge`) when: the must-fix items are fixed, CI is green, the command checks passed, and the user reported that the manual checks passed. Stacked PRs are merged in order, moving each child to `dev` (`gh pr edit --base dev`) once its parent is merged.
 - `dev` isn't GitHub's default branch, so `Closes #n` doesn't close anything when merging into it: after the merge, the orchestrator closes the spec and its tickets with `gh issue close`, with a comment linking the PR.
 - The implementers never merge.
+- If the phone isn't available, the user may allow merging into `dev` before the checks. The issues stay open until the checks pass.
 
 ## 5. dev → main
 
