@@ -113,6 +113,11 @@
     <string name="reason_title">¿Para qué entrás a %1$s?</string>
     <string name="reason_label">Tu razón</string>
     <string name="reason_counter">%1$d/%2$d</string>
+    <string name="reason_error_too_short">Tiene que tener al menos %1$d caracteres.</string>
+    <string name="reason_error_no_spaces">Escribí una frase, con espacios.</string>
+    <string name="reason_error_repeated_character">No repitas un mismo carácter %1$d veces o más seguidas.</string>
+    <string name="reason_error_dominant_character">Un mismo carácter ocupa demasiado del texto.</string>
+    <string name="reason_error_used_today">Ya usaste esa razón hoy.</string>
     <string name="reason_enter">Entrar</string>
     <string name="reason_save_failed">No se pudo guardar la razón. Probá de nuevo.</string>
     <string name="settings_service_off">El servicio de control está desactivado: no se bloquea nada.</string>

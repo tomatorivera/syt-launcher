@@ -147,6 +147,48 @@ class ReasonScreenTest {
         }
     }
 
+    private fun assertRejected(text: String, message: String) {
+        open().use {
+            write(text)
+
+            compose.onNodeWithText(message).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Entrar").performScrollTo().assertIsNotEnabled()
+        }
+    }
+
+    @Test
+    fun saysThatItIsTooShort() = assertRejected("ver si", "Tiene que tener al menos 10 caracteres.")
+
+    @Test
+    fun saysThatItHasNoSpaces() = assertRejected("abcdefghijk", "Escribí una frase, con espacios.")
+
+    @Test
+    fun saysThatACharacterIsRepeated() =
+        assertRejected("ver los meeeeensajes", "No repitas un mismo carácter 5 veces o más seguidas.")
+
+    @Test
+    fun saysThatACharacterTakesTooMuch() = assertRejected("ab ac ad ae af", "Un mismo carácter ocupa demasiado del texto.")
+
+    @Test
+    fun saysThatItWasUsedToday() {
+        runBlocking { app.reasonRepository.save(Reason(Target.App("com.twitter.android"), REASON, LocalDateTime.of(2026, 12, 15, 9, 0))) }
+
+        assertRejected(REASON.uppercase(), "Ya usaste esa razón hoy.")
+        assertTrue(DiagnosticLog.current.readAll().contains("Reason rejected for com.instagram.android: UsedToday"))
+        assertFalse(DiagnosticLog.current.readAll().contains(REASON))
+    }
+
+    @Test
+    fun yesterdaysReasonIsAccepted() {
+        runBlocking { app.reasonRepository.save(Reason(instagram, REASON, LocalDateTime.of(2026, 12, 14, 9, 0))) }
+
+        open().use {
+            write(REASON)
+
+            compose.onNodeWithText("Entrar").performScrollTo().assertIsEnabled()
+        }
+    }
+
     @Test
     fun aSiteAlsoOffersANewTab() {
         open(Target.Domain("youtube.com")).use {

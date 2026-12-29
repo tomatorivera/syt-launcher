@@ -46,6 +46,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.MAX_REPEATED_CHARACTERS
+import tomatorivera.syt.launcher.rules.ReasonError
 import tomatorivera.syt.launcher.rules.Target
 
 /**
@@ -186,7 +188,12 @@ private fun ReasonScreen(
                 maxLines = 6,
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
-            viewModel.minLength?.let { Text(stringResource(R.string.reason_counter, viewModel.length, it)) }
+            viewModel.minLength?.let { minimum ->
+                Text(stringResource(R.string.reason_counter, viewModel.length, minimum))
+                if (viewModel.text.isNotBlank()) {
+                    viewModel.errors.forEach { Text(errorText(it, minimum), color = MaterialTheme.colorScheme.error) }
+                }
+            }
             if (viewModel.saveFailed) {
                 Text(stringResource(R.string.reason_save_failed), color = MaterialTheme.colorScheme.error)
             }
@@ -202,3 +209,13 @@ private fun ReasonScreen(
         }
     }
 }
+
+@Composable
+private fun errorText(error: ReasonError, minLength: Int): String =
+    when (error) {
+        ReasonError.TooShort -> stringResource(R.string.reason_error_too_short, minLength)
+        ReasonError.NoSpaces -> stringResource(R.string.reason_error_no_spaces)
+        ReasonError.RepeatedCharacter -> stringResource(R.string.reason_error_repeated_character, MAX_REPEATED_CHARACTERS)
+        ReasonError.DominantCharacter -> stringResource(R.string.reason_error_dominant_character)
+        ReasonError.UsedToday -> stringResource(R.string.reason_error_used_today)
+    }
