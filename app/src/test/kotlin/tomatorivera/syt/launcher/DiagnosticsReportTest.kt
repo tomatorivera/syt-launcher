@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -59,7 +60,6 @@ class DiagnosticsReportTest {
 
     private val log get() = DiagnosticLog.current
     private fun generateReport() {
-        compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToNode(hasText("Generar reporte"))
         compose.onNodeWithText("Generar reporte").performClick()
         compose.waitUntil(timeoutMillis = 5_000) {
             onAllNodesWithTextCount("Copiar") > 0
@@ -157,6 +157,16 @@ class DiagnosticsReportTest {
         }
     }
 
+    @Test
+    fun theHeaderSharesAReportThatIsNotGeneratedYet() {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use { scenario ->
+            compose.onNodeWithContentDescription("Compartir el reporte").performClick()
+            compose.waitUntil(timeoutMillis = 5_000) { sharedIntent(scenario) != null }
+
+            assertEquals("text/plain", sharedIntent(scenario)?.type)
+        }
+    }
+
     private fun sharedIntent(scenario: ActivityScenario<DiagnosticsActivity>): Intent? {
         var chooser: Intent? = null
         scenario.onActivity { chooser = shadowOf(it).peekNextStartedActivity() }
@@ -178,7 +188,7 @@ class DiagnosticsReportTest {
         log.info(LogComponent.App, "keep me")
         log.recordCrash(Thread.currentThread(), RuntimeException("boom"))
         ActivityScenario.launch(DiagnosticsActivity::class.java).use {
-            compose.onNodeWithText("Borrar log").performScrollTo().performClick()
+            compose.onNodeWithText("Borrar log").performClick()
             compose.onNodeWithText("¿Borrar el log?").assertIsDisplayed()
             compose.onNodeWithText("Cancelar").performClick()
 
@@ -194,7 +204,7 @@ class DiagnosticsReportTest {
         log.info(LogComponent.App, "old problem")
         log.recordCrash(Thread.currentThread(), RuntimeException("boom"))
         ActivityScenario.launch(DiagnosticsActivity::class.java).use {
-            compose.onNodeWithText("Borrar log").performScrollTo().performClick()
+            compose.onNodeWithText("Borrar log").performClick()
             compose.onNodeWithText("Borrar").performClick()
             compose.waitUntil(timeoutMillis = 5_000) {
                 shadowOf(Looper.getMainLooper()).idle()
@@ -270,7 +280,7 @@ class DiagnosticsReportTest {
             compose.waitUntil(timeoutMillis = 5_000) { sharedIntent(scenario) != null }
             assertEquals(1, reportsDirectory().listFiles().orEmpty().size)
 
-            compose.onNodeWithText("Borrar log").performScrollTo().performClick()
+            compose.onNodeWithText("Borrar log").performClick()
             compose.onNodeWithText("Borrar").performClick()
             compose.waitUntil(timeoutMillis = 5_000) { reportsDirectory().listFiles().orEmpty().isEmpty() }
         }

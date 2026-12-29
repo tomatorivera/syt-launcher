@@ -69,7 +69,8 @@ class ReportViewModel(
         includeFullLog = enabled
     }
 
-    fun generateReport() {
+    /** With [thenShare], the report is shared as soon as it is ready. */
+    fun generateReport(thenShare: Boolean = false) {
         if (generatingReport) return
         generatingReport = true
         report = null
@@ -112,6 +113,7 @@ class ReportViewModel(
                 text
             }
             generatingReport = false
+            if (thenShare) report?.let(::shareReport)
         }
     }
 

@@ -245,13 +245,13 @@
     <string name="permission_active">Activo</string>
     <string name="permission_open_setting">Abrir ajuste</string>
 
-    <string name="diagnostics_permissions">Permisos y servicios</string>
+    <string name="diagnostics_permissions">Permisos</string>
     <string name="diagnostics_rules">Reglas activas ahora</string>
     <string name="diagnostics_rules_empty">Ninguna regla está bloqueando ahora.</string>
-    <string name="diagnostics_blocks">Bloqueados ahora</string>
+    <string name="diagnostics_blocks">Bloqueado ahora</string>
     <string name="diagnostics_blocks_empty">No hay nada bloqueado ahora.</string>
     <string name="diagnostics_block_cause">Motivo: %1$s</string>
-    <string name="diagnostics_report">Reporte y log</string>
+    <string name="diagnostics_report">Log</string>
     <string name="diagnostics_open_wizard">Abrir el asistente de permisos</string>
     <string name="wizard_title">Permisos</string>
     <string name="wizard_skip">Saltear</string>
@@ -328,4 +328,6 @@
     <string name="settings_notifications_retention_row">Borrar filtradas</string>
     <string name="wizard_progress">Paso %1$d de %2$d</string>
     <string name="settings_diagnostics_missing">Falta %1$d</string>
+    <string name="diagnostics_share_report">Compartir el reporte</string>
+    <string name="permission_activate">Activar</string>
 </resources>

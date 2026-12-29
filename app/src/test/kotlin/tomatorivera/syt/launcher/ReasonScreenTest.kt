@@ -114,8 +114,7 @@ class ReasonScreenTest {
         }
 
         ActivityScenario.launch(DiagnosticsActivity::class.java).use {
-            compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToNode(hasText("Generar reporte"))
-            compose.onNodeWithText("Generar reporte").performScrollTo().performClick()
+            compose.onNodeWithText("Generar reporte").performClick()
             compose.waitUntil(WAIT_MS) { nodes("Copiar").isNotEmpty() }
             compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToNode(hasText("Copiar"))
             compose.onNodeWithText("Copiar").performClick()
