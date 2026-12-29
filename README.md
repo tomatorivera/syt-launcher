@@ -150,6 +150,7 @@ adb shell "cmd notification post -t Titulo prueba Texto"
 adb shell "dumpsys notification --noredact | grep 'pkg=com.android.shell'"
 for f in syt.db syt.db-wal; do adb exec-out run-as tomatorivera.syt.launcher.dev cat databases/$f > /tmp/$f; done
 sqlite3 /tmp/syt.db 'SELECT packageName, title, text FROM filtered_notifications'
+rm -f /tmp/syt.db /tmp/syt.db-wal /tmp/syt.db-shm  # la copia tiene textos privados
 adb shell cmd notification disallow_listener tomatorivera.syt.launcher.dev/tomatorivera.syt.launcher.NotificationService
 ```
 

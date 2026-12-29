@@ -1,6 +1,5 @@
 package tomatorivera.syt.launcher
 
-import tomatorivera.syt.launcher.rules.NotificationLevel
 import android.os.Looper
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
@@ -19,6 +18,7 @@ import org.robolectric.annotation.Config
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.DoNotDisturbRule
+import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.RuleError
 import tomatorivera.syt.launcher.rules.RuleType
 import tomatorivera.syt.launcher.rules.SlotRule
@@ -244,7 +244,9 @@ class TestRulesReceiverTest {
 
     @Test
     fun broadcastsSetTheNotificationLevelAtOnceButNotSytsOwn() {
-        val level = { spec: String -> Intent(TestRulesReceiver.ACTION_SET_NOTIFICATION_LEVEL).putExtra(TestRulesReceiver.EXTRA_LEVEL, spec) }
+        val level = { spec: String ->
+            Intent(TestRulesReceiver.ACTION_SET_NOTIFICATION_LEVEL).putExtra(TestRulesReceiver.EXTRA_LEVEL, spec)
+        }
         val levels = { runBlocking { app.notificationRepository.levels.first() } }
         fun send(spec: String, expected: String) {
             app.sendBroadcast(level(spec).setPackage(app.packageName))

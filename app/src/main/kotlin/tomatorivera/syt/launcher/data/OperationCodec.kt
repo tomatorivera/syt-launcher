@@ -32,7 +32,6 @@ object OperationCodec {
     private const val ADD_REASON_PROMPT = "add_reason_prompt"
     private const val REMOVE_REASON_PROMPT = "remove_reason_prompt"
     private const val SET_MIN_REASON_LENGTH = "set_min_reason_length"
-
     private const val SET_NOTIFICATION_LEVEL = "set_notification_level"
 
     private const val CREATE_MANUAL_BLOCK = "create_manual_block"

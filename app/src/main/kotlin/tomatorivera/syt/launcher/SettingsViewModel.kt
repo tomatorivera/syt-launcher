@@ -52,10 +52,10 @@ class SettingsViewModel(
     private val chromeAddressBarRead: () -> Boolean?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    /** What the user has to attend to; read again each time Settings comes back to the foreground. */
     // Empty until they are read, off the main thread.
     private var levels = emptyMap<Target.App, NotificationLevel>()
 
+    /** What the user has to attend to; read again each time Settings comes back to the foreground. */
     var notices by mutableStateOf(readNotices(levels))
         private set
 
