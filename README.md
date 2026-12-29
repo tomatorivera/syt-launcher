@@ -133,6 +133,12 @@ adb shell am broadcast -a tomatorivera.syt.launcher.CLEAR_REASON_PROMPTS -p toma
 
 El resultado ("rule 1 saved", "invalid rule: ...", "manual block 1 saved until ...") sale en `Broadcast completed: data=...` y en el log (`./logs.sh`). Las fases siguientes suman acá lo que agreguen.
 
+Ver la cuenta del día de la versión de prueba (desbloqueos y tiempo de uso):
+
+```bash
+adb shell run-as tomatorivera.syt.launcher.dev cat shared_prefs/day_usage.xml
+```
+
 ## Versión diaria
 
 Cada merge a `main` publica la versión diaria, "SaveYourTime L", como Release en GitHub, firmada con la clave de release.

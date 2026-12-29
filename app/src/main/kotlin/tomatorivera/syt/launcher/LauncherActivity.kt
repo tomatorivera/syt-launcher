@@ -45,6 +45,9 @@ class LauncherActivity : ComponentActivity() {
                     clock = app.clock,
                     minuteTicks = app.minuteTicks(),
                     is24HourFormat = { DateFormat.is24HourFormat(app) },
+                    usageTotals = app.dayUsageTracker.usage,
+                    countUsage = app.dayUsageTracker::observe,
+                    readNotices = { pendingNotices(app, DiagnosticLog.current) },
                 )
             }
         }
@@ -67,6 +70,7 @@ class LauncherActivity : ComponentActivity() {
                     onOpenApp = ::openApp,
                     onOpenAppInfo = ::openAppInfo,
                     onOpenSettings = ::openSettings,
+                    onOpenNotice = ::openNotice,
                 )
             }
         }
@@ -79,6 +83,35 @@ class LauncherActivity : ComponentActivity() {
         homeRequests++
         logFirstFrame("home button", startedAt)
     }
+
+    // Also after the home button and after closing a dialog that didn't stop the launcher.
+    override fun onResume() {
+        super.onResume()
+        viewModel.refresh()
+    }
+
+    private fun openAndroidSetting(intent: Intent) {
+        try {
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            DiagnosticLog.current.error(LogComponent.Launcher, "Could not open ${intent.action} ${intent.data}", e)
+        }
+    }
+
+    private fun openNotice(notice: Notice) {
+        when (notice) {
+            Notice.Crash -> openCrashReport()
+            Notice.ControlServiceOff -> openAndroidSetting(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            Notice.BatteryOptimized -> openAndroidSetting(batteryExclusionRequest(this))
+        }
+    }
+
+    // CLEAR_TOP and SINGLE_TOP so the report is asked for even if Configuración is already open.
+    private fun openCrashReport() = startActivity(
+        Intent(this, SettingsActivity::class.java)
+            .putExtra(SettingsActivity.EXTRA_SHOW_REPORT, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+    )
 
     /** How long it took from [startedAt] to the next frame on screen (RNF-01), in the log in verbose mode. */
     private fun logFirstFrame(how: String, startedAt: Long) {
@@ -113,11 +146,7 @@ class LauncherActivity : ComponentActivity() {
 
     private fun openAppInfo(app: InstalledApp) {
         val uri = Uri.fromParts("package", app.packageName, null)
-        try {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: ActivityNotFoundException) {
-            DiagnosticLog.current.error(LogComponent.Launcher, "Could not open the app info of ${app.packageName}", e)
-        }
+        openAndroidSetting(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
     }
 
     // In its own task: in the launcher's, the home button would destroy it with whatever was being edited.

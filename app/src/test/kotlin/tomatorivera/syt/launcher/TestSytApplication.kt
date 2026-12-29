@@ -3,6 +3,8 @@ package tomatorivera.syt.launcher
 import android.view.accessibility.AccessibilityNodeInfo
 import java.time.Instant
 import java.util.TimeZone
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import org.robolectric.shadows.ShadowAlarmManager
 import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.data.InstalledApps
@@ -27,6 +29,9 @@ class TestSytApplication : SytApplication() {
 
     private fun descendants(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
         (0 until node.childCount).mapNotNull(node::getChild).flatMap { listOf(it) + descendants(it) }
+
+    // In place, so what a broadcast changes is stored when it returns.
+    override val dayUsageDispatcher: CoroutineDispatcher = Dispatchers.Unconfined
 
     /** What is installed; the tests of the launcher change it, and announce it with the package broadcast. */
     @Volatile

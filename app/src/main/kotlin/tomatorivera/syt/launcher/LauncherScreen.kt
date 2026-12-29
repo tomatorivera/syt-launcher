@@ -53,6 +53,7 @@ fun LauncherScreen(
     onOpenApp: (InstalledApp) -> Unit,
     onOpenAppInfo: (InstalledApp) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenNotice: (Notice) -> Unit,
 ) {
     val pager = rememberPagerState { LauncherPage.entries.size }
     val scope = rememberCoroutineScope()
@@ -82,7 +83,10 @@ fun LauncherScreen(
     Box(Modifier.fillMaxSize().background(VEIL)) {
         HorizontalPager(pager, Modifier.fillMaxSize().testTag(LAUNCHER_PAGER_TAG)) { page ->
             when (LauncherPage.entries[page]) {
-                LauncherPage.Home -> HomePage(viewModel.time, viewModel.favorites, actions, onOpenSettings)
+                LauncherPage.Home -> HomePage(viewModel.time, viewModel.favorites, actions, onOpenSettings) {
+                    viewModel.dayUsage?.let { DayUsageSummary(it) }
+                    LauncherNotices(viewModel.notices, onOpenNotice)
+                }
                 LauncherPage.AllApps -> AllAppsPage(viewModel.allApps, actions)
             }
         }
@@ -101,7 +105,13 @@ private class AppActions(
 )
 
 @Composable
-private fun HomePage(time: String, favorites: List<InstalledApp>, actions: AppActions, onOpenSettings: () -> Unit) {
+private fun HomePage(
+    time: String,
+    favorites: List<InstalledApp>,
+    actions: AppActions,
+    onOpenSettings: () -> Unit,
+    belowTime: @Composable () -> Unit,
+) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(top = 24.dp)) {
         Text(
             text = time,
@@ -114,6 +124,7 @@ private fun HomePage(time: String, favorites: List<InstalledApp>, actions: AppAc
                 onClick = {},
             ),
         )
+        belowTime()
         LazyColumn(contentPadding = PaddingValues(vertical = 16.dp)) {
             items(favorites, key = { it.packageName }) { app -> AppName(app, isFavorite = true, actions) }
         }

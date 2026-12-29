@@ -6,6 +6,9 @@ import android.content.Context
 import java.io.File
 import java.time.Clock
 import java.time.LocalDateTime
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -81,6 +84,13 @@ open class SytApplication : Application() {
 
     val chromeAddressBar: ChromeAddressBar by lazy { ChromeAddressBar(chromeNodeSearch) }
 
+    /** Where the day's usage is counted: one task at a time, off the main thread. The tests run it in place. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    open val dayUsageDispatcher: CoroutineDispatcher by lazy { Dispatchers.IO.limitedParallelism(1) }
+
+    lateinit var dayUsageTracker: DayUsageTracker
+        private set
+
     open val installedApps: InstalledApps by lazy { LauncherInstalledApps(this) }
 
     /** The installed apps, kept in memory for the launcher. */
@@ -103,6 +113,12 @@ open class SytApplication : Application() {
         )
         DiagnosticLog.install(log)
         CrashHandler.install(log)
+        startDayUsageCount()
         log.info(LogComponent.App, "App started, version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+    }
+
+    /** Starts counting for this process. The tests call it again to stand for a new process. */
+    internal fun startDayUsageCount() {
+        dayUsageTracker = DayUsageTracker(this, clock, dayUsageDispatcher).also { it.start() }
     }
 }
