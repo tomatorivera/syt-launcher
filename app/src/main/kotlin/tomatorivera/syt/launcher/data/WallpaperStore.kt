@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.net.Uri
 import android.util.AtomicFile
 import android.util.Size
+import androidx.core.content.edit
 import java.io.File
 import java.io.IOException
 import kotlin.math.max
@@ -60,7 +61,7 @@ class WallpaperStore(
 
     fun setVeil(percent: Int) {
         val veil = percent.coerceIn(0, MAX_VEIL)
-        preferences.edit().putInt(VEIL_KEY, veil).apply()
+        preferences.edit { putInt(VEIL_KEY, veil) }
         _wallpaper.update { it.copy(veil = veil) }
     }
 
