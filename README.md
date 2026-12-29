@@ -133,12 +133,10 @@ adb shell am broadcast -a tomatorivera.syt.launcher.CLEAR_REASON_PROMPTS -p toma
 
 El resultado ("rule 1 saved", "invalid rule: ...", "manual block 1 saved until ...") sale en `Broadcast completed: data=...` y en el log (`./logs.sh`). Las fases siguientes suman acá lo que agreguen.
 
-Dar, quitar y restaurar el acceso a uso de la versión de prueba (para las estadísticas del día), y ver lo que registró Android:
+Ver la cuenta del día de la versión de prueba (desbloqueos y tiempo de uso):
 
 ```bash
-adb shell appops get tomatorivera.syt.launcher.dev GET_USAGE_STATS        # el estado a restaurar
-adb shell appops set tomatorivera.syt.launcher.dev GET_USAGE_STATS allow  # "default" para quitarlo
-adb shell dumpsys usagestats
+adb shell run-as tomatorivera.syt.launcher.dev cat shared_prefs/day_usage.xml
 ```
 
 ## Versión diaria
