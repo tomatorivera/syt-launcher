@@ -21,6 +21,7 @@ import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.LauncherInstalledApps
 import tomatorivera.syt.launcher.data.ManualBlockRepository
 import tomatorivera.syt.launcher.data.NotificationRepository
+import tomatorivera.syt.launcher.data.NotificationRetentionStore
 import tomatorivera.syt.launcher.data.PermissionWizardStore
 import tomatorivera.syt.launcher.data.ReasonRepository
 import tomatorivera.syt.launcher.data.RuleRepository
@@ -49,7 +50,11 @@ open class SytApplication : Application() {
 
     val reasonRepository: ReasonRepository by lazy { ReasonRepository(database.reasonDao()) }
 
-    val notificationRepository: NotificationRepository by lazy { NotificationRepository(database.notificationDao()) }
+    val notificationRetention: NotificationRetentionStore by lazy { NotificationRetentionStore(this) }
+
+    val notificationRepository: NotificationRepository by lazy {
+        NotificationRepository(database.notificationDao(), clock) { notificationRetention.days.value }
+    }
 
     val favoriteRepository: FavoriteRepository by lazy { FavoriteRepository(database.favoriteDao()) }
 

@@ -52,6 +52,7 @@ class NotificationService : NotificationListenerService() {
         connection?.cancel()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         connection = scope
+        scope.launch { purgeExpired() }
         scope.launch {
             sytApplication.notificationRepository.levels.distinctUntilChanged().collect { current ->
                 levels = current
@@ -160,6 +161,14 @@ class NotificationService : NotificationListenerService() {
 
     private fun describe(posted: StatusBarNotification, level: NotificationLevel): String =
         "Notification of ${posted.packageName}, level ${level.storedName}"
+
+    private suspend fun purgeExpired() {
+        try {
+            sytApplication.notificationRepository.purgeExpired()
+        } catch (e: SQLiteException) {
+            log.error(LogComponent.Database, "Could not delete the expired notifications", e)
+        }
+    }
 
     private suspend fun store(posted: StatusBarNotification, what: String): Boolean =
         try {

@@ -57,6 +57,11 @@ class LauncherActivity : ComponentActivity() {
         }
     }
 
+    // Nothing of it is read until its page is shown.
+    private val notificationsViewModel: FilteredNotificationsViewModel by viewModels {
+        viewModelFactory { initializer { sytApplication.filteredNotificationsViewModel() } }
+    }
+
     // How many times the home button was pressed while this instance was already there; the screen follows it.
     private var homeRequests by mutableIntStateOf(0)
 
@@ -70,6 +75,7 @@ class LauncherActivity : ComponentActivity() {
             SytTheme {
                 LauncherScreen(
                     viewModel,
+                    notificationsViewModel,
                     homeRequests,
                     onOpenApp = ::openApp,
                     onOpenAppInfo = ::openAppInfo,

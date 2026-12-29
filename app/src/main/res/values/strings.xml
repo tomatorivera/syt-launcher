@@ -201,6 +201,18 @@
     <string name="settings_notifications_app">%1$s: %2$s</string>
     <string name="settings_notifications_silence_hint">Silenciá en los ajustes de Android las apps Filtradas o Ignoradas: si no, una notificación puede sonar o verse un instante antes de sacarla.</string>
     <string name="settings_notifications_choose">Elegir niveles</string>
+    <string name="settings_notifications_retention">Borrar las filtradas después de</string>
+    <plurals name="settings_notifications_retention_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="many">%1$d días</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
+    <string name="filtered_title">Notificaciones filtradas</string>
+    <string name="filtered_empty">No hay notificaciones filtradas.</string>
+    <string name="filtered_discard">Descartar</string>
+    <string name="filtered_discard_all">Descartar todas</string>
+    <string name="filtered_discard_all_question">¿Descartar todas las notificaciones filtradas?</string>
+    <string name="filtered_cancel">Cancelar</string>
     <string name="notification_level_normal">Normal</string>
     <string name="notification_level_filtered">Filtrada</string>
     <string name="notification_level_ignored">Ignorada</string>

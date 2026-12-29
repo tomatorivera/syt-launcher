@@ -42,7 +42,7 @@ import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.data.Wallpaper
 
 /** The pages, from left to right. */
-private enum class LauncherPage { Home, AllApps }
+private enum class LauncherPage { Home, AllApps, Notifications }
 
 const val LAUNCHER_PAGER_TAG = "launcher-pager"
 
@@ -52,6 +52,7 @@ private const val BLOCKED_ALPHA = 0.38f
 @Composable
 fun LauncherScreen(
     viewModel: LauncherViewModel,
+    notifications: FilteredNotificationsViewModel,
     homeRequests: Int,
     onOpenApp: (InstalledApp) -> Unit,
     onOpenAppInfo: (InstalledApp) -> Unit,
@@ -62,9 +63,11 @@ fun LauncherScreen(
     val scope = rememberCoroutineScope()
     // The app whose long press menu is open, by package.
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmingDiscardAll by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(homeRequests) {
         if (homeRequests > 0) {
             menuFor = null
+            confirmingDiscardAll = false
             pager.scrollToPage(LauncherPage.Home.ordinal)
         }
     }
@@ -91,8 +94,21 @@ fun LauncherScreen(
                     LauncherNotices(viewModel.notices, onOpenNotice)
                 }
                 LauncherPage.AllApps -> AllAppsPage(viewModel.allApps, actions)
+                LauncherPage.Notifications -> FilteredNotificationsPage(
+                    notifications,
+                    onDiscardAll = { confirmingDiscardAll = true },
+                )
             }
         }
+    }
+    if (confirmingDiscardAll) {
+        DiscardAllDialog(
+            onConfirm = {
+                confirmingDiscardAll = false
+                notifications.discardAll()
+            },
+            onDismiss = { confirmingDiscardAll = false },
+        )
     }
 }
 

@@ -18,6 +18,7 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.time.Duration
+import java.time.Instant
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,7 +55,7 @@ private val app get() = ApplicationProvider.getApplicationContext<TestSytApplica
 private fun setLevel(packageName: String, level: NotificationLevel) =
     runBlocking { app.notificationRepository.setLevel(Target.App(packageName), level) }
 
-private fun stored(): List<FilteredNotificationEntity> = runBlocking { app.notificationRepository.filtered.first() }
+private fun stored(): List<FilteredNotificationEntity> = runBlocking { app.notificationRepository.filtered(Instant.EPOCH).first() }
 
 /** A notification to put in the panel. */
 private class Posted(val packageName: String, val id: Int, val notification: Notification)
@@ -67,7 +68,10 @@ private fun notification(
     flags: Int = 0,
     group: String? = null,
 ): Posted {
-    val built = Notification.Builder(app, "channel").setContentTitle(title).setContentText(text).setGroup(group).build()
+    // Robolectric takes the post time from the notification's own, which has to be recent so it isn't expired at once.
+    val built = Notification.Builder(app, "channel").setContentTitle(title).setContentText(text).setGroup(group)
+        .setWhen(app.clock.instant().toEpochMilli())
+        .build()
     built.flags = built.flags or flags
     return Posted(packageName, id, built)
 }
@@ -293,6 +297,19 @@ class NotificationServiceTest {
             .build()
 
         assertEquals("Ana: hi\nLeo: bye", built.bodyText())
+    }
+
+    @Test
+    fun theExpiredOnesAreDeletedWhenItConnects() {
+        runBlocking {
+            val postedAt = app.clock.instant().toEpochMilli()
+            app.notificationRepository.saveFiltered(FilteredNotificationEntity("old", CHAT, "Old", "", postedAt))
+        }
+        app.clock.set(app.clock.instant().plus(Duration.ofDays(7)))
+
+        service.onListenerConnected()
+
+        await("the expired one was not deleted") { stored().isEmpty() }
     }
 
     @Test
