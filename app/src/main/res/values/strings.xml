@@ -209,6 +209,8 @@
     </plurals>
     <string name="filtered_title">Notificaciones filtradas</string>
     <string name="filtered_empty">No hay notificaciones filtradas.</string>
+    <string name="filtered_open">Abrir</string>
+    <string name="filtered_app_gone">%1$s ya no está instalada o no se puede abrir.</string>
     <string name="filtered_discard">Descartar</string>
     <string name="filtered_discard_all">Descartar todas</string>
     <string name="filtered_discard_all_question">¿Descartar todas las notificaciones filtradas?</string>

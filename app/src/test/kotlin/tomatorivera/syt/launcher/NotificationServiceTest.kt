@@ -1,6 +1,8 @@
 package tomatorivera.syt.launcher
 
 import android.app.Notification
+import android.app.PendingIntent
+import android.content.Intent
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.os.BadParcelableException
@@ -310,6 +312,19 @@ class NotificationServiceTest {
         service.onListenerConnected()
 
         await("the expired one was not deleted") { stored().isEmpty() }
+    }
+
+    @Test
+    fun whatOpensItIsKeptWithWhatIsStored() {
+        setLevel(CHAT, Filtered)
+        connect()
+        val link = PendingIntent.getActivity(app, 0, Intent(Intent.ACTION_VIEW), PendingIntent.FLAG_IMMUTABLE)
+        val posted = notification(CHAT, 1)
+        posted.notification.contentIntent = link
+
+        val key = post(posted).key
+
+        await("it was not stored") { stored().size == 1 && app.notificationRepository.linkOf(key) == link }
     }
 
     @Test

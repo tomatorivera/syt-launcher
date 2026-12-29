@@ -55,6 +55,7 @@ fun LauncherScreen(
     notifications: FilteredNotificationsViewModel,
     homeRequests: Int,
     onOpenApp: (InstalledApp) -> Unit,
+    onOpenNotification: (FilteredItem) -> Unit,
     onOpenAppInfo: (InstalledApp) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenNotice: (Notice) -> Unit,
@@ -96,6 +97,7 @@ fun LauncherScreen(
                 LauncherPage.AllApps -> AllAppsPage(viewModel.allApps, actions)
                 LauncherPage.Notifications -> FilteredNotificationsPage(
                     notifications,
+                    onOpen = onOpenNotification,
                     onDiscardAll = { confirmingDiscardAll = true },
                 )
             }

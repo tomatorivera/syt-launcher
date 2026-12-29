@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import android.app.PendingIntent
 import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteException
 import android.text.format.DateFormat
@@ -40,6 +41,8 @@ class FilteredItem(
     val title: String,
     val text: String,
     val time: String,
+    // The app it came from, if it can still be opened.
+    val app: InstalledApp?,
 )
 
 /** The list of filtered notifications. [observe] keeps it current, and runs only while its page is on screen. */
@@ -69,6 +72,9 @@ class FilteredNotificationsViewModel(
         combine(stored, apps.filterNotNull(), ::toItems).flowOn(Dispatchers.Default).collect { items = it }
     }
 
+    /** What opens the content of the notification [key], if it is still known. */
+    fun linkOf(key: String): PendingIntent? = repository.linkOf(key)
+
     fun discard(key: String) {
         viewModelScope.launch { repository.discard(key) }
     }
@@ -78,21 +84,24 @@ class FilteredNotificationsViewModel(
     }
 
     private fun toItems(stored: List<FilteredNotificationEntity>, installed: List<InstalledApp>): List<FilteredItem> {
-        val labels = installed.associate { it.packageName to it.label }.toMutableMap()
+        val apps = installed.associateBy { it.packageName }
+        val labels = mutableMapOf<String, String>()
         val today = LocalDate.now(clock)
         val time = formatter(if (is24HourFormat()) "Hm" else "hm")
         val dateAndTime = formatter(if (is24HourFormat()) "MMMdHm" else "MMMdhm")
         return stored.map { notification ->
             val posted = Instant.ofEpochMilli(notification.postedAt).atZone(clock.zone)
+            val app = apps[notification.packageName]
             FilteredItem(
                 key = notification.key,
                 packageName = notification.packageName,
-                appLabel = labels.getOrPut(notification.packageName) {
+                appLabel = app?.label ?: labels.getOrPut(notification.packageName) {
                     labelOf(notification.packageName) ?: notification.packageName
                 },
                 title = notification.title,
                 text = notification.text,
                 time = (if (posted.toLocalDate() == today) time else dateAndTime).format(posted),
+                app = app,
             )
         }
     }

@@ -180,6 +180,7 @@ class NotificationService : NotificationListenerService() {
                     text = posted.notification.bodyText(),
                     postedAt = posted.postTime,
                 ),
+                link = posted.notification.contentIntent,
             )
             true
         } catch (e: SQLiteException) {

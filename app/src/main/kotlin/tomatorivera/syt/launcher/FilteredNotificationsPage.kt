@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,7 +30,11 @@ private const val TEXT_LINES = 6
 
 /** The notifications taken off Android's panel to be read later. They are only read while this page is composed. */
 @Composable
-fun FilteredNotificationsPage(viewModel: FilteredNotificationsViewModel, onDiscardAll: () -> Unit) {
+fun FilteredNotificationsPage(
+    viewModel: FilteredNotificationsViewModel,
+    onOpen: (FilteredItem) -> Unit,
+    onDiscardAll: () -> Unit,
+) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(viewModel, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.observe() }
@@ -55,7 +60,7 @@ fun FilteredNotificationsPage(viewModel: FilteredNotificationsViewModel, onDisca
             }
             LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(items, key = { it.key }) { item ->
-                    FilteredRow(item, onDiscard = { viewModel.discard(item.key) })
+                    FilteredRow(item, onOpen = { onOpen(item) }, onDiscard = { viewModel.discard(item.key) })
                 }
             }
         }
@@ -63,8 +68,11 @@ fun FilteredNotificationsPage(viewModel: FilteredNotificationsViewModel, onDisca
 }
 
 @Composable
-private fun FilteredRow(item: FilteredItem, onDiscard: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+private fun FilteredRow(item: FilteredItem, onOpen: () -> Unit, onDiscard: () -> Unit) {
+    val open = stringResource(R.string.filtered_open)
+    Column(
+        Modifier.fillMaxWidth().clickable(onClickLabel = open, onClick = onOpen).padding(horizontal = 24.dp, vertical = 8.dp),
+    ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(item.appLabel, color = Color.White, style = MaterialTheme.typography.labelLarge)
             Text(item.time, color = Color.White, style = MaterialTheme.typography.labelLarge)

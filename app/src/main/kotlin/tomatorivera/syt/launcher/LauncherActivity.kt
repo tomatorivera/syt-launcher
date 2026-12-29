@@ -1,15 +1,19 @@
 package tomatorivera.syt.launcher
 
+import android.app.ActivityOptions
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.format.DateFormat
 import android.view.ViewTreeObserver
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -78,6 +82,7 @@ class LauncherActivity : ComponentActivity() {
                     notificationsViewModel,
                     homeRequests,
                     onOpenApp = ::openApp,
+                    onOpenNotification = ::openNotification,
                     onOpenAppInfo = ::openAppInfo,
                     onOpenSettings = ::openSettings,
                     onOpenNotice = ::openNotice,
@@ -136,17 +141,58 @@ class LauncherActivity : ComponentActivity() {
         view.invalidate()
     }
 
-    private fun openApp(app: InstalledApp) {
+    /**
+     * Opens what a notification points at or, if that is no longer possible, its app. Nothing is checked here: the
+     * control service acts on whatever comes to the front, as for any other way of getting there. Once opened it
+     * leaves the list.
+     */
+    private fun openNotification(item: FilteredItem) {
+        val link = notificationsViewModel.linkOf(item.key)
+        val opened = link != null && send(link, item.packageName) || item.app != null && openApp(item.app)
+        if (opened) {
+            notificationsViewModel.discard(item.key)
+        } else {
+            val message = getString(R.string.filtered_app_gone, item.appLabel)
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** False if the app has cancelled [link]. */
+    private fun send(link: PendingIntent, packageName: String): Boolean =
+        try {
+            link.send(this, 0, null, null, null, null, startFromVisibleScreen())
+            true
+        } catch (e: PendingIntent.CanceledException) {
+            DiagnosticLog.current.error(LogComponent.Launcher, "The link of a notification of $packageName was cancelled", e)
+            false
+        }
+
+    // From Android 14 whoever sends a link has to say it lets it open a screen; this one is on screen to do it.
+    private fun startFromVisibleScreen(): Bundle? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+        } else {
+            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+        }
+        return ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
+    }
+
+    /** False if it couldn't be opened. */
+    private fun openApp(app: InstalledApp): Boolean {
         val intent = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER)
             .setComponent(ComponentName(app.packageName, app.activityName))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        try {
+        return try {
             startActivity(intent)
+            true
         } catch (e: ActivityNotFoundException) {
             DiagnosticLog.current.error(LogComponent.Launcher, "Could not open ${app.packageName}", e)
+            false
         } catch (e: SecurityException) {
             DiagnosticLog.current.error(LogComponent.Launcher, "Not allowed to open ${app.packageName}", e)
+            false
         }
     }
 
