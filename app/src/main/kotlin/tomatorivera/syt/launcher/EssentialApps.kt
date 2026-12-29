@@ -32,7 +32,7 @@ class EssentialApps(private val context: Context) {
             addAll(ownPackages())
             addAll(phoneAndMessages())
             resolvePackage(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))?.let(::add)
-            resolvePackage(Intent(Settings.ACTION_SETTINGS))?.let(::add)
+            androidSettings()?.let(::add)
         }
         val fresh = packages.map { Target.App(it) }.toSet()
         if (fresh != targets) {
@@ -47,6 +47,9 @@ class EssentialApps(private val context: Context) {
         context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage,
         Telephony.Sms.getDefaultSmsPackage(context),
     ).toSet()
+
+    /** Android's Settings. Call it off the main thread. */
+    fun androidSettings(): String? = resolvePackage(Intent(Settings.ACTION_SETTINGS))
 
     private fun resolvePackage(intent: Intent): String? =
         context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
