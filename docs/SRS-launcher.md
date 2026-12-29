@@ -266,7 +266,7 @@ Ver [ADR 0005](adr/0005-main-publica-la-version-diaria.md).
 
 | ID | Requisito |
 |---|---|
-| RF-85 | Existen dos versiones que pueden estar instaladas a la vez, con datos separados: la **diaria** ("syt") y la de **prueba** ("syt dev"). En la de prueba, el retraso de 24 h (RF-50) dura 1 minuto. |
+| RF-85 | Existen dos versiones que pueden estar instaladas a la vez, con datos separados: la **diaria** ("SaveYourTime L") y la de **prueba** ("syt dev"). En la de prueba, el retraso de 24 h (RF-50) dura 1 minuto. |
 | RF-86 | Cada merge a `main` corre los tests, compila la versión diaria firmada y la publica como Release en GitHub con número de versión. Si los tests fallan, no se publica nada. |
 | RF-87 | El script `install.sh` baja el último Release y lo instala en el celular por USB. |
 | RF-88 | Sin cable, la versión diaria se puede instalar o actualizar bajando el APK del Release desde el navegador del celular. |

@@ -59,11 +59,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk="syt-${{ steps.version.outputs.name }}.apk"
+          apk="SaveYourTime-L-${{ steps.version.outputs.name }}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
           gh release create "${{ steps.version.outputs.tag }}" "$apk" \
             --target "$GITHUB_SHA" \
-            --title "syt ${{ steps.version.outputs.name }}" \
+            --title "SaveYourTime L ${{ steps.version.outputs.name }}" \
             --generate-notes
 
       - name: Borrar la clave de firma
