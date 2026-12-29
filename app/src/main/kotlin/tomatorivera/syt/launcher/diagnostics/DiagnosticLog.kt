@@ -148,16 +148,18 @@ class DiagnosticLog(
     /** The whole log, oldest line first. */
     fun readAll(): String = readAllLines().joinToString("\n")
 
-    /** The whole log as lines, oldest first. */
-    fun readAllLines(): List<String> {
-        flush()
-        return try {
-            logFilesOldestFirst().flatMap { it.readLines() }
+    /**
+     * The whole log as lines, oldest first, with every entry logged before the call. It waits for the writer thread,
+     * which does the reading so no rotation happens meanwhile: don't call it from the main thread.
+     */
+    fun readAllLines(): List<String> =
+        try {
+            writer.submit<List<String>> { logFilesOldestFirst().flatMap { it.readLines() } }
+                .get(FLUSH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         } catch (e: Exception) {
             Log.e(tag, "Could not read the log", e)
             emptyList()
         }
-    }
 
     private fun mirrorToLogcat(level: LogLevel, component: LogComponent, message: String, throwable: Throwable?) {
         val text = "${component.name}: $message"

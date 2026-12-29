@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import tomatorivera.syt.launcher.data.AppListCache
@@ -20,6 +21,7 @@ import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.LauncherInstalledApps
 import tomatorivera.syt.launcher.data.ManualBlockRepository
 import tomatorivera.syt.launcher.data.NotificationRepository
+import tomatorivera.syt.launcher.data.PermissionWizardStore
 import tomatorivera.syt.launcher.data.ReasonRepository
 import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.data.SytDatabase
@@ -95,17 +97,35 @@ open class SytApplication : Application() {
     }
 
     /** The control service while it is connected, for whatever needs to ask it to look at the foreground app again. */
-    @Volatile
-    var controlService: ControlService? = null
+    var controlService: ControlService?
+        get() = connectedControlService.value
+        set(value) {
+            connectedControlService.value = value
+        }
+
+    private val connectedControlService = MutableStateFlow<ControlService?>(null)
+
+    /** [controlService] now and every time it connects or disconnects. */
+    val controlServiceChanges: Flow<ControlService?> = connectedControlService
 
     /** Whether Android has the notification listener connected. */
-    @Volatile
-    var isNotificationListenerConnected = false
+    var isNotificationListenerConnected: Boolean
+        get() = notificationListenerConnected.value
+        set(value) {
+            notificationListenerConnected.value = value
+        }
+
+    private val notificationListenerConnected = MutableStateFlow(false)
+
+    /** [isNotificationListenerConnected] now and every time it changes. */
+    val notificationListenerChanges: Flow<Boolean> = notificationListenerConnected
 
     val blockedAttempts: BlockedAttemptRepository by lazy { BlockedAttemptRepository(database.blockedAttemptDao()) }
 
     /** Follows the phone's time zone as it changes: the slots are in local time. */
     open val clock: Clock = SystemZoneClock
+
+    val permissionWizardStore: PermissionWizardStore by lazy { PermissionWizardStore(this) }
 
     val essentialApps: EssentialApps by lazy { EssentialApps(this) }
 

@@ -1,6 +1,5 @@
 package tomatorivera.syt.launcher
 
-import android.content.ActivityNotFoundException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,7 +20,7 @@ import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
-import tomatorivera.syt.launcher.diagnostics.NotificationListenerStatus
+import tomatorivera.syt.launcher.diagnostics.PermissionReport
 import tomatorivera.syt.launcher.diagnostics.ReportData
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
 import tomatorivera.syt.launcher.diagnostics.buildReport
@@ -32,8 +31,8 @@ import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.UndoWindow
 
-/** State of the Settings screen. It decides nothing: it shows the log's state and forwards the user's actions. */
-class SettingsViewModel(
+/** State of the report and the log settings of the Diagnostics screen. It decides nothing: it forwards the user's actions. */
+class ReportViewModel(
     private val log: DiagnosticLog,
     private val appInfo: AppInfo,
     private val reportFiles: ReportFiles,
@@ -42,40 +41,11 @@ class SettingsViewModel(
     private val pendingChanges: Flow<List<PendingChange>>,
     private val undoWindows: Flow<List<UndoWindow>>,
     private val essentialApps: EssentialApps,
-    private val isControlServiceEnabled: () -> Boolean,
-    private val isIgnoringBatteryOptimizations: () -> Boolean,
-    private val isHomeScreen: () -> Boolean,
-    notificationLevels: Flow<Map<Target.App, NotificationLevel>>,
-    private val readNotices: (Map<Target.App, NotificationLevel>) -> List<Notice>,
-    private val notificationListener: () -> NotificationListenerStatus,
+    private val readPermissions: () -> List<PermissionReport>,
     private val doNotDisturbActive: () -> Boolean,
     private val chromeAddressBarRead: () -> Boolean?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    // Empty until they are read, off the main thread.
-    private var levels = emptyMap<Target.App, NotificationLevel>()
-
-    /** What the user has to attend to; read again each time Settings comes back to the foreground. */
-    var notices by mutableStateOf(readNotices(levels))
-        private set
-
-    init {
-        viewModelScope.launch {
-            notificationLevels.collect {
-                levels = it
-                notices = readNotices(it)
-            }
-        }
-    }
-
-    var homeScreen by mutableStateOf(isHomeScreen())
-        private set
-
-    fun refreshPlatformState() {
-        notices = readNotices(levels)
-        homeScreen = isHomeScreen()
-    }
-
     var verbose by mutableStateOf(log.isVerbose)
         private set
 
@@ -111,16 +81,15 @@ class SettingsViewModel(
             val pending = pendingChanges.first()
             val undoable = undoWindows.first().count { it.isOpenAt(alarms.now()) }
             val nextReevaluation = alarms.nextReevaluation(restrictions, pending)
-            val serviceActive = isControlServiceEnabled()
+            val permissions = readPermissions()
             val essentials = withContext(ioDispatcher) { essentialApps.refresh() }
             report = withContext(ioDispatcher) {
                 val text = buildReport(
                     ReportData(
                         appInfo = appInfo,
                         verbose = log.isVerbose,
-                        controlServiceActive = serviceActive,
+                        permissions = permissions,
                         exactAlarmsAllowed = alarms.canScheduleExactAlarms,
-                        batteryOptimizationIgnored = isIgnoringBatteryOptimizations(),
                         doNotDisturbActive = doNotDisturbActive(),
                         nextReevaluation = nextReevaluation,
                         rules = summary,
@@ -131,7 +100,6 @@ class SettingsViewModel(
                         undoableChangeCount = undoable,
                         reasonPromptCount = restrictions.reasonPrompts.size,
                         minReasonLength = restrictions.minReasonLength,
-                        notificationListener = notificationListener(),
                         notificationLevels = restrictions.notificationLevels.values.groupingBy { it }.eachCount(),
                         essentialPackages = essentials.filterIsInstance<Target.App>().map { it.packageName }.toSet(),
                         lastCrash = log.readLastCrash(),
@@ -142,7 +110,6 @@ class SettingsViewModel(
                 log.markCrashesSeen()
                 text
             }
-            notices = notices - Notice.Crash
             generatingReport = false
         }
     }
@@ -194,12 +161,7 @@ class SettingsViewModel(
         message = R.string.settings_report_share_failed
     }
 
-    fun onSettingsOpenFailed(error: ActivityNotFoundException) {
-        log.error(LogComponent.Settings, "Could not open an Android settings screen", error)
-        message = R.string.settings_open_failed
-    }
-
-    fun clearLog() {
+    fun clearLog(onCleared: () -> Unit) {
         viewModelScope.launch {
             withContext(ioDispatcher) {
                 log.clear()
@@ -207,8 +169,8 @@ class SettingsViewModel(
             }
             report = null
             message = null
-            notices = notices - Notice.Crash
             log.info(LogComponent.Settings, "Log cleared")
+            onCleared()
         }
     }
 

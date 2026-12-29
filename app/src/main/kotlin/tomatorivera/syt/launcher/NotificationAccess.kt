@@ -13,18 +13,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import tomatorivera.syt.launcher.rules.NotificationLevel
-import tomatorivera.syt.launcher.rules.Target
 
 private fun listener(context: Context) = ComponentName(context, NotificationService::class.java)
 
 /** Whether the user gave syt access to the notifications. */
 fun isNotificationAccessGranted(context: Context): Boolean =
     context.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(listener(context))
-
-/** Whether the access is needed, as some app is not Normal in [levels], and not given. */
-fun isNotificationAccessMissing(context: Context, levels: Map<Target.App, NotificationLevel>): Boolean =
-    levels.isNotEmpty() && !isNotificationAccessGranted(context)
 
 /** The screen of Android where the access is given to syt. */
 fun notificationAccessSettings(context: Context): Intent =

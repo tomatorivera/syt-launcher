@@ -29,9 +29,8 @@ class DiagnosticReportTest {
         lastCrash: String? = null,
         lines: List<String> = listOf("line 1", "line 2"),
         fullLog: Boolean = false,
-        serviceActive: Boolean = false,
+        permissions: List<PermissionReport> = emptyList(),
         exactAlarms: Boolean = true,
-        batteryIgnored: Boolean = true,
         doNotDisturbActive: Boolean = false,
         nextReevaluation: LocalDateTime? = null,
         rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
@@ -40,19 +39,16 @@ class DiagnosticReportTest {
         reasonPromptCount: Int = 0,
         domainTargets: Int = 0,
         chromeAddressBarRead: Boolean? = null,
-        notificationListener: NotificationListenerStatus = NotificationListenerStatus(accessGranted = false, connected = false),
         notificationLevels: Map<NotificationLevel, Int> = emptyMap(),
     ) = buildReport(
         ReportData(
             info,
             verbose = true,
-            controlServiceActive = serviceActive,
+            permissions = permissions,
             exactAlarmsAllowed = exactAlarms,
-            batteryOptimizationIgnored = batteryIgnored,
             doNotDisturbActive = doNotDisturbActive,
             nextReevaluation = nextReevaluation,
             rules = rules,
-            notificationListener = notificationListener,
             notificationLevels = notificationLevels,
             essentialPackages = essentialPackages,
             domainTargets = domainTargets,
@@ -69,17 +65,11 @@ class DiagnosticReportTest {
     )
 
     @Test
-    fun countsTheAppsByNotificationLevelAndSaysWhetherTheListenerIsConnected() {
-        val text = report(
-            notificationListener = NotificationListenerStatus(accessGranted = true, connected = true),
-            notificationLevels = mapOf(NotificationLevel.Filtered to 2, NotificationLevel.Ignored to 1),
-        )
+    fun countsTheAppsByNotificationLevel() {
+        val text = report(notificationLevels = mapOf(NotificationLevel.Filtered to 2, NotificationLevel.Ignored to 1))
 
-        assertTrue(text.contains("Acceso a notificaciones: otorgado"))
-        assertTrue(text.contains("Servicio de notificaciones: conectado"))
         assertTrue(text.contains("Apps con notificaciones filtradas: 2"))
         assertTrue(text.contains("Apps con notificaciones ignoradas: 1"))
-        assertTrue(report().contains("Servicio de notificaciones: desconectado"))
     }
 
     @Test
@@ -135,16 +125,12 @@ class DiagnosticReportTest {
     }
 
     @Test
-    fun showsTheBatteryOptimizationState() {
-        assertTrue(report(batteryIgnored = true).contains("Optimización de batería: desactivada para syt"))
-        assertTrue(report(batteryIgnored = false).contains("Optimización de batería: activa para syt"))
-    }
+    fun listsEveryPermissionWithItsState() {
+        val permissions = listOf(PermissionReport("Servicio de control", "Falta"), PermissionReport("Pantalla de inicio", "Activo"))
 
-    @Test
-    fun showsTheServiceStateAndVerboseMode() {
-        assertTrue(report().contains("Servicio de control: desactivado"))
-        assertTrue(report(serviceActive = true).contains("Servicio de control: activo"))
-        assertTrue(report().contains("Modo detallado: sí"))
+        val text = report(permissions = permissions)
+
+        assertTrue(text.contains("== Permisos y servicios ==\nServicio de control: Falta\nPantalla de inicio: Activo\n"))
     }
 
     @Test

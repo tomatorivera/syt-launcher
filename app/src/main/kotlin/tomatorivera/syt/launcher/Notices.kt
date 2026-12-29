@@ -10,8 +10,11 @@ enum class Notice { ControlServiceOff, NotificationAccessOff, BatteryOptimized, 
 
 /** The notices that apply right now, the most important first. */
 fun pendingNotices(context: Context, log: DiagnosticLog, levels: Map<Target.App, NotificationLevel>): List<Notice> = buildList {
-    if (!isControlServiceEnabled(context)) add(Notice.ControlServiceOff)
-    if (isNotificationAccessMissing(context, levels)) add(Notice.NotificationAccessOff)
-    if (!isIgnoringBatteryOptimizations(context)) add(Notice.BatteryOptimized)
+    if (SystemPermission.Accessibility.state(context) == PermissionState.Missing) add(Notice.ControlServiceOff)
+    // The access only matters while the notifications of some app don't stay in the panel.
+    if (levels.isNotEmpty() && SystemPermission.Notifications.state(context) == PermissionState.Missing) {
+        add(Notice.NotificationAccessOff)
+    }
+    if (SystemPermission.Battery.state(context) == PermissionState.Missing) add(Notice.BatteryOptimized)
     if (log.hasUnseenCrash) add(Notice.Crash)
 }
