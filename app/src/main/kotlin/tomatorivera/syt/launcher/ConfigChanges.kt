@@ -99,12 +99,18 @@ class ConfigChanges(
     /** The tightening changes whose window hasn't been cleaned up; whether it is still open depends on the time. */
     val undoWindows: Flow<List<UndoWindow>> by lazy { changeDao.observeUndoWindows().map { rows -> rows.map(::toUndoWindow) } }
 
+    /** What a transaction did, to be logged once it is committed. */
+    private data class Outcome(val result: ChangeResult, val message: String, val isRejection: Boolean = false)
+
+    private fun tell(outcome: Outcome): ChangeResult {
+        if (outcome.isRejection) log.warn(LogComponent.Rules, outcome.message) else log.info(LogComponent.Rules, outcome.message)
+        return outcome.result
+    }
+
     /** Applies [request] or leaves it pending, as the domain decides. */
     suspend fun submit(request: ChangeRequest): ChangeResult = withContext(CHANGE_CONTEXT) {
-        val result = lock.withLock {
-            applyDueLocked()
-            database.withTransaction { decideAndWrite(request) }
-        }
+        applyDue()
+        val result = lock.withLock { tell(database.withTransaction { decideAndWrite(request) }) }
         when (result) {
             ChangeResult.Applied, is ChangeResult.Undoable -> onChanged(appliedReason(request))
             is ChangeResult.Delayed -> onChanged(RescheduleReason.PendingChangesUpdated)
@@ -115,25 +121,29 @@ class ConfigChanges(
 
     /** Takes back the change of an undo window, at once. */
     suspend fun undo(id: Long): ChangeResult = withContext(CHANGE_CONTEXT) {
+        applyDue()
         var reverted: Operation? = null
         val result = lock.withLock {
-            applyDueLocked()
-            database.withTransaction {
-                val window = storedUndoWindows().firstOrNull { it.id == id } ?: return@withTransaction ChangeResult.Expired
+            val outcome = database.withTransaction {
+                val window = storedUndoWindows().firstOrNull { it.id == id }
+                    ?: return@withTransaction Outcome(ChangeResult.Expired, "There is nothing left to undo", isRejection = true)
                 val what = describe(window.request)
-                when (decideUndo(current(), window, storedPending(), clock.instant())) {
-                    UndoDecision.Apply -> {
-                        write(window.revert)
-                        changeDao.deleteUndoWindow(id)
-                        log.info(LogComponent.Rules, "Undone: $what")
-                        reverted = window.revert
-                        ChangeResult.Applied
-                    }
+                val refused = when (decideUndo(current(), window, storedPending(), clock.instant())) {
+                    UndoDecision.Apply -> null
                     UndoDecision.Expired -> ChangeResult.Expired
                     UndoDecision.Locked -> ChangeResult.Locked
                     UndoDecision.Missing -> ChangeResult.Missing
-                }.also { if (it != ChangeResult.Applied) log.warn(LogComponent.Rules, "Could not undo $what: $it") }
+                }
+                if (refused != null) {
+                    Outcome(refused, "Could not undo $what: $refused", isRejection = true)
+                } else {
+                    write(window.revert)
+                    changeDao.deleteUndoWindow(id)
+                    reverted = window.revert
+                    Outcome(ChangeResult.Applied, "Undone: $what")
+                }
             }
+            tell(outcome)
         }
         reverted?.let { onChanged(appliedReason(it)) }
         result
@@ -147,36 +157,35 @@ class ConfigChanges(
                 RescheduleReason.ManualBlockChanged
         }
 
-    private suspend fun decideAndWrite(request: ChangeRequest): ChangeResult =
+    private suspend fun decideAndWrite(request: ChangeRequest): Outcome =
         when (val decision = decide(current(), request, storedPending(), openUndoWindows())) {
-            ChangeDecision.Locked -> ChangeResult.Locked.also {
-                log.warn(LogComponent.Rules, "Rejected ${describe(request)}: it has a pending change")
-            }
-            ChangeDecision.Missing -> ChangeResult.Missing.also {
-                log.warn(LogComponent.Rules, "Rejected ${describe(request)}: it no longer exists")
-            }
+            ChangeDecision.Locked ->
+                Outcome(ChangeResult.Locked, "Rejected ${describe(request)}: it has a pending change", isRejection = true)
+            ChangeDecision.Missing ->
+                Outcome(ChangeResult.Missing, "Rejected ${describe(request)}: it no longer exists", isRejection = true)
             ChangeDecision.Delay -> {
                 val now = clock.instant()
                 val dueAt = now + delay
                 changeDao.insertPending(
                     PendingChangeEntity(0, OperationCodec.encode(request), now.toEpochMilli(), dueAt.toEpochMilli()),
                 )
-                log.info(LogComponent.Rules, "Requested ${describe(request)}: loosening, applies at ${local(dueAt)}")
-                ChangeResult.Delayed(dueAt)
+                Outcome(ChangeResult.Delayed(dueAt), "Requested ${describe(request)}: loosening, applies at ${local(dueAt)}")
             }
             is ChangeDecision.Apply -> apply(request, decision.kind)
         }
 
     /** Writes a change that doesn't wait and, when it tightens, keeps how to undo it. */
-    private suspend fun apply(request: ChangeRequest, kind: ChangeKind): ChangeResult {
+    private suspend fun apply(request: ChangeRequest, kind: ChangeKind): Outcome {
         val before = current()
         val createdId = write(request)
-        log.info(LogComponent.Rules, "Requested ${describe(request)}: ${kindText(kind)}, applied")
+        // The id of what was just created isn't part of the request.
+        val created = createdId?.let { " as $it" }.orEmpty()
+        val message = "Requested ${describe(request)}: ${kindText(kind)}, applied$created"
         // A removal leaves nothing to take an older change back from.
         val removed = request is DeleteRule || request is RemoveReasonPrompt
         if (kind != ChangeKind.Tightening) {
             if (removed) forgetUndo(request.entity)
-            return ChangeResult.Applied
+            return Outcome(ChangeResult.Applied, message)
         }
         val revert = revertOf(request, before, createdId)
         forgetUndo(revert.entity)
@@ -184,7 +193,7 @@ class ConfigChanges(
         changeDao.insertUndoWindow(
             UndoWindowEntity(0, OperationCodec.encode(request), OperationCodec.encode(revert), expiresAt.toEpochMilli()),
         )
-        return ChangeResult.Undoable(expiresAt)
+        return Outcome(ChangeResult.Undoable(expiresAt), message)
     }
 
     private suspend fun forgetUndo(entity: ChangedEntity?) {
@@ -204,30 +213,36 @@ class ConfigChanges(
     }
 
     /**
-     * Applies the pending changes that are due and returns whether there was any. Doing it again changes nothing. It
-     * doesn't call [onChanged]: it is part of setting the alarm.
+     * Applies the pending changes that are due and returns whether there was any. Doing it again changes nothing. When
+     * there was, [onChanged] sets the alarm again, whatever happens to who asked.
      */
-    suspend fun applyDue(): Boolean = withContext(Dispatchers.Default) { lock.withLock { applyDueLocked() } }
+    suspend fun applyDue(): Boolean = withContext(CHANGE_CONTEXT) {
+        val applied = applyDueAt(clock.instant())
+        if (applied) onChanged(RescheduleReason.PendingChangesApplied)
+        applied
+    }
 
-    private suspend fun applyDueLocked(): Boolean {
-        val now = clock.instant()
+    /** [applyDue] as part of setting the alarm, which is done by the caller, for what is due at [now]. */
+    suspend fun applyDueAt(now: Instant): Boolean = lock.withLock {
         changeDao.deleteExpiredUndoWindows(now.toEpochMilli())
         val due = storedPending().filter { it.dueAt <= now }
         // One transaction each: the change is written and stops being pending together.
-        due.forEach { change -> database.withTransaction { applyPending(change) } }
-        return due.isNotEmpty()
+        due.forEach { change -> tell(database.withTransaction { applyPending(change) }) }
+        due.isNotEmpty()
     }
 
-    private suspend fun applyPending(change: PendingChange) {
-        if (current().after(change.request) == null) {
-            log.warn(LogComponent.Rules, "Discarded pending change ${change.id} (${describe(change.request)}): it no longer exists")
+    private suspend fun applyPending(change: PendingChange): Outcome {
+        val what = "pending change ${change.id} (${describe(change.request)})"
+        val outcome = if (current().after(change.request) == null) {
+            Outcome(ChangeResult.Missing, "Discarded $what: it no longer exists", isRejection = true)
         } else {
             write(change.request)
             // Undoing an earlier change now would also take this one back, which nothing decided.
             forgetUndo(change.request.entity)
-            log.info(LogComponent.Rules, "Applied pending change ${change.id} (${describe(change.request)})")
+            Outcome(ChangeResult.Applied, "Applied $what")
         }
         changeDao.deletePending(change.id)
+        return outcome
     }
 
     private suspend fun current(): Restrictions = Restrictions(

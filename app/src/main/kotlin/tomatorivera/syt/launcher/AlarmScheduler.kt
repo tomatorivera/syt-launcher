@@ -41,12 +41,13 @@ data class ScheduledState(val restrictions: Restrictions, val pending: List<Pend
 /**
  * Keeps a single exact alarm set for the next instant at which some rule starts or ends a slot, a manual block starts
  * or ends or a pending change is due ([nextWakeUp]), so the control service wakes up exactly then instead of polling.
- * [currentState] reads what is stored.
+ * [currentState] brings what is stored up to date with the instant it is given and reads it; the alarm is set from
+ * that same instant, so what becomes due meanwhile is not lost: its alarm goes off at once.
  */
 class AlarmScheduler(
     private val context: Context,
     private val clock: Clock,
-    private val currentState: suspend () -> ScheduledState,
+    private val currentState: suspend (now: Instant) -> ScheduledState,
 ) {
     private val log get() = DiagnosticLog.current
     private val alarmManager: AlarmManager get() = context.getSystemService(AlarmManager::class.java)
@@ -55,8 +56,11 @@ class AlarmScheduler(
     val canScheduleExactAlarms: Boolean get() = alarmManager.canScheduleExactAlarms()
 
     /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
-    fun nextReevaluation(restrictions: Restrictions, pending: List<PendingChange>): LocalDateTime? =
-        nextWakeUp(restrictions, pending, clock.instant(), clock.zone)?.atZone(clock.zone)?.toLocalDateTime()
+    fun nextReevaluation(
+        restrictions: Restrictions,
+        pending: List<PendingChange>,
+        now: Instant = clock.instant(),
+    ): LocalDateTime? = nextWakeUp(restrictions, pending, now, clock.zone)?.atZone(clock.zone)?.toLocalDateTime()
 
     fun now(): Instant = clock.instant()
 
@@ -77,15 +81,18 @@ class AlarmScheduler(
      */
     suspend fun reschedule(reason: RescheduleReason) {
         try {
-            lock.withLock { schedule(currentState(), reason) }
+            lock.withLock {
+                val now = clock.instant()
+                schedule(currentState(now), now, reason)
+            }
         } catch (e: SQLiteException) {
             log.error(LogComponent.Database, "Could not read the rules to set the alarm because ${reason.text}", e)
         }
         reschedules.update { it + 1 }
     }
 
-    private fun schedule(state: ScheduledState, reason: RescheduleReason) {
-        val next = nextReevaluation(state.restrictions, state.pending)
+    private fun schedule(state: ScheduledState, now: Instant, reason: RescheduleReason) {
+        val next = nextReevaluation(state.restrictions, state.pending, now)
         if (next == null) {
             alarmManager.cancel(pendingIntent())
             log.info(LogComponent.Alarms, "No alarm set because ${reason.text}: nothing starts or ends")

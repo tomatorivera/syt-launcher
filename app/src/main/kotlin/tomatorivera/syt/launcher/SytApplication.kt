@@ -77,9 +77,9 @@ open class SytApplication : Application() {
     // The due pending changes are applied and the ended manual blocks deleted whenever the alarm is set again, which
     // happens when the alarm for them fires, when the phone restarts and when the control service connects.
     val alarmScheduler: AlarmScheduler by lazy {
-        AlarmScheduler(this, clock) {
-            configChanges.applyDue()
-            manualBlockRepository.deleteEnded(LocalDateTime.now(clock))
+        AlarmScheduler(this, clock) { now ->
+            configChanges.applyDueAt(now)
+            manualBlockRepository.deleteEnded(LocalDateTime.ofInstant(now, clock.zone))
             ScheduledState(restrictions.first(), configChanges.pending.first())
         }
     }

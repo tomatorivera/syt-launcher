@@ -209,10 +209,7 @@ class SettingsActivity : ComponentActivity() {
 
     // In case the alarm for a pending change didn't arrive, or arrives late.
     private fun applyDueChanges() {
-        val app = sytApplication
-        lifecycleScope.launch {
-            if (app.configChanges.applyDue()) app.alarmScheduler.reschedule(RescheduleReason.PendingChangesApplied)
-        }
+        lifecycleScope.launch { sytApplication.configChanges.applyDue() }
     }
 
     private fun openSettings(intent: Intent) {

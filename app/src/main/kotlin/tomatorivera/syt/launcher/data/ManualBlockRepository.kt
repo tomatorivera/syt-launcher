@@ -20,36 +20,36 @@ class ManualBlockRepository(private val dao: ManualBlockDao, private val onChang
     suspend fun getAll(): List<ManualBlock> = dao.getAll().map(::toManualBlock)
 
     /** Stores a block of [targets] from [start] to [end] and returns its id. */
-    suspend fun create(targets: Set<Target>, start: LocalDateTime, end: LocalDateTime): Long =
-        store(targets, start, end).also { onChanged() }
-
-    suspend fun extend(id: Long, end: LocalDateTime) {
-        storeExtension(id, end)
-        onChanged()
-    }
-
-    // The writes without the change hook, for [ConfigChanges], which announces its changes itself once committed.
-
-    suspend fun store(targets: Set<Target>, start: LocalDateTime, end: LocalDateTime): Long {
-        val id = dao.save(ManualBlockEntity(0, start.toString(), end.toString()), targets.toList())
+    suspend fun create(targets: Set<Target>, start: LocalDateTime, end: LocalDateTime): Long {
+        val id = store(targets, start, end)
         DiagnosticLog.current.info(LogComponent.Rules, "Manual block $id created until $end (${targets.size} targets)")
+        onChanged()
         return id
     }
 
+    suspend fun extend(id: Long, end: LocalDateTime) {
+        storeExtension(id, end)
+        DiagnosticLog.current.info(LogComponent.Rules, "Manual block $id extended until $end")
+        onChanged()
+    }
+
+    // The writes without the change hook or a log, for [ConfigChanges], which announces and logs its changes itself
+    // once they are committed.
+
+    suspend fun store(targets: Set<Target>, start: LocalDateTime, end: LocalDateTime): Long =
+        dao.save(ManualBlockEntity(0, start.toString(), end.toString()), targets.toList())
+
     suspend fun storeExtension(id: Long, end: LocalDateTime) {
         dao.setEnd(id, end.toString())
-        DiagnosticLog.current.info(LogComponent.Rules, "Manual block $id extended until $end")
     }
 
     /** Gives a block back the [end] it had before an extension that is being undone. */
     suspend fun storeRestoredEnd(id: Long, end: LocalDateTime) {
         dao.setEnd(id, end.toString())
-        DiagnosticLog.current.info(LogComponent.Rules, "Manual block $id ends at $end again")
     }
 
     suspend fun remove(id: Long) {
         dao.delete(listOf(id))
-        DiagnosticLog.current.info(LogComponent.Rules, "Manual block $id deleted")
     }
 
     /** Deletes the blocks that have ended at [now]. It doesn't call the change hook: it is part of setting the alarm. */

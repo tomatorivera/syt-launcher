@@ -2,6 +2,7 @@ package tomatorivera.syt.launcher
 
 import android.app.AlarmManager
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -17,9 +18,12 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.TimeZone
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
+import tomatorivera.syt.launcher.data.SytDatabase
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.Access
 import tomatorivera.syt.launcher.rules.BlockDuringRule
@@ -35,6 +40,8 @@ import tomatorivera.syt.launcher.rules.ExtendManualBlock
 import tomatorivera.syt.launcher.rules.CreateManualBlock
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.DeleteRule
+import tomatorivera.syt.launcher.rules.PendingChange
+import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Rule as DomainRule
 import tomatorivera.syt.launcher.rules.SaveRule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
@@ -184,6 +191,90 @@ class ConfigChangesTest {
         assertEquals(true, log.contains("Requested deleting rule $id: loosening, applies at 2026-12-16T10:00"))
         assertEquals(true, log.contains("Applied pending change 1 (deleting rule $id)"))
         assertEquals(false, log.contains("Secret name"))
+    }
+
+    @Test
+    fun aChangeThatBecomesDueWhileTheAlarmIsBeingSetGetsAnImmediateOne() {
+        val now = app.clock.instant()
+        val dueAt = now + Duration.ofSeconds(1)
+        val scheduler = AlarmScheduler(app, app.clock) {
+            // Time passes between applying what is due and setting the alarm.
+            app.clock.set(dueAt + Duration.ofSeconds(1))
+            ScheduledState(Restrictions(emptyList()), listOf(PendingChange(1, DeleteRule(1), now, dueAt)))
+        }
+
+        runBlocking { scheduler.reschedule(RescheduleReason.TimeChanged) }
+
+        assertEquals(dueAt.toEpochMilli(), alarms.peekNextScheduledAlarm()?.triggerAtTime)
+    }
+
+    @Test
+    fun applyingWhatIsDueSetsTheAlarmAgainEvenIfWhoAskedIsGone() {
+        submit(DeleteRule(storeRule()))
+        passTheWait()
+
+        runBlocking {
+            val asking = launch(start = CoroutineStart.UNDISPATCHED) { app.configChanges.applyDue() }
+            asking.cancel()
+            asking.join()
+        }
+
+        assertEquals(true, DiagnosticLog.current.readAll().contains("because pending changes were applied"))
+    }
+
+    @Test
+    fun aRejectedRequestStillSetsTheAlarmForWhatItAppliedOnTheWay() {
+        submit(DeleteRule(storeRule()))
+        passTheWait()
+
+        assertEquals(ChangeResult.Missing, submit(DeleteRule(99)))
+
+        assertEquals(true, DiagnosticLog.current.readAll().contains("because pending changes were applied"))
+    }
+
+    @Test
+    fun anUndoThatIsRefusedStillSetsTheAlarmForWhatItAppliedOnTheWay() {
+        submit(DeleteRule(storeRule()))
+        passTheWait()
+
+        assertEquals(ChangeResult.Expired, runBlocking { app.configChanges.undo(99) })
+
+        assertEquals(true, DiagnosticLog.current.readAll().contains("because pending changes were applied"))
+    }
+
+    @Test
+    fun aChangeThatIsNotStoredIsNotLoggedAsApplied() {
+        failOn("INSERT ON undo_windows")
+
+        assertThrows(SQLiteException::class.java) { submit(SaveRule(allDay())) }
+        assertThrows(SQLiteException::class.java) {
+            val start = LocalDateTime.of(2026, 12, 15, 10, 0)
+            submit(CreateManualBlock(setOf(INSTAGRAM), start, start.plusHours(1)))
+        }
+
+        val log = DiagnosticLog.current.readAll()
+        assertEquals(false, log.contains("applied"))
+        assertEquals(false, log.contains("Manual block 1 created"))
+        assertEquals(emptyList<DomainRule>(), rules())
+    }
+
+    @Test
+    fun aPendingChangeThatIsNotStoredIsNotLoggedAsApplied() {
+        submit(DeleteRule(storeRule()))
+        passTheWait()
+        failOn("DELETE ON pending_changes")
+
+        assertThrows(SQLiteException::class.java) { runBlocking { app.configChanges.applyDue() } }
+
+        assertEquals(false, DiagnosticLog.current.readAll().contains("Applied pending change"))
+        assertEquals(1, rules().size)
+    }
+
+    /** Makes the database refuse [event], so the transaction it is part of is rolled back. */
+    private fun failOn(event: String) {
+        val database = SytDatabase.open(app)
+        database.openHelper.writableDatabase.execSQL("CREATE TRIGGER refuse BEFORE $event BEGIN SELECT RAISE(ABORT, 'refused'); END")
+        database.close()
     }
 
     @Test
