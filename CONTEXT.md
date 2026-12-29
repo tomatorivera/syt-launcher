@@ -75,8 +75,12 @@ _Avoid_: Estadísticas, registro (el log es el de diagnóstico)
 ### Notificaciones
 
 **Nivel de notificación** (`NotificationLevel`):
-Destino fijo de las notificaciones de una app, independiente de sus bloqueos. De más a menos visible: **Normal** (`Normal`) queda en el panel de Android, **Filtrada** (`Filtered`) solo aparece en la pantalla de filtradas e **Ignorada** (`Ignored`) se descarta.
+Destino fijo de las notificaciones de una app, independiente de sus bloqueos. De más a menos visible: **Normal** (`Normal`) queda en el panel de Android, **Filtrada** (`Filtered`) solo aparece en la pantalla de filtradas e **Ignorada** (`Ignored`) se descarta. Una app sin nivel elegido está en el que rige por defecto: **Normal** hasta la elección inicial y **Filtrada** desde entonces (solo las apps con ícono de inicio; el resto y syt quedan en Normal).
 _Avoid_: Prioridad, importancia
+
+**Elección inicial** (`InitialChoice`):
+La única vez que el usuario marca de una vez qué apps notifican. Al confirmarla, el nivel por defecto pasa a ser Filtrada. Los niveles ya elegidos se conservan y no se puede repetir ni anular.
+_Avoid_: Configuración inicial, asistente (es solo uno de los lugares donde se ofrece)
 
 **Plazo de las filtradas** (`NotificationRetention`):
 Días que se conserva una notificación filtrada, contados desde que syt la guardó; una actualización de la misma notificación lo reinicia. Cumplido el plazo se borra. No es una restricción: cambiarlo se aplica al instante.
