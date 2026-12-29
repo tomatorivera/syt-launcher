@@ -22,4 +22,12 @@ object SytColors {
 
     /** Blue surfaces, under white text. */
     val BlueFill = Color(0xFF006BFF)
+
+    /** A blue dark enough to be a background for white text. */
+    val BlueSurface = Color(0xFF0A2A4D)
+
+    // The design has no red: these are only for what went wrong.
+    val Error = Color(0xFFFF6166)
+    val ErrorSurface = Color(0xFF3C1618)
+    val OnErrorSurface = Color(0xFFFFB2B4)
 }

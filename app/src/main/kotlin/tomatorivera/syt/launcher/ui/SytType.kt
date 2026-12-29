@@ -2,6 +2,7 @@ package tomatorivera.syt.launcher.ui
 
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
@@ -42,5 +43,12 @@ object SytType {
         line: TextUnit,
         weight: FontWeight = FontWeight.Normal,
         spacing: TextUnit = 0.sp,
-    ) = TextStyle(fontSize = size, lineHeight = line, fontWeight = weight, letterSpacing = spacing)
+    ) = TextStyle(
+        fontSize = size,
+        lineHeight = line,
+        fontWeight = weight,
+        letterSpacing = spacing,
+        // By default Compose cuts the space above the first line and below the last, and the design keeps it.
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+    )
 }

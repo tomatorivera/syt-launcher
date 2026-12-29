@@ -8,7 +8,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,13 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +59,7 @@ import tomatorivera.syt.launcher.ui.IconSquare
 import tomatorivera.syt.launcher.ui.SytButton
 import tomatorivera.syt.launcher.ui.SytButtonKind
 import tomatorivera.syt.launcher.ui.SytColors
+import tomatorivera.syt.launcher.ui.SytOutlinedIconButton
 import tomatorivera.syt.launcher.ui.SytType
 
 /**
@@ -206,19 +204,7 @@ private fun ReasonScreen(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedIconButton(
-                        onClick = onHome,
-                        modifier = Modifier.size(52.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, SytColors.Outline),
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_house),
-                            stringResource(R.string.block_home),
-                            Modifier.size(20.dp),
-                            tint = SytColors.Text,
-                        )
-                    }
+                    SytOutlinedIconButton(R.drawable.ic_house, stringResource(R.string.block_home), onClick = onHome)
                     SytButton(
                         stringResource(R.string.reason_enter),
                         onClick = viewModel::enter,

@@ -13,6 +13,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,6 +35,12 @@ enum class SytButtonKind(val container: Color, val content: Color, val border: C
     Outlined(Color.Transparent, SytColors.Text, SytColors.Outline),
 }
 
+// What every button of the design shares.
+private val BUTTON_HEIGHT = 52.dp
+private val BUTTON_SHAPE = RoundedCornerShape(10.dp)
+
+private fun outline(color: Color) = BorderStroke(1.dp, color)
+
 /** A full width button, with an icon before its text if it has one. It grows with the text. */
 @Composable
 fun SytButton(
@@ -46,16 +53,16 @@ fun SytButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp),
+        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = BUTTON_HEIGHT),
         enabled = enabled,
-        shape = RoundedCornerShape(10.dp),
+        shape = BUTTON_SHAPE,
         colors = ButtonDefaults.buttonColors(
             containerColor = kind.container,
             contentColor = kind.content,
             disabledContainerColor = SytColors.Disabled,
             disabledContentColor = SytColors.Tertiary,
         ),
-        border = kind.border?.let { BorderStroke(1.dp, it) },
+        border = kind.border?.let(::outline),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(
@@ -66,6 +73,24 @@ fun SytButton(
             icon?.let { Icon(painterResource(it), contentDescription = null, modifier = Modifier.size(20.dp)) }
             Text(text, style = SytType.BodyStrong, textAlign = TextAlign.Center)
         }
+    }
+}
+
+/** An outlined button with only an icon, as tall as [SytButton], to sit next to one. */
+@Composable
+fun SytOutlinedIconButton(
+    @DrawableRes icon: Int,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedIconButton(
+        onClick = onClick,
+        modifier = modifier.size(BUTTON_HEIGHT),
+        shape = BUTTON_SHAPE,
+        border = outline(SytColors.Outline),
+    ) {
+        Icon(painterResource(icon), description, Modifier.size(20.dp), tint = SytColors.Text)
     }
 }
 
