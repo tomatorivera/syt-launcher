@@ -31,10 +31,14 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.time.format.DateTimeFormatter
-import tomatorivera.syt.launcher.rules.DayAttempts
+import kotlinx.coroutines.launch
+import tomatorivera.syt.launcher.rules.DayBlockedAttempts
 import tomatorivera.syt.launcher.rules.Reason
 import tomatorivera.syt.launcher.rules.Target
 
@@ -44,7 +48,13 @@ class HistoryActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val app = sytApplication
-                HistoryViewModel(app.reasonRepository, app.blockedAttempts, app.appListCache.apps, app.clock)
+                HistoryViewModel(
+                    reasons = app.reasonRepository,
+                    attempts = app.blockedAttempts,
+                    apps = app.appListCache.apps,
+                    clock = app.clock,
+                    minuteTicks = app.minuteTicks(),
+                )
             }
         }
     }
@@ -52,6 +62,7 @@ class HistoryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.observe() } }
         setContent {
             SytTheme { HistoryScreen(viewModel) }
         }
@@ -144,7 +155,7 @@ private fun TargetFilter(targets: List<Pair<Target, String>>, selected: Target?,
 }
 
 @Composable
-private fun AttemptsByDay(attempts: List<DayAttempts>, dayNames: Array<String>) {
+private fun AttemptsByDay(attempts: List<DayBlockedAttempts>, dayNames: Array<String>) {
     Row(modifier = Modifier.fillMaxWidth()) {
         attempts.forEachIndexed { index, day ->
             Column(

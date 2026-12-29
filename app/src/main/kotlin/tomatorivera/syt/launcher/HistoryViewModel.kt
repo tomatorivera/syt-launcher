@@ -33,8 +33,11 @@ class HistoryViewModel(
     attempts: BlockedAttemptRepository,
     apps: Flow<List<InstalledApp>?>,
     private val clock: Clock,
+    // Emits at once and then whenever the time, and so maybe the day, has changed.
+    private val minuteTicks: Flow<Unit>,
 ) : ViewModel() {
-    private val week = MutableStateFlow(Week.containing(today()))
+    private val today = MutableStateFlow(LocalDate.now(clock))
+    private val week = MutableStateFlow(Week.containing(today.value))
     private val filter = MutableStateFlow<Target?>(null)
 
     private val stored = week.flatMapLatest { week ->
@@ -46,30 +49,33 @@ class HistoryViewModel(
 
     /** Null until the first read finishes. */
     val state: StateFlow<HistoryState?> =
-        combine(stored, filter, apps.filterNotNull()) { (week, weekReasons, weekAttempts), filter, installed ->
+        combine(stored, filter, apps.filterNotNull(), today) { (week, weekReasons, weekAttempts), filter, installed, day ->
             HistoryState(
                 history = weekHistory(week, weekReasons, weekAttempts, filter),
-                hasNextWeek = week.next(today()) != null,
+                hasNextWeek = week.next(day) != null,
                 labels = installed.associate { it.packageName to it.label },
             )
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    /** Keeps the day current, to know whether there is a next week. Runs only while the screen is shown. */
+    suspend fun observe() {
+        minuteTicks.collect { today.value = LocalDate.now(clock) }
+    }
+
     fun showPreviousWeek() {
         week.value = week.value.previous()
     }
 
     fun showNextWeek() {
-        week.value = week.value.next(today()) ?: return
+        week.value = week.value.next(today.value) ?: return
     }
 
     /** Shows only [target], or everything if null. */
     fun filterBy(target: Target?) {
         filter.value = target
     }
-
-    private fun today(): LocalDate = LocalDate.now(clock)
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

@@ -41,12 +41,12 @@ class HistoryTest {
     @Test
     fun `attempts are counted by day, with the days without attempts in zero`() {
         val attempts = listOf(
-            AttemptTime(instagram, at(14, 0, 0)),
-            AttemptTime(instagram, at(16, 9)),
-            AttemptTime(youtube, at(16, 23, 59)),
-            AttemptTime(instagram, at(20, 23, 59)),
-            AttemptTime(instagram, at(13, 23, 59)),
-            AttemptTime(instagram, at(21, 0, 0)),
+            BlockedAttemptTime(instagram, at(14, 0, 0)),
+            BlockedAttemptTime(instagram, at(16, 9)),
+            BlockedAttemptTime(youtube, at(16, 23, 59)),
+            BlockedAttemptTime(instagram, at(20, 23, 59)),
+            BlockedAttemptTime(instagram, at(13, 23, 59)),
+            BlockedAttemptTime(instagram, at(21, 0, 0)),
         )
 
         val history = weekHistory(week, emptyList(), attempts, filter = null)
@@ -62,7 +62,7 @@ class HistoryTest {
         fun local(day: Int, hour: Int, minute: Int) =
             ZonedDateTime.of(2026, 9, day, hour, minute, 0, 0, santiago).toLocalDateTime()
         val changeWeek = Week.containing(local(6, 1, 0).toLocalDate())
-        val attempts = listOf(local(5, 23, 59), local(6, 1, 0), local(6, 23, 59)).map { AttemptTime(instagram, it) }
+        val attempts = listOf(local(5, 23, 59), local(6, 1, 0), local(6, 23, 59)).map { BlockedAttemptTime(instagram, it) }
 
         val history = weekHistory(changeWeek, emptyList(), attempts, filter = null)
 
@@ -76,7 +76,7 @@ class HistoryTest {
         val newer = Reason(instagram, "post the photos", at(17, 9))
         val outside = Reason(Target.App("com.twitter.android"), "last week", at(13))
 
-        val history = weekHistory(week, listOf(older, outside, newer), listOf(AttemptTime(youtube, at(16))), null)
+        val history = weekHistory(week, listOf(older, outside, newer), listOf(BlockedAttemptTime(youtube, at(16))), null)
 
         assertEquals(setOf(instagram, youtube), history.targets)
         assertEquals(listOf(newer, older), history.reasons)
@@ -86,7 +86,7 @@ class HistoryTest {
     fun `the filter applies to reasons and attempts`() {
         val reason = Reason(instagram, "answer a friend", at(15))
         val reasons = listOf(reason, Reason(youtube, "a recipe", at(15)))
-        val attempts = listOf(AttemptTime(instagram, at(14)), AttemptTime(youtube, at(16)))
+        val attempts = listOf(BlockedAttemptTime(instagram, at(14)), BlockedAttemptTime(youtube, at(16)))
 
         val history = weekHistory(week, reasons, attempts, filter = instagram)
 
@@ -97,12 +97,17 @@ class HistoryTest {
     }
 
     @Test
-    fun `a filter for a target with nothing that week is not applied`() {
-        val reason = Reason(youtube, "a recipe", at(15))
+    fun `a filter for a target with nothing that week stays applied and is still offered`() {
+        val history = weekHistory(
+            week,
+            listOf(Reason(youtube, "a recipe", at(15))),
+            listOf(BlockedAttemptTime(youtube, at(16))),
+            filter = instagram,
+        )
 
-        val history = weekHistory(week, listOf(reason), emptyList(), filter = instagram)
-
-        assertNull(history.filter)
-        assertEquals(listOf(reason), history.reasons)
+        assertEquals(instagram, history.filter)
+        assertEquals(setOf(instagram, youtube), history.targets)
+        assertEquals(emptyList<Reason>(), history.reasons)
+        assertEquals(listOf(0, 0, 0, 0, 0, 0, 0), history.attempts.map { it.count })
     }
 }

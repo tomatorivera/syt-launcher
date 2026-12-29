@@ -3,6 +3,7 @@ package tomatorivera.syt.launcher.data
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import tomatorivera.syt.launcher.rules.DEFAULT_MIN_REASON_LENGTH
 import tomatorivera.syt.launcher.rules.Reason
@@ -42,8 +43,7 @@ class ReasonRepository(private val dao: ReasonDao) {
     }
 
     /** The reasons written on [date], for any target. */
-    suspend fun reasonsOn(date: LocalDate): List<Reason> =
-        dao.reasonsStartingWith(date.toString()).map { it.toReason() }
+    suspend fun reasonsOn(date: LocalDate): List<Reason> = reasonsBetween(date, date.plusDays(1)).first()
 
     /** The reasons written from [from] up to before [until], for any target, again after every new one. */
     fun reasonsBetween(from: LocalDate, until: LocalDate): Flow<List<Reason>> =
