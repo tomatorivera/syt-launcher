@@ -133,7 +133,8 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
                 val dayNames = stringArrayResource(R.array.day_abbreviations)
                 viewModel.slots.forEachIndexed { index, scheduled ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // With 12 hour times the three don't fit a narrow phone in one line.
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                             OutlinedButton(onClick = { editing = index to true }) { Text(scheduled.slot.start.format(time)) }
                             Text("–")
                             OutlinedButton(onClick = { editing = index to false }) { Text(scheduled.slot.end.format(time)) }

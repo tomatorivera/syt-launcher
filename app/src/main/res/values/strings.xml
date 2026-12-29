@@ -195,9 +195,9 @@
     <string name="settings_favorite_down_of">Bajar %1$s</string>
     <string name="launcher_app_blocked">Bloqueada</string>
     <string name="launcher_all_apps">Tus apps</string>
-    <string name="launcher_notice_service_off">No se bloquea nada. Activar el servicio</string>
-    <string name="launcher_notice_notification_access_off">No se filtran las notificaciones. Dar acceso</string>
-    <string name="launcher_notice_battery_optimized">Android puede detener el control. Revisar batería</string>
+    <string name="launcher_notice_service_off">Bloqueo apagado. Activar el servicio</string>
+    <string name="launcher_notice_notification_access_off">Filtrado apagado. Dar acceso</string>
+    <string name="launcher_notice_battery_optimized">Control en riesgo. Revisar batería</string>
     <string name="launcher_notice_crash">La app se cerró sola. Ver reporte</string>
     <string name="settings_wallpaper">Fondo de pantalla</string>
     <string name="settings_wallpaper_system">Fondo del sistema.</string>

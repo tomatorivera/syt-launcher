@@ -13,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -23,8 +24,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.rules.NotificationLevel
+import tomatorivera.syt.launcher.rules.Target
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestSytApplication::class)
@@ -36,8 +40,8 @@ class LauncherNoticesTest {
     private var scenario: ActivityScenario<LauncherActivity>? = null
 
     private val crashNotice = "La app se cerró sola. Ver reporte"
-    private val serviceNotice = "No se bloquea nada. Activar el servicio"
-    private val batteryNotice = "Android puede detener el control. Revisar batería"
+    private val serviceNotice = "Bloqueo apagado. Activar el servicio"
+    private val batteryNotice = "Control en riesgo. Revisar batería"
 
     @Before
     fun everythingInOrder() {
@@ -79,6 +83,24 @@ class LauncherNoticesTest {
     private fun comeBack() {
         scenario?.moveToState(Lifecycle.State.CREATED)
         scenario?.moveToState(Lifecycle.State.RESUMED)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h640dp")
+    fun everyNoticeFitsInOneLineOnANarrowPhone() {
+        enableService(false)
+        excludeFromBatteryOptimizations(false)
+        DiagnosticLog.current.recordCrash(Thread.currentThread(), RuntimeException("boom"))
+        // The notification access only matters while some app's notifications may be taken off the panel.
+        runBlocking { app.notificationRepository.setLevel(Target.App("com.instagram.android"), NotificationLevel.Filtered) }
+        open()
+        val notices = listOf(crashNotice, serviceNotice, batteryNotice, "Filtrado apagado. Dar acceso")
+        notices.forEach(::waitForText)
+
+        val wrapped = notices.filter { compose.onNodeWithText(it, useUnmergedTree = true).lineCount() > 1 }
+
+        assertEquals(emptyList<String>(), wrapped)
     }
 
     @Test
