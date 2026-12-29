@@ -44,7 +44,9 @@ Pasos:
 
 ## Si algo falla
 
-**Generar el reporte.** En la app, abrir Configuración, sección "Diagnóstico", y tocar "Generar reporte". Muestra un texto con la versión, el celular, la configuración, el último crash y las últimas 500 líneas del log (con "Incluir el log completo" se manda todo). "Copiar" lo deja en el portapapeles para pegarlo en el chat; "Compartir" lo manda como archivo `.txt`. Si la app se cerró sola, Configuración lo avisa arriba de todo. "Modo detallado" suma más detalle al log y "Borrar log" empieza de cero.
+**Generar el reporte.** En la app, abrir Configuración, "Abrir diagnóstico", y tocar "Generar reporte". El reporte es un texto con la versión, el celular, la configuración, el último crash y las últimas 500 líneas del log (con "Incluir el log completo" se manda todo). "Copiar" lo deja en el portapapeles para pegarlo en el chat; "Compartir" lo manda como archivo `.txt`. Si la app se cerró sola, Configuración lo avisa arriba de todo y el aviso lleva al reporte. "Modo detallado" suma más detalle al log y "Borrar log" empieza de cero.
+
+La pantalla de diagnóstico muestra además el estado de cada permiso y servicio (con su ajuste), qué está bloqueado en este momento y por qué, y las últimas 200 entradas del log, filtrables por nivel y componente (tocar una entrada despliega su stack trace).
 
 **Ver el log en vivo (`./logs.sh`).** Con el celular conectado por USB, muestra en la terminal los mensajes de la app y los errores de `AndroidRuntime`, que son los crashes de cualquier app del celular (no solo de esta). Si hay más de un dispositivo conectado, hay que elegir uno con `ANDROID_SERIAL=<serial> ./logs.sh`:
 

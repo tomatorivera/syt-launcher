@@ -1,21 +1,13 @@
 package tomatorivera.syt.launcher
 
-import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,8 +20,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,8 +28,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,18 +39,11 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import java.io.File
-import java.time.Clock
 import kotlinx.coroutines.launch
-import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
-import tomatorivera.syt.launcher.diagnostics.ReportFiles
 import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
 import tomatorivera.syt.launcher.rules.ManualBlock
@@ -70,33 +51,9 @@ import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.Target
 
 class SettingsActivity : ComponentActivity() {
-    companion object {
-        /** Opens the screen generating the diagnostic report, for the crash notice of the launcher. */
-        const val EXTRA_SHOW_REPORT = "show_report"
-    }
-
-    private val viewModel: SettingsViewModel by viewModels {
-        viewModelFactory {
-            initializer {
-                SettingsViewModel(
-                    log = DiagnosticLog.current,
-                    appInfo = currentAppInfo(),
-                    reportFiles = ReportFiles(File(cacheDir, ReportFiles.DIRECTORY_NAME), Clock.systemDefaultZone()),
-                    restrictionsFlow = sytApplication.restrictions,
-                    alarms = sytApplication.alarmScheduler,
-                    pendingChanges = sytApplication.configChanges.pending,
-                    undoWindows = sytApplication.configChanges.undoWindows,
-                    essentialApps = sytApplication.essentialApps,
-                    isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
-                    isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
-                    isHomeScreen = { isHomeScreen(this@SettingsActivity) },
-                    readNotices = { pendingNotices(this@SettingsActivity, DiagnosticLog.current) },
-                    doNotDisturbActive = { sytApplication.doNotDisturb.read() },
-                    chromeAddressBarRead = { sytApplication.chromeAddressBar.lastReadWorked },
-                )
-            }
-        }
-    }
+    // Read again each time Settings comes back to the foreground.
+    private var notices by mutableStateOf(emptyList<Notice>())
+    private var homeScreen by mutableStateOf(false)
 
     private val rulesViewModel: RulesViewModel by viewModels {
         viewModelFactory {
@@ -163,15 +120,12 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Not when recreated: the report was asked for once, and the view model keeps it.
-        if (savedInstanceState == null) showReportIfAsked(intent)
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.shareRequests.collect(::startShare) }
-        }
+        offerPermissionWizard()
         setContent {
             SytTheme {
                 SettingsScreen(
-                    viewModel,
+                    notices,
+                    homeScreen,
                     rulesViewModel,
                     changesViewModel,
                     manualBlocksViewModel,
@@ -179,31 +133,28 @@ class SettingsActivity : ComponentActivity() {
                     onPickReasonTargets = { reasonTargetsPicker.launch(AppPickerActivity.intent(this, it)) },
                     favoritesViewModel,
                     wallpaperViewModel,
-                    onCopy = ::copyReport,
-                    onShare = viewModel::shareReport,
+                    onOpenCrashReport = ::openCrashReport,
                     onEditRule = ::editRule,
                     onEditManualBlock = ::editManualBlock,
-                    onOpenAppInfo = ::openAppInfo,
-                    onOpenAccessibility = ::openAccessibilitySettings,
-                    onRequestBatteryExclusion = ::requestBatteryExclusion,
-                    onChooseHomeScreen = ::openHomeSettings,
+                    onOpenAppInfo = { openSystemSettings(appInfoIntent(this)) },
+                    onOpenPermission = { openSystemSettings(it.settingsIntent(this)) },
                 )
             }
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        showReportIfAsked(intent)
-    }
-
-    private fun showReportIfAsked(intent: Intent) {
-        if (intent.getBooleanExtra(EXTRA_SHOW_REPORT, false)) viewModel.generateReport()
+    // By itself only the first time Settings is opened, and only if some permission is missing.
+    private fun offerPermissionWizard() {
+        val store = sytApplication.permissionWizardStore
+        if (store.wasOffered) return
+        store.markOffered()
+        if (missingPermissions(this).isNotEmpty()) startActivity(Intent(this, PermissionWizardActivity::class.java))
     }
 
     override fun onResume() {
         super.onResume()
-        viewModel.refreshPlatformState()
+        notices = pendingNotices(this, DiagnosticLog.current)
+        homeScreen = isHomeScreen(this)
         applyDueChanges()
     }
 
@@ -212,22 +163,8 @@ class SettingsActivity : ComponentActivity() {
         lifecycleScope.launch { sytApplication.configChanges.applyDue() }
     }
 
-    private fun openSettings(intent: Intent) {
-        try {
-            startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
-            viewModel.onSettingsOpenFailed(e)
-        }
-    }
-
-    private fun openAppInfo() =
-        openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-
-    private fun openAccessibilitySettings() = openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-
-    private fun openHomeSettings() = openSettings(Intent(Settings.ACTION_HOME_SETTINGS))
-
-    private fun requestBatteryExclusion() = openSettings(batteryExclusionRequest(this))
+    private fun openCrashReport() =
+        startActivity(Intent(this, DiagnosticsActivity::class.java).putExtra(DiagnosticsActivity.EXTRA_SHOW_REPORT, true))
 
     private fun editRule(id: Long) {
         startActivity(Intent(this, RuleEditorActivity::class.java).putExtra(RuleEditorActivity.EXTRA_RULE_ID, id))
@@ -236,50 +173,12 @@ class SettingsActivity : ComponentActivity() {
     private fun editManualBlock(id: Long) {
         startActivity(Intent(this, ManualBlockActivity::class.java).putExtra(ManualBlockActivity.EXTRA_BLOCK_ID, id))
     }
-
-    private fun currentAppInfo() = AppInfo(
-        appName = getString(R.string.app_name),
-        versionName = BuildConfig.VERSION_NAME,
-        versionCode = BuildConfig.VERSION_CODE,
-        isTestBuild = BuildConfig.DEBUG,
-        buildDate = BuildConfig.BUILD_DATE,
-        manufacturer = Build.MANUFACTURER,
-        model = Build.MODEL,
-        androidVersion = Build.VERSION.RELEASE,
-        apiLevel = Build.VERSION.SDK_INT,
-    )
-
-    private fun copyReport(text: String) {
-        if (!viewModel.canCopy(text)) return
-        try {
-            getSystemService(ClipboardManager::class.java)
-                .setPrimaryClip(ClipData.newPlainText(getString(R.string.settings_report_title), text))
-            viewModel.onReportCopied(text)
-        } catch (e: RuntimeException) {
-            viewModel.onCopyFailed(e)
-        }
-    }
-
-    private fun startShare(file: File) {
-        try {
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-            val send = Intent(Intent.ACTION_SEND)
-                .setType("text/plain")
-                .putExtra(Intent.EXTRA_STREAM, uri)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            startActivity(Intent.createChooser(send, getString(R.string.settings_report_share)))
-            viewModel.onReportShared(file)
-        } catch (e: IllegalArgumentException) {
-            viewModel.onShareFailed(e)
-        } catch (e: ActivityNotFoundException) {
-            viewModel.onShareFailed(e)
-        }
-    }
 }
 
 @Composable
 private fun SettingsScreen(
-    viewModel: SettingsViewModel,
+    notices: List<Notice>,
+    homeScreen: Boolean,
     rulesViewModel: RulesViewModel,
     changesViewModel: ChangesViewModel,
     manualBlocksViewModel: ManualBlocksViewModel,
@@ -287,29 +186,26 @@ private fun SettingsScreen(
     onPickReasonTargets: (Set<Target>) -> Unit,
     favoritesViewModel: FavoritesViewModel,
     wallpaperViewModel: WallpaperViewModel,
-    onCopy: (String) -> Unit,
-    onShare: (String) -> Unit,
+    onOpenCrashReport: () -> Unit,
     onEditRule: (Long) -> Unit,
     onEditManualBlock: (Long) -> Unit,
     onOpenAppInfo: () -> Unit,
-    onOpenAccessibility: () -> Unit,
-    onRequestBatteryExclusion: () -> Unit,
-    onChooseHomeScreen: () -> Unit,
+    onOpenPermission: (SystemPermission) -> Unit,
 ) {
-    var confirmingClear by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            viewModel.notices.forEach { notice ->
+            notices.forEach { notice ->
                 when (notice) {
-                    Notice.ControlServiceOff -> ControlServiceNotice(onOpenAppInfo, onOpenAccessibility)
-                    Notice.BatteryOptimized -> BatteryOptimizationNotice(onRequestBatteryExclusion)
+                    Notice.ControlServiceOff ->
+                        ControlServiceNotice(onOpenAppInfo) { onOpenPermission(SystemPermission.Accessibility) }
+                    Notice.BatteryOptimized -> BatteryOptimizationNotice { onOpenPermission(SystemPermission.Battery) }
                     Notice.Crash -> Text(
                         text = stringResource(R.string.settings_crash_notice),
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.fillMaxWidth().clickable(onClick = viewModel::generateReport),
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenCrashReport),
                     )
                 }
             }
@@ -321,7 +217,7 @@ private fun SettingsScreen(
                 text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            HomeScreenSection(viewModel.homeScreen, onChooseHomeScreen)
+            HomeScreenSection(homeScreen) { onOpenPermission(SystemPermission.HomeScreen) }
             FavoritesSection(favoritesViewModel)
             PendingChangesSection(changesViewModel)
             UndoSection(changesViewModel)
@@ -330,87 +226,10 @@ private fun SettingsScreen(
             ManualBlocksSection(manualBlocksViewModel, changesViewModel, onEditManualBlock)
             ReasonPromptsSection(reasonPromptsViewModel, onPickReasonTargets)
             HistorySection()
-            Text(
-                text = stringResource(R.string.settings_diagnostics),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-            LabeledRow(stringResource(R.string.settings_verbose_mode)) {
-                Switch(checked = viewModel.verbose, onCheckedChange = viewModel::onVerboseChange)
-            }
-            LabeledRow(stringResource(R.string.settings_full_log)) {
-                Checkbox(checked = viewModel.includeFullLog, onCheckedChange = viewModel::onIncludeFullLogChange)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = viewModel::generateReport, enabled = !viewModel.generatingReport) {
-                    Text(stringResource(R.string.settings_generate_report))
-                }
-                OutlinedButton(onClick = { confirmingClear = true }) {
-                    Text(stringResource(R.string.settings_clear_log))
-                }
-                if (viewModel.generatingReport) CircularProgressIndicator()
-            }
-            viewModel.message?.let { Text(text = stringResource(it), color = MaterialTheme.colorScheme.error) }
-            viewModel.report?.let { report -> ReportPreview(report, onCopy, onShare) }
-            CrashTestButton()
+            DiagnosticsSection()
         }
     }
-    if (confirmingClear) {
-        AlertDialog(
-            onDismissRequest = { confirmingClear = false },
-            title = { Text(stringResource(R.string.settings_clear_log_title)) },
-            text = { Text(stringResource(R.string.settings_clear_log_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmingClear = false
-                    viewModel.clearLog()
-                }) { Text(stringResource(R.string.settings_clear_log_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmingClear = false }) {
-                    Text(stringResource(R.string.settings_cancel))
-                }
-            },
-        )
-    }
 }
-
-@Composable
-private fun LabeledRow(label: String, control: @Composable () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text = label, modifier = Modifier.weight(1f))
-        control()
-    }
-}
-
-/** Shows the start of the report (a full log can be megabytes); copy and share use the whole text. */
-@Composable
-private fun ReportPreview(report: String, onCopy: (String) -> Unit, onShare: (String) -> Unit) {
-    // The report appears at the bottom, out of sight when it was asked for from the top or from the launcher.
-    val title = remember { BringIntoViewRequester() }
-    LaunchedEffect(report) { title.bringIntoView() }
-    Text(
-        text = stringResource(R.string.settings_report_title),
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.bringIntoViewRequester(title),
-    )
-    Text(
-        text = report.take(PREVIEW_CHARACTERS),
-        style = MaterialTheme.typography.bodySmall,
-    )
-    if (report.length > PREVIEW_CHARACTERS) {
-        Text(
-            text = stringResource(R.string.settings_report_truncated, PREVIEW_CHARACTERS, report.length),
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onClick = { onCopy(report) }) { Text(stringResource(R.string.settings_report_copy)) }
-        Button(onClick = { onShare(report) }) { Text(stringResource(R.string.settings_report_share)) }
-    }
-}
-
-private const val PREVIEW_CHARACTERS = 4000
 
 @Composable
 private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) {

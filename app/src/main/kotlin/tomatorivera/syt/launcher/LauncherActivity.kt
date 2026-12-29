@@ -91,26 +91,18 @@ class LauncherActivity : ComponentActivity() {
         viewModel.refresh()
     }
 
-    private fun openAndroidSetting(intent: Intent) {
-        try {
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: ActivityNotFoundException) {
-            DiagnosticLog.current.error(LogComponent.Launcher, "Could not open ${intent.action} ${intent.data}", e)
-        }
-    }
-
     private fun openNotice(notice: Notice) {
         when (notice) {
             Notice.Crash -> openCrashReport()
-            Notice.ControlServiceOff -> openAndroidSetting(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            Notice.BatteryOptimized -> openAndroidSetting(batteryExclusionRequest(this))
+            Notice.ControlServiceOff -> openSystemSettings(SystemPermission.Accessibility.settingsIntent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Notice.BatteryOptimized -> openSystemSettings(SystemPermission.Battery.settingsIntent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
-    // CLEAR_TOP and SINGLE_TOP so the report is asked for even if Configuración is already open.
+    // CLEAR_TOP and SINGLE_TOP so the report is asked for even if Diagnóstico is already open.
     private fun openCrashReport() = startActivity(
-        Intent(this, SettingsActivity::class.java)
-            .putExtra(SettingsActivity.EXTRA_SHOW_REPORT, true)
+        Intent(this, DiagnosticsActivity::class.java)
+            .putExtra(DiagnosticsActivity.EXTRA_SHOW_REPORT, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
     )
 
@@ -147,7 +139,7 @@ class LauncherActivity : ComponentActivity() {
 
     private fun openAppInfo(app: InstalledApp) {
         val uri = Uri.fromParts("package", app.packageName, null)
-        openAndroidSetting(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
+        openSystemSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     // In its own task: in the launcher's, the home button would destroy it with whatever was being edited.

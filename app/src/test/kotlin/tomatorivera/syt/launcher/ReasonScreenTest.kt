@@ -9,13 +9,15 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import androidx.lifecycle.Lifecycle
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.runBlocking
@@ -111,10 +113,12 @@ class ReasonScreenTest {
             compose.waitUntil(WAIT_MS) { isFinishing(scenario) }
         }
 
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use {
+            compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToNode(hasText("Generar reporte"))
             compose.onNodeWithText("Generar reporte").performScrollTo().performClick()
             compose.waitUntil(WAIT_MS) { nodes("Copiar").isNotEmpty() }
-            compose.onNodeWithText("Copiar").performScrollTo().performClick()
+            compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToNode(hasText("Copiar"))
+            compose.onNodeWithText("Copiar").performClick()
         }
 
         val report = requireNotNull(app.getSystemService(ClipboardManager::class.java).primaryClip).getItemAt(0).text.toString()

@@ -28,9 +28,8 @@ class DiagnosticReportTest {
         lastCrash: String? = null,
         lines: List<String> = listOf("line 1", "line 2"),
         fullLog: Boolean = false,
-        serviceActive: Boolean = false,
+        permissions: List<PermissionReport> = emptyList(),
         exactAlarms: Boolean = true,
-        batteryIgnored: Boolean = true,
         doNotDisturbActive: Boolean = false,
         nextReevaluation: LocalDateTime? = null,
         rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
@@ -43,9 +42,8 @@ class DiagnosticReportTest {
         ReportData(
             info,
             verbose = true,
-            controlServiceActive = serviceActive,
+            permissions = permissions,
             exactAlarmsAllowed = exactAlarms,
-            batteryOptimizationIgnored = batteryIgnored,
             doNotDisturbActive = doNotDisturbActive,
             nextReevaluation = nextReevaluation,
             rules = rules,
@@ -116,16 +114,12 @@ class DiagnosticReportTest {
     }
 
     @Test
-    fun showsTheBatteryOptimizationState() {
-        assertTrue(report(batteryIgnored = true).contains("Optimización de batería: desactivada para syt"))
-        assertTrue(report(batteryIgnored = false).contains("Optimización de batería: activa para syt"))
-    }
+    fun listsEveryPermissionWithItsState() {
+        val permissions = listOf(PermissionReport("Servicio de control", "Falta"), PermissionReport("Pantalla de inicio", "Activo"))
 
-    @Test
-    fun showsTheServiceStateAndVerboseMode() {
-        assertTrue(report().contains("Servicio de control: desactivado"))
-        assertTrue(report(serviceActive = true).contains("Servicio de control: activo"))
-        assertTrue(report().contains("Modo detallado: sí"))
+        val text = report(permissions = permissions)
+
+        assertTrue(text.contains("== Permisos y servicios ==\nServicio de control: Falta\nPantalla de inicio: Activo\n"))
     }
 
     @Test

@@ -7,13 +7,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,20 +70,6 @@ class ControlServiceNoticeTest {
             compose.onNodeWithText(offNotice).assertDoesNotExist()
         }
     }
-
-    @Test
-    fun theReportStatesWhetherTheServiceIsActive() {
-        setEnabledServices(ownService)
-        ActivityScenario.launch(SettingsActivity::class.java).use {
-            compose.onNodeWithText("Generar reporte").performScrollTo().performClick()
-            compose.waitUntil(5_000) { reportShows("Servicio de control: activo") }
-            assertTrue(reportShows("Reglas: 0 (0 activas)"))
-            assertFalse(reportShows("desactivado"))
-        }
-    }
-
-    private fun reportShows(text: String) =
-        compose.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
 
     private fun ActivityScenario<SettingsActivity>.startedIntent(): Intent {
         var intent: Intent? = null
