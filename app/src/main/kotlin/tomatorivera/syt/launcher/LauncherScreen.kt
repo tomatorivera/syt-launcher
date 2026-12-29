@@ -22,10 +22,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.paint
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -34,14 +39,12 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.data.InstalledApp
+import tomatorivera.syt.launcher.data.Wallpaper
 
 /** The pages, from left to right. */
 private enum class LauncherPage { Home, AllApps }
 
 const val LAUNCHER_PAGER_TAG = "launcher-pager"
-
-/** A fixed dark veil over the wallpaper, so the white text can be read on any picture. */
-private val VEIL = Color.Black.copy(alpha = 0.55f)
 
 private const val BLOCKED_ALPHA = 0.38f
 
@@ -80,7 +83,7 @@ fun LauncherScreen(
         onAddFavorite = viewModel::addFavorite,
         onRemoveFavorite = viewModel::removeFavorite,
     )
-    Box(Modifier.fillMaxSize().background(VEIL)) {
+    Box(Modifier.fillMaxSize().wallpaper(viewModel.wallpaper)) {
         HorizontalPager(pager, Modifier.fillMaxSize().testTag(LAUNCHER_PAGER_TAG)) { page ->
             when (LauncherPage.entries[page]) {
                 LauncherPage.Home -> HomePage(viewModel.time, viewModel.favorites, actions, onOpenSettings) {
@@ -91,6 +94,18 @@ fun LauncherScreen(
             }
         }
     }
+}
+
+/**
+ * The background chosen by the user: their image, or nothing so the system's wallpaper shows through, and over either
+ * a dark veil so the white text can be read.
+ */
+@Composable
+private fun Modifier.wallpaper(wallpaper: Wallpaper): Modifier {
+    val image = wallpaper.image
+    val painter = remember(image) { image?.let { BitmapPainter(it.asImageBitmap()) } }
+    val picture = if (painter == null) this else paint(painter, contentScale = ContentScale.Crop)
+    return picture.background(Color.Black.copy(alpha = wallpaper.veil / 100f))
 }
 
 /** What an app in either page does, and which one has its menu open. */

@@ -48,6 +48,7 @@ class LauncherActivity : ComponentActivity() {
                     usageTotals = app.dayUsageTracker.usage,
                     countUsage = app.dayUsageTracker::observe,
                     readNotices = { pendingNotices(app, DiagnosticLog.current) },
+                    wallpapers = app.wallpaperStore.wallpaper,
                 )
             }
         }

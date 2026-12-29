@@ -21,6 +21,7 @@ import tomatorivera.syt.launcher.data.ManualBlockRepository
 import tomatorivera.syt.launcher.data.ReasonRepository
 import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.data.SytDatabase
+import tomatorivera.syt.launcher.data.WallpaperStore
 import tomatorivera.syt.launcher.diagnostics.CrashHandler
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
@@ -45,6 +46,11 @@ open class SytApplication : Application() {
     val reasonRepository: ReasonRepository by lazy { ReasonRepository(database.reasonDao()) }
 
     val favoriteRepository: FavoriteRepository by lazy { FavoriteRepository(database.favoriteDao()) }
+
+    val wallpaperStore: WallpaperStore by lazy {
+        val preferences = getSharedPreferences("wallpaper", MODE_PRIVATE)
+        WallpaperStore(File(filesDir, "wallpaper.jpg"), preferences, contentResolver, DiagnosticLog.current)
+    }
 
     /** What the engine evaluates, again after every change to any of its parts. */
     val restrictions: Flow<Restrictions> by lazy {

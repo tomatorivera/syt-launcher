@@ -82,6 +82,9 @@ _Avoid_: App fijada, acceso directo
 Tiempo de uso y desbloqueos desde la medianoche local, que la pantalla Principal muestra.
 _Avoid_: Estadísticas, tiempo en pantalla
 
+**Fondo** (`Wallpaper`):
+Lo que la app muestra detrás de su texto: el fondo de pantalla del sistema o una imagen propia, oscurecido por el **velo** (`veil`).
+
 ### Cambios de configuración
 
 **Cambio que afloja** (`LooseningChange`):

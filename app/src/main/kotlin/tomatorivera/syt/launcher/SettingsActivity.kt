@@ -113,6 +113,12 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    private val wallpaperViewModel: WallpaperViewModel by viewModels {
+        viewModelFactory {
+            initializer { WallpaperViewModel(sytApplication.wallpaperStore, DiagnosticLog.current) }
+        }
+    }
+
     private val reasonPromptsViewModel: ReasonPromptsViewModel by viewModels {
         viewModelFactory {
             initializer {
@@ -144,6 +150,7 @@ class SettingsActivity : ComponentActivity() {
                     reasonPromptsViewModel,
                     onPickReasonTargets = { reasonTargetsPicker.launch(AppPickerActivity.intent(this, it)) },
                     favoritesViewModel,
+                    wallpaperViewModel,
                     onCopy = ::copyReport,
                     onShare = viewModel::shareReport,
                     onEditRule = ::editRule,
@@ -244,6 +251,7 @@ private fun SettingsScreen(
     reasonPromptsViewModel: ReasonPromptsViewModel,
     onPickReasonTargets: (Set<Target>) -> Unit,
     favoritesViewModel: FavoritesViewModel,
+    wallpaperViewModel: WallpaperViewModel,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     onEditRule: (Long) -> Unit,
@@ -280,6 +288,7 @@ private fun SettingsScreen(
             )
             HomeScreenSection(viewModel.homeScreen, onChooseHomeScreen)
             FavoritesSection(favoritesViewModel)
+            WallpaperSection(wallpaperViewModel)
             RulesSection(rulesViewModel, onEditRule)
             ManualBlocksSection(manualBlocksViewModel, onEditManualBlock)
             ReasonPromptsSection(reasonPromptsViewModel, onPickReasonTargets)
