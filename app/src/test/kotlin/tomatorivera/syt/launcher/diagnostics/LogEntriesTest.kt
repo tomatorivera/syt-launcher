@@ -6,6 +6,9 @@ import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -83,6 +86,52 @@ class LogEntriesTest {
         assertEquals(LogLevel.INFO, entries[1].level)
         assertEquals("", entries[1].details)
         assertTrue(entries.drop(2).all { it.level == null && it.component == null })
+    }
+
+    @Test
+    fun aLineStartingWithADateAndTimeIsNeverPartOfAStackTrace() {
+        val lines = listOf(
+            "2026-12-15 10:00:00.000 ERROR Database      Could not save",
+            "java.lang.IllegalStateException: outer",
+            "\tat Some.method(Some.kt:1)",
+            "2026-12-15 10:00:01.000 INF",
+            "2026-12-15 10:00:02.000 INFO  Unknown       from another version",
+        )
+
+        val entries = parseLog(lines)
+
+        assertEquals(listOf("Could not save", lines[3], lines[4]), entries.map { it.message })
+        assertEquals(lines.subList(1, 3).joinToString("\n"), entries.first().details)
+    }
+
+    @Test
+    fun readingWhileTheLogRotatesGivesEveryKeptEntryUpToTheNewest() {
+        val log = log(maxFileBytes = 200)
+        log.info(LogComponent.App, "entry 0")
+        val written = AtomicInteger(0)
+        val reading = AtomicBoolean(true)
+        val writing = thread {
+            while (reading.get()) {
+                val next = written.get() + 1
+                log.info(LogComponent.App, "entry $next")
+                log.flush()
+                written.set(next)
+            }
+        }
+
+        try {
+            repeat(500) {
+                val newestBefore = written.get()
+
+                val numbers = parseLog(log.readAllLines()).map { it.message.removePrefix("entry ").toInt() }
+
+                assertTrue("read $numbers after $newestBefore", numbers.isNotEmpty() && numbers.last() >= newestBefore)
+                assertEquals((numbers.first()..numbers.last()).toList(), numbers)
+            }
+        } finally {
+            reading.set(false)
+            writing.join()
+        }
     }
 
     private fun entries(count: Int, level: LogLevel = LogLevel.INFO, component: LogComponent = LogComponent.App) =

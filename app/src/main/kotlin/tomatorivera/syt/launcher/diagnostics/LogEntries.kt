@@ -22,6 +22,9 @@ const val VIEWED_LOG_ENTRIES = 200
 // As DiagnosticLog writes them; the level and the component are padded with spaces.
 private val HEAD = Regex("""(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) +(\w+) +(\w+) +(.*)""")
 
+// How every entry starts, even one that was cut short: no line of a stack trace does.
+private val STARTS_WITH_TIME = Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}.*""")
+
 // The first line of a stack trace is the exception's class, with its message; the rest are indented or say what caused it.
 private val TRACE_LINE = Regex("""(\s+\S.*)|((Caused by|Suppressed): .*)|([A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)+(: .*)?)""")
 
@@ -37,7 +40,7 @@ fun parseLog(lines: List<String>): List<LogEntry> {
     lines.forEach { line ->
         val head = headOf(line, entries.size)
         // Once a trace has started, a line of any shape is the rest of a message of many lines.
-        val continuesEntry = head == null && entries.lastOrNull()?.level != null &&
+        val continuesEntry = !STARTS_WITH_TIME.matches(line) && entries.lastOrNull()?.level != null &&
             (details.isNotEmpty() || TRACE_LINE.matches(line))
         if (continuesEntry) {
             if (details.isNotEmpty()) details.append('\n')
