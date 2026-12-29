@@ -8,6 +8,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isOff
@@ -43,6 +46,13 @@ import tomatorivera.syt.launcher.rules.TimeSlot
 private val repository get() = ApplicationProvider.getApplicationContext<SytApplication>().ruleRepository
 
 private fun storedRules() = runBlocking { repository.rules.first() }
+
+/** The wait passes and the alarm of the pending change does its work. */
+private fun applyAfterTheWait() {
+    val app = ApplicationProvider.getApplicationContext<TestSytApplication>()
+    app.clock.set(app.clock.instant() + app.changeDelay)
+    runBlocking { app.alarmScheduler.reschedule(RescheduleReason.AlarmFired) }
+}
 
 private fun nightRule() = BlockDuringRule(
     id = DomainRule.NEW_ID,
@@ -303,12 +313,21 @@ class RulesSectionTest {
     val compose = createAndroidComposeRule<SettingsActivity>()
 
     @Test
-    fun showsAStoredRuleWithItsTypeAndSwitchAndTurnsItOffAndOn() {
-        runBlocking { repository.save(nightRule()) }
+    fun showsAStoredRuleWithItsTypeAndSwitchTurnsItOnAtOnceAndOffAfterTheWait() {
+        runBlocking { repository.save(nightRule().copy(isActive = false)) }
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Night")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Bloquear en").performScrollTo().assertIsDisplayed()
-        compose.onAllNodes(aSwitch)[0].assertIsOn().performClick()
+        compose.onAllNodes(aSwitch)[0].assertIsOff().performClick()
 
+        compose.waitUntil(WAIT_MS) { storedRules().single().isActive }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(aSwitch and isOn()).fetchSemanticsNodes().size == 1 }
+
+        compose.onAllNodes(aSwitch)[0].performClick()
+
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Desactivar la regla \"Night\"")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(aSwitch)[0].assertIsOn().assertIsNotEnabled()
+        assertEquals(true, storedRules().single().isActive)
+        applyAfterTheWait()
         compose.waitUntil(WAIT_MS) { !storedRules().single().isActive }
         // The rule's switch is off once the list shows the change.
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(aSwitch and isOff()).fetchSemanticsNodes().size == 1 }
@@ -350,7 +369,11 @@ class RulesSectionTest {
         compose.onNodeWithText("Borrar").performScrollTo().performClick()
         val deleteButtons = compose.onAllNodes(hasText("Borrar"))
         deleteButtons[deleteButtons.fetchSemanticsNodes().size - 1].performClick()
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Borrar la regla \"Night\"")).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, storedRules().size)
+        applyAfterTheWait()
         compose.waitUntil(WAIT_MS) { storedRules().isEmpty() }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Todavía no hay reglas.")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Todavía no hay reglas.").assertIsDisplayed()
     }
 

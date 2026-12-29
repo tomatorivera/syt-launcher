@@ -1,0 +1,324 @@
+package tomatorivera.syt.launcher
+
+import androidx.room.withTransaction
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDateTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import tomatorivera.syt.launcher.data.ManualBlockRepository
+import tomatorivera.syt.launcher.data.OperationCodec
+import tomatorivera.syt.launcher.data.PendingChangeEntity
+import tomatorivera.syt.launcher.data.ReasonRepository
+import tomatorivera.syt.launcher.data.RuleRepository
+import tomatorivera.syt.launcher.data.SytDatabase
+import tomatorivera.syt.launcher.data.UndoWindowEntity
+import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.AddReasonPrompt
+import tomatorivera.syt.launcher.rules.ChangeDecision
+import tomatorivera.syt.launcher.rules.ChangeKind
+import tomatorivera.syt.launcher.rules.ChangeRequest
+import tomatorivera.syt.launcher.rules.CreateManualBlock
+import tomatorivera.syt.launcher.rules.DeleteManualBlock
+import tomatorivera.syt.launcher.rules.DeleteRule
+import tomatorivera.syt.launcher.rules.ExtendManualBlock
+import tomatorivera.syt.launcher.rules.Operation
+import tomatorivera.syt.launcher.rules.PendingChange
+import tomatorivera.syt.launcher.rules.RemoveReasonPrompt
+import tomatorivera.syt.launcher.rules.RestoreRule
+import tomatorivera.syt.launcher.rules.Restrictions
+import tomatorivera.syt.launcher.rules.Rule
+import tomatorivera.syt.launcher.rules.SaveRule
+import tomatorivera.syt.launcher.rules.SetManualBlockEnd
+import tomatorivera.syt.launcher.rules.SetMinReasonLength
+import tomatorivera.syt.launcher.rules.SetRuleActive
+import tomatorivera.syt.launcher.rules.UNDO_WINDOW
+import tomatorivera.syt.launcher.rules.UndoDecision
+import tomatorivera.syt.launcher.rules.UndoWindow
+import tomatorivera.syt.launcher.rules.after
+import tomatorivera.syt.launcher.rules.decide
+import tomatorivera.syt.launcher.rules.decideUndo
+import tomatorivera.syt.launcher.rules.revertOf
+import tomatorivera.syt.launcher.rules.windowsClosedBy
+
+/** What happened to a request. */
+sealed interface ChangeResult {
+    data object Applied : ChangeResult
+
+    /** It tightens, and can be undone until [expiresAt]. */
+    data class Undoable(val expiresAt: Instant) : ChangeResult
+
+    /** It loosens, so it applies at [dueAt]. */
+    data class Delayed(val dueAt: Instant) : ChangeResult
+
+    /** The window to undo it has passed. */
+    data object Expired : ChangeResult
+
+    /** What it changes has a pending change. */
+    data object Locked : ChangeResult
+
+    /** What it changes no longer exists. */
+    data object Missing : ChangeResult
+}
+
+// A change that started goes on to set the alarm, whatever happens to who asked for it.
+private val CHANGE_CONTEXT = Dispatchers.Default + NonCancellable
+
+/**
+ * The single point through which the user's changes to the configuration go: the screens never write it themselves.
+ * The domain [decide]s; a change that loosens is stored as pending for [delay] and the others are written at once.
+ * Each step happens in one transaction, so a process that dies leaves either all of it or none. After a change,
+ * [onChanged] sets the alarm again, even if the screen that asked is closed meanwhile.
+ */
+class ConfigChanges(
+    private val database: SytDatabase,
+    private val rules: RuleRepository,
+    private val reasons: ReasonRepository,
+    private val manualBlocks: ManualBlockRepository,
+    private val clock: Clock,
+    private val delay: Duration,
+    private val onChanged: suspend (RescheduleReason) -> Unit,
+) {
+    private val log get() = DiagnosticLog.current
+    private val changeDao get() = database.changeDao()
+
+    // One change at a time: each is decided on what the previous one left.
+    private val lock = Mutex()
+
+    /** The changes waiting, the first to apply first. */
+    val pending: Flow<List<PendingChange>> by lazy { changeDao.observePending().map { rows -> rows.mapNotNull(::toPendingChange) } }
+
+    /** The tightening changes whose window hasn't been cleaned up; whether it is still open depends on the time. */
+    val undoWindows: Flow<List<UndoWindow>> by lazy { changeDao.observeUndoWindows().map { rows -> rows.mapNotNull(::toUndoWindow) } }
+
+    /** What a transaction did, to be logged once it is committed. */
+    private data class Outcome(val result: ChangeResult, val message: String, val isRejection: Boolean = false)
+
+    private fun tell(outcome: Outcome): ChangeResult {
+        if (outcome.isRejection) log.warn(LogComponent.Rules, outcome.message) else log.info(LogComponent.Rules, outcome.message)
+        return outcome.result
+    }
+
+    /** Applies [request] or leaves it pending, as the domain decides. */
+    suspend fun submit(request: ChangeRequest): ChangeResult = withContext(CHANGE_CONTEXT) {
+        applyDue()
+        val result = lock.withLock { tell(database.withTransaction { decideAndWrite(request) }) }
+        when (result) {
+            ChangeResult.Applied, is ChangeResult.Undoable -> onChanged(appliedReason(request))
+            is ChangeResult.Delayed -> onChanged(RescheduleReason.PendingChangesUpdated)
+            ChangeResult.Locked, ChangeResult.Missing, ChangeResult.Expired -> Unit
+        }
+        result
+    }
+
+    /** Takes back the change of an undo window, at once. */
+    suspend fun undo(id: Long): ChangeResult = withContext(CHANGE_CONTEXT) {
+        applyDue()
+        var reverted: Operation? = null
+        val result = lock.withLock {
+            val outcome = database.withTransaction {
+                val window = storedUndoWindows().firstOrNull { it.id == id }
+                    ?: return@withTransaction Outcome(ChangeResult.Expired, "There is nothing left to undo", isRejection = true)
+                val what = describe(window.request)
+                val refused = when (decideUndo(current(), window, storedPending(), clock.instant())) {
+                    UndoDecision.Apply -> null
+                    UndoDecision.Expired -> ChangeResult.Expired
+                    UndoDecision.Locked -> ChangeResult.Locked
+                    UndoDecision.Missing -> ChangeResult.Missing
+                }
+                if (refused != null) {
+                    Outcome(refused, "Could not undo $what: $refused", isRejection = true)
+                } else {
+                    write(window.revert)
+                    changeDao.deleteUndoWindow(id)
+                    reverted = window.revert
+                    Outcome(ChangeResult.Applied, "Undone: $what")
+                }
+            }
+            tell(outcome)
+        }
+        reverted?.let { onChanged(appliedReason(it)) }
+        result
+    }
+
+    private fun appliedReason(operation: Operation): RescheduleReason =
+        when (operation) {
+            is SaveRule, is DeleteRule, is SetRuleActive, is RestoreRule -> RescheduleReason.RulesChanged
+            is AddReasonPrompt, is RemoveReasonPrompt, is SetMinReasonLength -> RescheduleReason.ReasonPromptsChanged
+            is CreateManualBlock, is ExtendManualBlock, is DeleteManualBlock, is SetManualBlockEnd ->
+                RescheduleReason.ManualBlockChanged
+        }
+
+    private suspend fun decideAndWrite(request: ChangeRequest): Outcome =
+        when (val decision = decide(current(), request, storedPending(), openUndoWindows())) {
+            ChangeDecision.Locked ->
+                Outcome(ChangeResult.Locked, "Rejected ${describe(request)}: it has a pending change", isRejection = true)
+            ChangeDecision.Missing ->
+                Outcome(ChangeResult.Missing, "Rejected ${describe(request)}: it no longer exists", isRejection = true)
+            ChangeDecision.Delay -> {
+                val now = clock.instant()
+                val dueAt = now + delay
+                changeDao.insertPending(
+                    PendingChangeEntity(0, OperationCodec.encode(request), now.toEpochMilli(), dueAt.toEpochMilli()),
+                )
+                Outcome(ChangeResult.Delayed(dueAt), "Requested ${describe(request)}: loosening, applies at ${local(dueAt)}")
+            }
+            is ChangeDecision.Apply -> apply(request, decision.kind)
+        }
+
+    /** Writes a change that doesn't wait and, when it tightens, keeps how to undo it. */
+    private suspend fun apply(request: ChangeRequest, kind: ChangeKind): Outcome {
+        val before = current()
+        val createdId = write(request)
+        // The id of what was just created isn't part of the request.
+        val created = createdId?.let { " as $it" }.orEmpty()
+        val message = "Requested ${describe(request)}: ${kindText(kind)}, applied$created"
+        closeUndoWindows(request, kind)
+        if (kind != ChangeKind.Tightening) return Outcome(ChangeResult.Applied, message)
+        val revert = revertOf(request, before, createdId)
+        val expiresAt = clock.instant() + UNDO_WINDOW
+        changeDao.insertUndoWindow(
+            UndoWindowEntity(0, OperationCodec.encode(request), OperationCodec.encode(revert), expiresAt.toEpochMilli()),
+        )
+        return Outcome(ChangeResult.Undoable(expiresAt), message)
+    }
+
+    private suspend fun closeUndoWindows(request: ChangeRequest, kind: ChangeKind) {
+        windowsClosedBy(request, kind, storedUndoWindows()).forEach { changeDao.deleteUndoWindow(it.id) }
+    }
+
+    /** Drops a pending change: what it would have changed stays as it is. */
+    suspend fun cancel(id: Long) = withContext(CHANGE_CONTEXT) {
+        lock.withLock {
+            database.withTransaction {
+                val change = storedPending().firstOrNull { it.id == id } ?: return@withTransaction null
+                changeDao.deletePending(id)
+                change
+            }?.let { log.info(LogComponent.Rules, "Cancelled pending change $id (${describe(it.request)})") }
+        }
+        onChanged(RescheduleReason.PendingChangesUpdated)
+    }
+
+    /**
+     * Applies the pending changes that are due and returns whether there was any. Doing it again changes nothing. When
+     * there was, [onChanged] sets the alarm again, whatever happens to who asked.
+     */
+    suspend fun applyDue(): Boolean = withContext(CHANGE_CONTEXT) {
+        val applied = applyDueAt(clock.instant())
+        if (applied) onChanged(RescheduleReason.PendingChangesApplied)
+        applied
+    }
+
+    /** [applyDue] as part of setting the alarm, which is done by the caller, for what is due at [now]. */
+    suspend fun applyDueAt(now: Instant): Boolean = lock.withLock {
+        changeDao.deleteExpiredUndoWindows(now.toEpochMilli())
+        val due = storedPending().filter { it.dueAt <= now }
+        // One transaction each: the change is written and stops being pending together.
+        due.forEach { change -> tell(database.withTransaction { applyPending(change) }) }
+        due.isNotEmpty()
+    }
+
+    private suspend fun applyPending(change: PendingChange): Outcome {
+        val what = "pending change ${change.id} (${describe(change.request)})"
+        val outcome = if (current().after(change.request) == null) {
+            Outcome(ChangeResult.Missing, "Discarded $what: it no longer exists", isRejection = true)
+        } else {
+            write(change.request)
+            // It waited because it loosens.
+            closeUndoWindows(change.request, ChangeKind.Loosening)
+            Outcome(ChangeResult.Applied, "Applied $what")
+        }
+        changeDao.deletePending(change.id)
+        return outcome
+    }
+
+    private suspend fun current(): Restrictions = Restrictions(
+        rules = rules.getAll(),
+        manualBlocks = manualBlocks.getAll(),
+        reasonPrompts = reasons.currentPrompts(),
+        minReasonLength = reasons.currentMinLength(),
+    )
+
+    private suspend fun storedPending(): List<PendingChange> = changeDao.pending().mapNotNull(::toPendingChange)
+
+    private suspend fun openUndoWindows(): List<UndoWindow> = storedUndoWindows().filter { it.isOpenAt(clock.instant()) }
+
+    private suspend fun storedUndoWindows(): List<UndoWindow> = changeDao.undoWindows().mapNotNull(::toUndoWindow)
+
+    /** Stores what [operation] does and returns the id of what it created, if it created something. */
+    private suspend fun write(operation: Operation): Long? {
+        when (operation) {
+            is SaveRule -> return rules.store(operation.rule)
+            is DeleteRule -> rules.remove(operation.ruleId)
+            is SetRuleActive -> rules.storeActive(operation.ruleId, operation.isActive)
+            is AddReasonPrompt -> reasons.mark(setOf(operation.target))
+            is RemoveReasonPrompt -> reasons.unmark(operation.target)
+            is SetMinReasonLength -> reasons.setMinLength(operation.length)
+            is CreateManualBlock -> return manualBlocks.store(operation.targets, operation.start, operation.end)
+            is ExtendManualBlock -> manualBlocks.storeExtension(operation.blockId, operation.end)
+            is RestoreRule -> rules.restore(operation.rule)
+            is DeleteManualBlock -> manualBlocks.remove(operation.blockId)
+            is SetManualBlockEnd -> manualBlocks.storeRestoredEnd(operation.blockId, operation.end)
+        }
+        return null
+    }
+
+    private fun toUndoWindow(row: UndoWindowEntity): UndoWindow? = readable("undo window ${row.id}") {
+        UndoWindow(
+            row.id,
+            OperationCodec.decodeRequest(row.request),
+            OperationCodec.decode(row.revert),
+            Instant.ofEpochMilli(row.expiresAt),
+        )
+    }
+
+    private fun toPendingChange(row: PendingChangeEntity): PendingChange? = readable("pending change ${row.id}") {
+        PendingChange(
+            row.id,
+            OperationCodec.decodeRequest(row.operation),
+            Instant.ofEpochMilli(row.requestedAt),
+            Instant.ofEpochMilli(row.dueAt),
+        )
+    }
+
+    /**
+     * A row that can't be read is as if it weren't there, so the others go on working. That never loosens: its change
+     * is not applied or undone.
+     */
+    private fun <T> readable(what: String, read: () -> T): T? =
+        try {
+            read()
+        } catch (e: RuntimeException) {
+            // Whatever the parsing of a damaged row throws.
+            log.error(LogComponent.Database, "Ignored $what, which can't be read", e)
+            null
+        }
+
+    private fun local(instant: Instant): LocalDateTime = LocalDateTime.ofInstant(instant, clock.zone)
+
+    /** What a request is, for the log: without names, which the user writes freely. */
+    private fun describe(request: ChangeRequest): String =
+        when (request) {
+            is SaveRule -> with(request.rule) {
+                val which = if (id == Rule.NEW_ID) "a new rule" else "rule $id"
+                "saving $which ($type, ${targets.size} targets, ${slots.size} slots)"
+            }
+            is DeleteRule -> "deleting rule ${request.ruleId}"
+            is SetRuleActive -> "${if (request.isActive) "activating" else "deactivating"} rule ${request.ruleId}"
+            // Without the target, like the rest of the log about reason prompts.
+            is AddReasonPrompt -> "adding a reason prompt"
+            is RemoveReasonPrompt -> "removing a reason prompt"
+            is SetMinReasonLength -> "setting the minimum reason length to ${request.length}"
+            is CreateManualBlock -> "a manual block until ${request.end} (${request.targets.size} targets)"
+            is ExtendManualBlock -> "extending manual block ${request.blockId} until ${request.end}"
+        }
+
+    private fun kindText(kind: ChangeKind): String = kind.name.lowercase()
+}

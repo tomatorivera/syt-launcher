@@ -58,6 +58,8 @@ class DiagnosticsActivity : ComponentActivity() {
                     reportFiles = ReportFiles(File(cacheDir, ReportFiles.DIRECTORY_NAME), Clock.systemDefaultZone()),
                     restrictionsFlow = app.restrictions,
                     alarms = app.alarmScheduler,
+                    pendingChanges = app.configChanges.pending,
+                    undoWindows = app.configChanges.undoWindows,
                     essentialApps = app.essentialApps,
                     readPermissions = {
                         permissionStatuses(app).map {

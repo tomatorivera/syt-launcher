@@ -7,12 +7,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.io.IOException
+import java.time.LocalDateTime
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.diagnostics.AppInfo
@@ -23,8 +25,10 @@ import tomatorivera.syt.launcher.diagnostics.ReportData
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
 import tomatorivera.syt.launcher.diagnostics.buildReport
 import tomatorivera.syt.launcher.diagnostics.summarize
+import tomatorivera.syt.launcher.rules.PendingChange
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.UndoWindow
 
 /** State of the report and the log settings of the Diagnostics screen. It decides nothing: it forwards the user's actions. */
 class ReportViewModel(
@@ -33,6 +37,8 @@ class ReportViewModel(
     private val reportFiles: ReportFiles,
     private val restrictionsFlow: Flow<Restrictions>,
     private val alarms: AlarmScheduler,
+    private val pendingChanges: Flow<List<PendingChange>>,
+    private val undoWindows: Flow<List<UndoWindow>>,
     private val essentialApps: EssentialApps,
     private val readPermissions: () -> List<PermissionReport>,
     private val doNotDisturbActive: () -> Boolean,
@@ -71,7 +77,9 @@ class ReportViewModel(
             val full = includeFullLog
             val restrictions = restrictionsFlow.first()
             val summary = summarize(restrictions.rules)
-            val nextReevaluation = alarms.nextReevaluation(restrictions)
+            val pending = pendingChanges.first()
+            val undoable = undoWindows.first().count { it.isOpenAt(alarms.now()) }
+            val nextReevaluation = alarms.nextReevaluation(restrictions, pending)
             val permissions = readPermissions()
             val essentials = withContext(ioDispatcher) { essentialApps.refresh() }
             report = withContext(ioDispatcher) {
@@ -87,6 +95,8 @@ class ReportViewModel(
                         domainTargets = restrictions.domains.size,
                         chromeAddressBarRead = chromeAddressBarRead(),
                         manualBlockEnds = restrictions.manualBlocks.map { it.end },
+                        pendingChangeDues = pending.map { LocalDateTime.ofInstant(it.dueAt, ZoneId.systemDefault()) },
+                        undoableChangeCount = undoable,
                         reasonPromptCount = restrictions.reasonPrompts.size,
                         minReasonLength = restrictions.minReasonLength,
                         essentialPackages = essentials.filterIsInstance<Target.App>().map { it.packageName }.toSet(),

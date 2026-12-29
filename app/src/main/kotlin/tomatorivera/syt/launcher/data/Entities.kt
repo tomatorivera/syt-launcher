@@ -103,6 +103,30 @@ data class ManualBlockWithTargets(
 )
 data class BlockedAttemptManualCauseEntity(val attemptId: Long, val manualBlockId: Long, val end: String)
 
+/**
+ * A change that waits to be applied. [operation] is written by `OperationCodec`; [requestedAt] and [dueAt] are epoch
+ * milliseconds, so a change of time zone doesn't shorten the wait.
+ */
+@Entity(tableName = "pending_changes")
+data class PendingChangeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val operation: String,
+    val requestedAt: Long,
+    val dueAt: Long,
+)
+
+/**
+ * A tightening change that can still be undone until [expiresAt] (epoch milliseconds). [request] is what was asked and
+ * [revert] the operation that undoes it, both written by `OperationCodec`.
+ */
+@Entity(tableName = "undo_windows")
+data class UndoWindowEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val request: String,
+    val revert: String,
+    val expiresAt: Long,
+)
+
 /** A target marked to require a reason: [kind] is `app` (the value is a package name) or `domain`. */
 @Entity(tableName = "reason_prompts", primaryKeys = ["kind", "value"])
 data class ReasonPromptEntity(val kind: String, val value: String)

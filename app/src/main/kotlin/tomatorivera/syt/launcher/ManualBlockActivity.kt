@@ -48,6 +48,8 @@ class ManualBlockActivity : ComponentActivity() {
                     installedApps = app.installedApps,
                     essentialApps = app.essentialApps,
                     clock = app.clock,
+                    changes = app.configChanges,
+                    announce = { app.announceChanges(it, app.clock.zone) },
                 )
             }
         }

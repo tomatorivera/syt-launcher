@@ -165,7 +165,7 @@ class ExtendManualBlockScreenTest {
     @Test
     fun extendingMovesTheEndAndKeepsTheTargets() {
         val id = startBlock(at(12))
-        val viewModel = ManualBlockViewModel(id, app.manualBlockRepository, app.installedApps, app.essentialApps, clock)
+        val viewModel = viewModelOf(id)
         awaitUntilLoaded(viewModel)
 
         assertEquals(LocalTime.of(13, 0), viewModel.time)
@@ -182,7 +182,7 @@ class ExtendManualBlockScreenTest {
     @Test
     fun anEarlierEndIsRejectedSoABlockCannotBeShortened() {
         val id = startBlock(at(12))
-        val viewModel = ManualBlockViewModel(id, app.manualBlockRepository, app.installedApps, app.essentialApps, clock)
+        val viewModel = viewModelOf(id)
         awaitUntilLoaded(viewModel)
 
         viewModel.onTimeChange(LocalTime.of(11, 0))
@@ -191,6 +191,10 @@ class ExtendManualBlockScreenTest {
         assertEquals(listOf(ManualBlockError.EndNotLater), viewModel.errors)
         assertEquals(at(12), storedBlocks().single().end)
     }
+
+    private fun viewModelOf(id: Long) = ManualBlockViewModel(
+        id, app.manualBlockRepository, app.installedApps, app.essentialApps, clock, app.configChanges, announce = {},
+    )
 
     private fun awaitUntilLoaded(viewModel: ManualBlockViewModel) {
         awaitUntil("the block to be loaded") {

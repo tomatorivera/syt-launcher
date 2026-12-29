@@ -5,6 +5,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.content.Context
 import java.io.File
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -63,12 +64,23 @@ open class SytApplication : Application() {
         )
     }
 
-    // The ended manual blocks are deleted whenever the alarm is set again, which happens when the alarm for their end
-    // fires, when the phone restarts and when the control service connects.
+    /** How long a loosening change waits (RF-85: much shorter in the test build). */
+    open val changeDelay: Duration = Duration.ofMinutes(BuildConfig.CHANGE_DELAY_MINUTES)
+
+    /** The single point through which the user's changes to the configuration go. */
+    val configChanges: ConfigChanges by lazy {
+        ConfigChanges(database, ruleRepository, reasonRepository, manualBlockRepository, clock, changeDelay) {
+            alarmScheduler.reschedule(it)
+        }
+    }
+
+    // The due pending changes are applied and the ended manual blocks deleted whenever the alarm is set again, which
+    // happens when the alarm for them fires, when the phone restarts and when the control service connects.
     val alarmScheduler: AlarmScheduler by lazy {
-        AlarmScheduler(this, clock) {
-            manualBlockRepository.deleteEnded(LocalDateTime.now(clock))
-            restrictions.first()
+        AlarmScheduler(this, clock) { now ->
+            configChanges.applyDueAt(now)
+            manualBlockRepository.deleteEnded(LocalDateTime.ofInstant(now, clock.zone))
+            ScheduledState(restrictions.first(), configChanges.pending.first())
         }
     }
 

@@ -13,18 +13,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.RuleRepository
-import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
-import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.BlockDuringRule
+import tomatorivera.syt.launcher.rules.ChangedEntity
 import tomatorivera.syt.launcher.rules.DoNotDisturbRule
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.RuleError
 import tomatorivera.syt.launcher.rules.RuleType
+import tomatorivera.syt.launcher.rules.SaveRule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
 import tomatorivera.syt.launcher.rules.SlotRule
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.TimeSlot
+import tomatorivera.syt.launcher.rules.isLocked
 import tomatorivera.syt.launcher.rules.validate
 
 /**
@@ -36,7 +37,8 @@ class RuleEditorViewModel(
     private val repository: RuleRepository,
     private val installedApps: InstalledApps,
     private val essentialApps: EssentialApps,
-    private val log: DiagnosticLog,
+    private val changes: ConfigChanges,
+    private val announce: (List<ChangeResult>) -> Unit,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     var name by mutableStateOf("")
@@ -61,6 +63,10 @@ class RuleEditorViewModel(
     var saved by mutableStateOf(false)
         private set
 
+    /** Whether the rule has a pending change, so it can't be edited. */
+    var locked by mutableStateOf(false)
+        private set
+
     /** Visible name of each installed app, to show them instead of their package. */
     var labels by mutableStateOf(emptyMap<String, String>())
         private set
@@ -70,6 +76,9 @@ class RuleEditorViewModel(
             labels = withContext(ioDispatcher) { installedApps.list().associate { it.packageName to it.label } }
         }
         if (ruleId != Rule.NEW_ID) {
+            viewModelScope.launch {
+                changes.pending.collect { pending -> locked = isLocked(ChangedEntity.OfRule(ruleId), pending) }
+            }
             viewModelScope.launch {
                 val rule = repository.get(ruleId) ?: return@launch
                 name = rule.name
@@ -122,8 +131,7 @@ class RuleEditorViewModel(
         errors = validate(rule, essentialApps.targets)
         if (errors.isNotEmpty()) return
         viewModelScope.launch {
-            val id = repository.save(rule)
-            log.info(LogComponent.Rules, "Rule $id saved (${rule.type}, ${rule.targets.size} targets, ${rule.slots.size} slots)")
+            announce(listOf(changes.submit(SaveRule(rule))))
             saved = true
         }
     }

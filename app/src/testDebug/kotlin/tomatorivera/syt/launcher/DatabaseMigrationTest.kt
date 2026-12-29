@@ -125,6 +125,32 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migratingFrom6To7KeepsTheRowsAndAddsThePendingChanges() {
+        helper.createDatabase(DATABASE, 6).use { db ->
+            db.execSQL("INSERT INTO rules (id, name, type, isActive) VALUES (1, 'Night', 'block_during', 1)")
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 7, true).use { db ->
+            db.query("SELECT name FROM rules").use { assertEquals(1, it.count) }
+            db.execSQL("INSERT INTO pending_changes (id, operation, requestedAt, dueAt) VALUES (1, '1|delete_rule|1', 0, 1)")
+            db.query("SELECT * FROM pending_changes").use { assertEquals(1, it.count) }
+        }
+    }
+
+    @Test
+    fun migratingFrom7To8KeepsTheRowsAndAddsTheUndoWindows() {
+        helper.createDatabase(DATABASE, 7).use { db ->
+            db.execSQL("INSERT INTO pending_changes (id, operation, requestedAt, dueAt) VALUES (1, '1|delete_rule|1', 0, 1)")
+        }
+
+        helper.runMigrationsAndValidate(DATABASE, 8, true).use { db ->
+            db.query("SELECT * FROM pending_changes").use { assertEquals(1, it.count) }
+            db.execSQL("INSERT INTO undo_windows (id, request, revert, expiresAt) VALUES (1, 'a', 'b', 1)")
+            db.query("SELECT * FROM undo_windows").use { assertEquals(1, it.count) }
+        }
+    }
+
     private companion object {
         const val DATABASE = "migration-test"
     }

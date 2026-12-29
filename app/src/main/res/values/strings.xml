@@ -25,7 +25,7 @@
     <string name="settings_delete_rule">Borrar</string>
     <string name="settings_delete_rule_confirm">Borrar</string>
     <string name="settings_delete_rule_title">¿Borrar la regla?</string>
-    <string name="settings_delete_rule_message">Se borra la regla \"%1$s\". Las apps dejan de estar bloqueadas por ella.</string>
+    <string name="settings_delete_rule_message">Se borra la regla \"%1$s\". Si eso afloja un bloqueo, la regla sigue en pie hasta que el cambio se aplique.</string>
     <string name="rule_type_allow_only">Permitir solo en</string>
     <string name="rule_type_block_during">Bloquear en</string>
     <string name="rule_type_do_not_disturb">No molestar</string>
@@ -41,6 +41,43 @@
         <item>sáb</item>
         <item>dom</item>
     </string-array>
+    <string name="settings_pending_changes">Cambios pendientes</string>
+    <string name="settings_pending_changes_empty">No hay cambios pendientes.</string>
+    <string name="settings_cancel_change">Cancelar cambio</string>
+    <string name="settings_rule_pending">Tiene un cambio pendiente</string>
+    <string name="pending_change_applies_in">Se aplica en %1$s</string>
+    <string name="countdown_hours">%1$d h %2$d min %3$d s</string>
+    <string name="countdown_minutes">%1$d min %2$d s</string>
+    <string name="change_create_rule">Crear la regla \"%1$s\"</string>
+    <string name="change_edit_rule">Editar la regla \"%1$s\"</string>
+    <string name="change_delete_rule">Borrar la regla \"%1$s\"</string>
+    <string name="change_activate_rule">Activar la regla \"%1$s\"</string>
+    <string name="change_deactivate_rule">Desactivar la regla \"%1$s\"</string>
+    <string name="change_add_reason_prompt">Pedir razón para %1$s</string>
+    <string name="change_remove_reason_prompt">Dejar de pedir razón para %1$s</string>
+    <plurals name="change_min_reason_length">
+        <item quantity="one">Cambiar el mínimo de la razón a %1$d carácter</item>
+        <item quantity="other">Cambiar el mínimo de la razón a %1$d caracteres</item>
+    </plurals>
+    <string name="change_create_manual_block">Bloqueo manual de %1$s</string>
+    <string name="change_extend_manual_block">Extender un bloqueo manual hasta las %1$s</string>
+    <plurals name="change_applied_undoable">
+        <item quantity="one">Aplicado; podés deshacerlo durante %1$d minuto</item>
+        <item quantity="other">Aplicado; podés deshacerlo durante %1$d minutos</item>
+    </plurals>
+    <string name="change_expired">No se pudo: ya pasó el margen para deshacer.</string>
+    <string name="settings_undo">Se puede deshacer</string>
+    <string name="settings_undo_empty">No hay cambios para deshacer.</string>
+    <string name="settings_undo_change">Deshacer</string>
+    <string name="settings_cancel_manual_block">Cancelar</string>
+    <string name="undo_time_left">Quedan %1$s</string>
+    <string name="undo_locked">Cancelá primero el cambio pendiente.</string>
+    <string name="change_unknown_rule">borrada</string>
+    <string name="change_applied">Aplicado</string>
+    <string name="change_delayed">Queda pendiente: se aplica el %1$s a las %2$s</string>
+    <string name="change_locked">No se pudo: ya tiene un cambio pendiente.</string>
+    <string name="change_missing">No se pudo: ya no existe.</string>
+    <string name="editor_pending_change">Esta regla tiene un cambio pendiente. Cancelalo en Configuración o esperá a que se aplique para editarla.</string>
     <string name="settings_manual_blocks">Bloqueo manual</string>
     <string name="settings_manual_blocks_empty">No hay bloqueos manuales en curso.</string>
     <string name="settings_new_manual_block">Nuevo bloqueo manual</string>

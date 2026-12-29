@@ -41,7 +41,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
 import tomatorivera.syt.launcher.rules.ManualBlock
 import tomatorivera.syt.launcher.rules.Rule
@@ -52,9 +55,28 @@ class SettingsActivity : ComponentActivity() {
     private var notices by mutableStateOf(emptyList<Notice>())
     private var homeScreen by mutableStateOf(false)
 
+
     private val rulesViewModel: RulesViewModel by viewModels {
         viewModelFactory {
-            initializer { RulesViewModel(sytApplication.ruleRepository, DiagnosticLog.current) }
+            initializer {
+                val app = sytApplication
+                RulesViewModel(app.ruleRepository, app.configChanges) { app.announceChanges(it, app.clock.zone) }
+            }
+        }
+    }
+
+    private val changesViewModel: ChangesViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val app = sytApplication
+                ChangesViewModel(
+                    app.configChanges,
+                    app.ruleRepository,
+                    app.installedApps,
+                    app.clock,
+                    announce = { app.announceChanges(it, app.clock.zone) },
+                )
+            }
         }
     }
 
@@ -79,7 +101,13 @@ class SettingsActivity : ComponentActivity() {
     private val reasonPromptsViewModel: ReasonPromptsViewModel by viewModels {
         viewModelFactory {
             initializer {
-                ReasonPromptsViewModel(sytApplication.reasonRepository, sytApplication.installedApps, DiagnosticLog.current)
+                val app = sytApplication
+                ReasonPromptsViewModel(
+                    app.reasonRepository,
+                    app.installedApps,
+                    app.configChanges,
+                    announce = { app.announceChanges(it, app.clock.zone) },
+                )
             }
         }
     }
@@ -100,6 +128,7 @@ class SettingsActivity : ComponentActivity() {
                     notices,
                     homeScreen,
                     rulesViewModel,
+                    changesViewModel,
                     manualBlocksViewModel,
                     reasonPromptsViewModel,
                     onPickReasonTargets = { reasonTargetsPicker.launch(AppPickerActivity.intent(this, it)) },
@@ -119,6 +148,12 @@ class SettingsActivity : ComponentActivity() {
         super.onResume()
         notices = pendingNotices(this, DiagnosticLog.current)
         homeScreen = isHomeScreen(this)
+        applyDueChanges()
+    }
+
+    // In case the alarm for a pending change didn't arrive, or arrives late.
+    private fun applyDueChanges() {
+        lifecycleScope.launch { sytApplication.configChanges.applyDue() }
     }
 
     private fun openCrashReport() =
@@ -138,6 +173,7 @@ private fun SettingsScreen(
     notices: List<Notice>,
     homeScreen: Boolean,
     rulesViewModel: RulesViewModel,
+    changesViewModel: ChangesViewModel,
     manualBlocksViewModel: ManualBlocksViewModel,
     reasonPromptsViewModel: ReasonPromptsViewModel,
     onPickReasonTargets: (Set<Target>) -> Unit,
@@ -176,9 +212,11 @@ private fun SettingsScreen(
             )
             HomeScreenSection(homeScreen) { onOpenPermission(SystemPermission.HomeScreen) }
             FavoritesSection(favoritesViewModel)
+            PendingChangesSection(changesViewModel)
+            UndoSection(changesViewModel)
             WallpaperSection(wallpaperViewModel)
             RulesSection(rulesViewModel, onEditRule)
-            ManualBlocksSection(manualBlocksViewModel, onEditManualBlock)
+            ManualBlocksSection(manualBlocksViewModel, changesViewModel, onEditManualBlock)
             ReasonPromptsSection(reasonPromptsViewModel, onPickReasonTargets)
             HistorySection()
             DiagnosticsSection()
@@ -189,6 +227,7 @@ private fun SettingsScreen(
 @Composable
 private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) {
     val rules by viewModel.rules.collectAsState()
+    val locked by viewModel.lockedRules.collectAsState()
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
     Text(
         text = stringResource(R.string.settings_rules),
@@ -209,9 +248,14 @@ private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) 
                 Text(stringResource(rule.type.label), style = MaterialTheme.typography.bodySmall)
                 val resources = LocalResources.current
                 rule.slots.forEach { Text(it.summary(resources), style = MaterialTheme.typography.bodySmall) }
+                if (rule.id in locked) {
+                    Text(stringResource(R.string.settings_rule_pending), color = MaterialTheme.colorScheme.error)
+                }
             }
-            TextButton(onClick = { deleting = rule.id }) { Text(stringResource(R.string.settings_delete_rule)) }
-            Switch(checked = rule.isActive, onCheckedChange = { viewModel.setActive(rule, it) })
+            TextButton(onClick = { deleting = rule.id }, enabled = rule.id !in locked) {
+                Text(stringResource(R.string.settings_delete_rule))
+            }
+            Switch(checked = rule.isActive, onCheckedChange = { viewModel.setActive(rule, it) }, enabled = rule.id !in locked)
         }
     }
     OutlinedButton(onClick = { onEditRule(Rule.NEW_ID) }) { Text(stringResource(R.string.settings_new_rule)) }
@@ -231,10 +275,15 @@ private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) 
     }
 }
 
-/** The manual blocks in progress, each with its end and a way to extend it (never to cancel it), and the way to start one. */
+/**
+ * The manual blocks in progress, each with its end and a way to extend it, and the way to start one. A block can only
+ * be cancelled inside the undo window of its creation.
+ */
 @Composable
-private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, onEdit: (Long) -> Unit) {
+private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, changes: ChangesViewModel, onEdit: (Long) -> Unit) {
     val blocks by viewModel.manualBlocks.collectAsState()
+    val windows by changes.undoWindows.collectAsState()
+    val now = countdownNow(changes::now, ticking = windows.isNotEmpty())
     val resources = LocalResources.current
     Text(
         text = stringResource(R.string.settings_manual_blocks),
@@ -249,6 +298,9 @@ private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, onEdit: (Long)
                 Text(block.targets.map { resources.targetText(it, viewModel.labels) }.sorted().joinToString())
                 Text(untilText(block.end, viewModel.isToday(block.end), resources), style = MaterialTheme.typography.bodySmall)
             }
+            windows.firstOrNull { it.isOpenAt(now) && it.revert == DeleteManualBlock(block.id) }?.let { window ->
+                TextButton(onClick = { changes.undo(window) }) { Text(stringResource(R.string.settings_cancel_manual_block)) }
+            }
             TextButton(onClick = { onEdit(block.id) }) { Text(stringResource(R.string.settings_extend_manual_block)) }
         }
     }
@@ -259,6 +311,8 @@ private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, onEdit: (Long)
 @Composable
 private fun ReasonPromptsSection(viewModel: ReasonPromptsViewModel, onPickTargets: (Set<Target>) -> Unit) {
     val targets by viewModel.targets.collectAsState()
+    val locked by viewModel.lockedTargets.collectAsState()
+    val minLengthLocked by viewModel.minLengthLocked.collectAsState()
     val resources = LocalResources.current
     Text(
         text = stringResource(R.string.settings_reason_prompts),
@@ -269,8 +323,11 @@ private fun ReasonPromptsSection(viewModel: ReasonPromptsViewModel, onPickTarget
     if (loaded.isEmpty()) Text(stringResource(R.string.settings_reason_prompts_empty))
     loaded.forEach { target ->
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(resources.targetText(target, viewModel.labels), modifier = Modifier.weight(1f))
-            TextButton(onClick = { viewModel.unmark(target) }) { Text(stringResource(R.string.settings_remove_reason_prompt)) }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(resources.targetText(target, viewModel.labels))
+                if (target in locked) Text(stringResource(R.string.settings_rule_pending), color = MaterialTheme.colorScheme.error)
+            }
+            TextButton(onClick = { viewModel.unmark(target) }, enabled = target !in locked) { Text(stringResource(R.string.settings_remove_reason_prompt)) }
         }
     }
     // Not until the targets are read: the picker starts from them, and picking replaces them.
@@ -295,10 +352,11 @@ private fun ReasonPromptsSection(viewModel: ReasonPromptsViewModel, onPickTarget
                 }
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            enabled = !minLengthLocked,
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
-        OutlinedButton(onClick = viewModel::saveMinLength) { Text(stringResource(R.string.settings_save_min_reason_length)) }
+        OutlinedButton(onClick = viewModel::saveMinLength, enabled = !minLengthLocked) { Text(stringResource(R.string.settings_save_min_reason_length)) }
     }
 }
 
