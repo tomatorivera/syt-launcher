@@ -11,6 +11,9 @@
                 <action android:name="tomatorivera.syt.launcher.CLEAR_RULES" />
                 <action android:name="tomatorivera.syt.launcher.ADD_MANUAL_BLOCK" />
                 <action android:name="tomatorivera.syt.launcher.CLEAR_MANUAL_BLOCKS" />
+                <action android:name="tomatorivera.syt.launcher.ADD_REASON_PROMPT" />
+                <action android:name="tomatorivera.syt.launcher.CLEAR_REASON_PROMPTS" />
+                <action android:name="tomatorivera.syt.launcher.SET_MIN_REASON_LENGTH" />
             </intent-filter>
         </receiver>
     </application>

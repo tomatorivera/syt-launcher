@@ -11,6 +11,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -30,6 +32,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -46,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
@@ -59,8 +63,10 @@ import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
+import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
 import tomatorivera.syt.launcher.rules.ManualBlock
 import tomatorivera.syt.launcher.rules.Rule
+import tomatorivera.syt.launcher.rules.Target
 
 class SettingsActivity : ComponentActivity() {
     companion object {
@@ -108,6 +114,20 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    private val reasonPromptsViewModel: ReasonPromptsViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                ReasonPromptsViewModel(sytApplication.reasonRepository, sytApplication.installedApps, DiagnosticLog.current)
+            }
+        }
+    }
+
+    private val reasonTargetsPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) {
+            AppPickerActivity.targetsIn(result.data)?.let(reasonPromptsViewModel::onTargetsPicked)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -122,6 +142,8 @@ class SettingsActivity : ComponentActivity() {
                     viewModel,
                     rulesViewModel,
                     manualBlocksViewModel,
+                    reasonPromptsViewModel,
+                    onPickReasonTargets = { reasonTargetsPicker.launch(AppPickerActivity.intent(this, it)) },
                     favoritesViewModel,
                     onCopy = ::copyReport,
                     onShare = viewModel::shareReport,
@@ -220,6 +242,8 @@ private fun SettingsScreen(
     viewModel: SettingsViewModel,
     rulesViewModel: RulesViewModel,
     manualBlocksViewModel: ManualBlocksViewModel,
+    reasonPromptsViewModel: ReasonPromptsViewModel,
+    onPickReasonTargets: (Set<Target>) -> Unit,
     favoritesViewModel: FavoritesViewModel,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
@@ -259,6 +283,7 @@ private fun SettingsScreen(
             FavoritesSection(favoritesViewModel)
             RulesSection(rulesViewModel, onEditRule)
             ManualBlocksSection(manualBlocksViewModel, onEditManualBlock)
+            ReasonPromptsSection(reasonPromptsViewModel, onPickReasonTargets)
             Text(
                 text = stringResource(R.string.settings_diagnostics),
                 style = MaterialTheme.typography.titleMedium,
@@ -408,6 +433,53 @@ private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, onEdit: (Long)
         }
     }
     OutlinedButton(onClick = { onEdit(ManualBlock.NEW_ID) }) { Text(stringResource(R.string.settings_new_manual_block)) }
+}
+
+/** The targets that require a reason and the minimum length of one. */
+@Composable
+private fun ReasonPromptsSection(viewModel: ReasonPromptsViewModel, onPickTargets: (Set<Target>) -> Unit) {
+    val targets by viewModel.targets.collectAsState()
+    val resources = LocalResources.current
+    Text(
+        text = stringResource(R.string.settings_reason_prompts),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(top = 12.dp),
+    )
+    val loaded = targets.orEmpty()
+    if (loaded.isEmpty()) Text(stringResource(R.string.settings_reason_prompts_empty))
+    loaded.forEach { target ->
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(resources.targetText(target, viewModel.labels), modifier = Modifier.weight(1f))
+            TextButton(onClick = { viewModel.unmark(target) }) { Text(stringResource(R.string.settings_remove_reason_prompt)) }
+        }
+    }
+    // Not until the targets are read: the picker starts from them, and picking replaces them.
+    OutlinedButton(onClick = { onPickTargets(loaded.toSet()) }, enabled = targets != null) {
+        Text(stringResource(R.string.settings_pick_reason_targets))
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = viewModel.minLengthText,
+            onValueChange = viewModel::onMinLengthTextChange,
+            label = { Text(stringResource(R.string.settings_min_reason_length)) },
+            isError = viewModel.minLengthRejected,
+            supportingText = {
+                if (viewModel.minLengthRejected) {
+                    Text(
+                        stringResource(
+                            R.string.settings_min_reason_length_error,
+                            MIN_REASON_LENGTH_RANGE.first,
+                            MIN_REASON_LENGTH_RANGE.last,
+                        ),
+                    )
+                }
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedButton(onClick = viewModel::saveMinLength) { Text(stringResource(R.string.settings_save_min_reason_length)) }
+    }
 }
 
 /** Warns that the control service is off, so nothing is being blocked. */

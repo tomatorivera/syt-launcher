@@ -26,6 +26,12 @@ sealed interface Access {
     data object Allowed : Access
 
     /**
+     * It can be used, and has a reason prompt: [prompt] is the marked target (for a site, the marked domain). Whether
+     * a reason has to be written now depends on the entry ([EntryTracker]).
+     */
+    data class HasReasonPrompt(val prompt: Target) : Access
+
+    /**
      * [releasesAt] is the first instant the target stops being blocked if nothing else changes, looking
      * [LOOKAHEAD_DAYS] days ahead; null when it does not release within that time. When Do Not Disturb is
      * among the causes ([awaitsDoNotDisturb]) it is computed as if it were already off: the target is not released
@@ -44,7 +50,8 @@ const val LOOKAHEAD_DAYS = 8L
  * Decides whether [target] can be used at [now]: blocked when it has an active "No molestar" rule and
  * [doNotDisturb] is on, or some active "Bloquear en" rule is inside a slot, or it has active "Permitir solo en" rules
  * and none is inside a slot, or a manual block is in progress. Do Not Disturb wins over the allowed slots. A target
- * in [essentials] is never blocked. Pure: the time and the Do Not Disturb state come in as parameters.
+ * in [essentials] is never blocked and never asks for a reason. A target that isn't blocked and has a reason prompt
+ * says so. Pure: the time and the Do Not Disturb state come in as parameters.
  */
 fun evaluate(
     restrictions: Restrictions,
@@ -55,8 +62,14 @@ fun evaluate(
 ): Access {
     if (target in essentials) return Access.Allowed
     val causes = causesAt(restrictions, target, now, doNotDisturb)
-    if (causes.isEmpty()) return Access.Allowed
+    if (causes.isEmpty()) return accessWithoutBlock(restrictions, target)
     return Access.Blocked(causes, releaseOf(restrictions, target, now))
+}
+
+private fun accessWithoutBlock(restrictions: Restrictions, target: Target): Access {
+    // When a domain and one of its subdomains are both marked, the more specific one is the one asked about.
+    val prompt = restrictions.reasonPromptsCovering(target).maxByOrNull { it.target.id.length } ?: return Access.Allowed
+    return Access.HasReasonPrompt(prompt.target)
 }
 
 /** Which of [targets] [evaluate] blocks at [now]. */

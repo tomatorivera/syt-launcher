@@ -64,7 +64,7 @@ Desactiva el servicio de accesibilidad de la app (diaria y de prueba) sin tocar 
 
 ## Pruebas por comando
 
-Solo la versión de prueba ("syt dev") tiene un receptor para cargar y borrar reglas y bloqueos manuales desde la PC, sin tocar la pantalla. Está protegido con el permiso `android.permission.DUMP`, que tiene `adb shell` y ninguna app común. La versión diaria no lo incluye.
+Solo la versión de prueba ("syt dev") tiene un receptor para cargar y borrar reglas, bloqueos manuales y pedidos de razón desde la PC, sin tocar la pantalla. Está protegido con el permiso `android.permission.DUMP`, que tiene `adb shell` y ninguna app común. La versión diaria no lo incluye.
 
 Cargar una regla (activa). El formato es `nombre;objetivo,objetivo;franja,franja[;tipo]`. Un objetivo es un paquete, o un sitio escrito `site:youtube.com` (se normaliza como en la app: sin esquema, `www.` ni ruta). Cada franja es `HH:mm-HH:mm` (cruza la medianoche si el fin es anterior al inicio), con días opcionales después de `@` separados por `+` (`mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`; sin días vale todos). El tipo es `block` ("Bloquear en", por defecto), `allow` ("Permitir solo en") o `dnd` ("No molestar", que no tiene franjas: la parte de las franjas queda vacía):
 
@@ -118,6 +118,15 @@ Borrar todos los bloqueos manuales (la app no tiene forma de cancelarlos; esto e
 
 ```bash
 adb shell am broadcast -a tomatorivera.syt.launcher.CLEAR_MANUAL_BLOCKS -p tomatorivera.syt.launcher.dev
+```
+
+Marcar objetivos con pedido de razón (`objetivo,objetivo`, como en las reglas; rechaza las apps esenciales), cambiar el mínimo de caracteres (10 a 500) y quitar todas las marcas (las razones guardadas no se borran):
+
+```bash
+adb shell am broadcast -a tomatorivera.syt.launcher.ADD_REASON_PROMPT -p tomatorivera.syt.launcher.dev \
+    --es targets "'com.instagram.android,site:youtube.com'"
+adb shell am broadcast -a tomatorivera.syt.launcher.SET_MIN_REASON_LENGTH -p tomatorivera.syt.launcher.dev --ei length 20
+adb shell am broadcast -a tomatorivera.syt.launcher.CLEAR_REASON_PROMPTS -p tomatorivera.syt.launcher.dev
 ```
 
 `ADD_RULE` no rechaza las apps esenciales a propósito: sirve para cargar una regla "vieja" con el Teléfono y comprobar que el motor la ignora y deja un `WARN` en el log.

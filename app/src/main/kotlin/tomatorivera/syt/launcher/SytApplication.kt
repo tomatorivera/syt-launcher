@@ -15,6 +15,7 @@ import tomatorivera.syt.launcher.data.FavoriteRepository
 import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.LauncherInstalledApps
 import tomatorivera.syt.launcher.data.ManualBlockRepository
+import tomatorivera.syt.launcher.data.ReasonRepository
 import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.data.SytDatabase
 import tomatorivera.syt.launcher.diagnostics.CrashHandler
@@ -38,11 +39,19 @@ open class SytApplication : Application() {
         ManualBlockRepository(database.manualBlockDao()) { alarmScheduler.reschedule(RescheduleReason.ManualBlockChanged) }
     }
 
+    val reasonRepository: ReasonRepository by lazy { ReasonRepository(database.reasonDao()) }
+
     val favoriteRepository: FavoriteRepository by lazy { FavoriteRepository(database.favoriteDao()) }
 
-    /** What the engine evaluates: the rules and the manual blocks, again after every change to either. */
+    /** What the engine evaluates, again after every change to any of its parts. */
     val restrictions: Flow<Restrictions> by lazy {
-        combine(ruleRepository.rules, manualBlockRepository.manualBlocks, ::Restrictions)
+        combine(
+            ruleRepository.rules,
+            manualBlockRepository.manualBlocks,
+            reasonRepository.prompts,
+            reasonRepository.minLength,
+            ::Restrictions,
+        )
     }
 
     // The ended manual blocks are deleted whenever the alarm is set again, which happens when the alarm for their end
