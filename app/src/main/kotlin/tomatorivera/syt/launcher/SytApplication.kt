@@ -36,9 +36,9 @@ import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
 
-/** The app's single typed access point, for anything that has a [Context]. */
 private const val MAX_ICON_BYTES = 8L * 1024 * 1024
 
+/** The app's single typed access point, for anything that has a [Context]. */
 val Context.sytApplication: SytApplication get() = applicationContext as SytApplication
 
 /** The only place where the app's pieces are wired together. */

@@ -22,10 +22,10 @@ import tomatorivera.syt.launcher.ui.SytType
 @Composable
 fun LauncherNotices(notices: List<Notice>, onOpen: (Notice) -> Unit) {
     if (notices.isEmpty()) return
-    Column(Modifier.padding(top = 20.dp)) {
+    Column(Modifier.padding(top = 28.dp)) {
         notices.forEach { notice ->
             Row(
-                modifier = Modifier.fillMaxWidth().clickable { onOpen(notice) }.heightIn(min = 48.dp).padding(vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().clickable { onOpen(notice) }.heightIn(min = 48.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

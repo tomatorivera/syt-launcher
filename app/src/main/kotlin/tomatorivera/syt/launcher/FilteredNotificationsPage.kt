@@ -95,7 +95,12 @@ private fun FilteredRow(item: FilteredItem, onOpen: () -> Unit, onDiscard: () ->
                 style = SytType.Caption,
             )
             if (item.title.isNotEmpty()) {
-                Text(item.title, color = SytColors.Text, style = SytType.ItemTitle)
+                Text(
+                    item.title,
+                    color = SytColors.Text,
+                    style = SytType.ItemTitle,
+                    modifier = Modifier.padding(top = 1.dp, bottom = 3.dp),
+                )
             }
             if (item.title.isEmpty() && item.text.isEmpty()) {
                 Text(stringResource(R.string.filtered_no_text), color = SytColors.Secondary, style = SytType.Secondary)
