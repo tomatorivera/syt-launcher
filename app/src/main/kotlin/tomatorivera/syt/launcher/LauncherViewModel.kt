@@ -35,8 +35,8 @@ class LauncherViewModel(
     private val favoriteRepository: FavoriteRepository,
     private val restrictions: Flow<Restrictions>,
     private val doNotDisturb: Flow<Boolean>,
-    // Something that emits when what is blocked may have changed with time.
-    private val timeChanges: Flow<Int>,
+    // Emits when what is blocked has to be evaluated again.
+    private val reevaluations: Flow<Unit>,
     private val essentialApps: () -> Set<Target>,
     private val ownPackage: String,
     private val clock: Clock,
@@ -75,7 +75,7 @@ class LauncherViewModel(
             }
         }
         launch {
-            combine(apps.filterNotNull(), restrictions, doNotDisturb, timeChanges) { installed, current, dnd, _ ->
+            combine(apps.filterNotNull(), restrictions, doNotDisturb, reevaluations) { installed, current, dnd, _ ->
                 val targets = installed.map { Target.App(it.packageName) }
                 blockedTargets(current, targets, LocalDateTime.now(clock), essentialApps(), dnd)
                     .filterIsInstance<Target.App>()

@@ -45,7 +45,8 @@ class ControlService : AccessibilityService() {
     private var restrictions = Restrictions(emptyList())
 
     // The app whose block screen is up. While it is, more events from the same app are the same attempt (an app can
-    // emit several window events per launch). Any other window, a foreign package or the system UI, ends it.
+    // emit several window events per launch). Any other window (a foreign package, the system UI or another screen of
+    // syt, like the launcher) ends it.
     // Events arrive on the main thread, the only one that touches this and the cache below.
     private var blockedPackage: String? = null
 
@@ -151,6 +152,7 @@ class ControlService : AccessibilityService() {
         val packageName = event.packageName?.toString() ?: return
         if (isOwnPackage(packageName)) {
             siteBlockPending = false
+            if (isOtherScreenOfOwn(packageName, event.className)) blockedPackage = null
             setForeground(null)
             return
         }
@@ -308,6 +310,15 @@ class ControlService : AccessibilityService() {
     private fun isOwnPackage(packageName: String): Boolean {
         val own = this.packageName.removeSuffix(TEST_BUILD_SUFFIX)
         return packageName == own || packageName == own + TEST_BUILD_SUFFIX
+    }
+
+    /**
+     * Whether a window of syt is one of its screens other than the block screen: the user left the blocked app. The
+     * block screen isn't, as the covered app can still emit events after it shows up; nor are menus and dialogs.
+     */
+    private fun isOtherScreenOfOwn(packageName: String, className: CharSequence?): Boolean {
+        val name = className?.toString() ?: return false
+        return name != BlockScreenActivity::class.java.name && isActivity(ComponentName(packageName, name))
     }
 
     /** Whether the event's window is an Activity of the app (keyboards, dialogs and overlays aren't). */

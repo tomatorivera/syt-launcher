@@ -1,9 +1,5 @@
 package tomatorivera.syt.launcher.data
 
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,11 +13,10 @@ import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 
 /**
- * The installed apps in memory, so showing them never waits for the system. They are read in the background when
- * created and again when a package is installed, updated, disabled or removed, or the language changes. It lives as
- * long as the process, so its receivers are never unregistered.
+ * The installed apps in memory, so showing them never waits for the system. They are read in the background each time
+ * [reload] is called, which is up to whoever knows that they changed.
  */
-class AppListCache(context: Context, private val installedApps: InstalledApps, private val log: DiagnosticLog) {
+class AppListCache(private val installedApps: InstalledApps, private val log: DiagnosticLog) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // A slow read that started earlier must not overwrite a later one.
@@ -32,22 +27,8 @@ class AppListCache(context: Context, private val installedApps: InstalledApps, p
     /** Null until the first read finishes. */
     val apps: StateFlow<List<InstalledApp>?> = _apps.asStateFlow()
 
-    init {
-        val changed = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = reload()
-        }
-        val packages = IntentFilter().apply {
-            addAction(Intent.ACTION_PACKAGE_ADDED)
-            addAction(Intent.ACTION_PACKAGE_CHANGED)
-            addAction(Intent.ACTION_PACKAGE_REMOVED)
-            addDataScheme("package")
-        }
-        context.registerReceiver(changed, packages, Context.RECEIVER_NOT_EXPORTED)
-        context.registerReceiver(changed, IntentFilter(Intent.ACTION_LOCALE_CHANGED), Context.RECEIVER_NOT_EXPORTED)
-        reload()
-    }
-
-    private fun reload() {
+    /** Reads the apps again, in the background. */
+    fun reload() {
         scope.launch {
             reading.withLock {
                 val apps = installedApps.list()

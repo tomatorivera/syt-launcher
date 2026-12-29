@@ -171,7 +171,10 @@ class LauncherTest {
         compose.onNodeWithText("10:00").performTouchInput { longClick() }
         compose.waitForIdle()
 
-        assertEquals(SettingsActivity::class.java.name, shadowOf(app).nextStartedActivity?.component?.className)
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(SettingsActivity::class.java.name, started?.component?.className)
+        // Not in the launcher's task, which the home button clears.
+        assertTrue(started.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
     }
 
     @Test

@@ -39,7 +39,7 @@ class LauncherActivity : ComponentActivity() {
                     favoriteRepository = app.favoriteRepository,
                     restrictions = app.restrictions,
                     doNotDisturb = app.doNotDisturb.states(),
-                    timeChanges = app.alarmScheduler.reschedules,
+                    reevaluations = app.alarmScheduler.reevaluations,
                     essentialApps = app.essentialApps::refresh,
                     ownPackage = app.packageName,
                     clock = app.clock,
@@ -120,5 +120,7 @@ class LauncherActivity : ComponentActivity() {
         }
     }
 
-    private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
+    // In its own task: in the launcher's, the home button would destroy it with whatever was being edited.
+    private fun openSettings() =
+        startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

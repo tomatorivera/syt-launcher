@@ -31,14 +31,9 @@ class DoNotDisturb(private val context: Context) {
 
     /** The state now and after each change, for whoever follows it while visible; it doesn't touch [watch]. */
     fun states(): Flow<Boolean> = callbackFlow {
-        val watcher = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                trySend(read())
-            }
-        }
-        context.registerReceiver(watcher, IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED), Context.RECEIVER_NOT_EXPORTED)
+        val listener = listen { trySend(read()) }
         trySend(read())
-        awaitClose { context.unregisterReceiver(watcher) }
+        awaitClose { context.unregisterReceiver(listener) }
     }
 
     /**
@@ -48,20 +43,25 @@ class DoNotDisturb(private val context: Context) {
     fun watch(onChanged: () -> Unit) {
         stop()
         update("Do Not Disturb read")
-        val watcher = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                update("Do Not Disturb changed")
-                onChanged()
-            }
+        receiver = listen {
+            update("Do Not Disturb changed")
+            onChanged()
         }
-        receiver = watcher
-        // Only receivers registered in code get this broadcast.
-        context.registerReceiver(watcher, IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED), Context.RECEIVER_NOT_EXPORTED)
     }
 
     fun stop() {
         receiver?.let(context::unregisterReceiver)
         receiver = null
+    }
+
+    /** Registers a receiver, which the caller unregisters, that calls [onChange] on the main thread on each change. */
+    private fun listen(onChange: () -> Unit): BroadcastReceiver {
+        val listener = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = onChange()
+        }
+        // Only receivers registered in code get this broadcast.
+        context.registerReceiver(listener, IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED), Context.RECEIVER_NOT_EXPORTED)
+        return listener
     }
 
     private fun update(message: String) {

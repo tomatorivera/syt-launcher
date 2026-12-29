@@ -75,7 +75,13 @@ open class SytApplication : Application() {
     open val installedApps: InstalledApps by lazy { LauncherInstalledApps(this) }
 
     /** The installed apps, kept in memory for the launcher. */
-    val appListCache: AppListCache by lazy { AppListCache(this, installedApps, DiagnosticLog.current) }
+    val appListCache: AppListCache by lazy {
+        AppListCache(installedApps, DiagnosticLog.current).also {
+            // Watching starts before the first read, so no change falls between them.
+            watchInstalledApps(it::reload)
+            it.reload()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()

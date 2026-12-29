@@ -123,6 +123,23 @@ class ChromeSitesServiceTest {
     }
 
     @Test
+    fun goingToTheLauncherAndBackToTheBlockedSiteBlocksAgain() {
+        saveRule(9, 17, Target.Domain("youtube.com"))
+        show(chromeWindow("youtube.com"))
+        chromeComesToTheFront()
+        assertEquals("youtube.com", startedRequest()?.domain)
+        for (screen in listOf(BlockScreenActivity::class.java, LauncherActivity::class.java)) {
+            val event = event(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, app.packageName)
+            event.className = screen.name
+            service.onAccessibilityEvent(event)
+        }
+
+        chromeComesToTheFront()
+
+        assertEquals("youtube.com", startedRequest()?.domain)
+    }
+
+    @Test
     fun aSubdomainReachedAfterwardsIsBlockedAndNamesTheTargetDomain() {
         saveRule(9, 17, Target.Domain("youtube.com"))
         show(chromeWindow("google.com"))
