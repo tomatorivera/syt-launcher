@@ -1,9 +1,5 @@
 package tomatorivera.syt.launcher.rules
 
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.temporal.ChronoUnit
-
 /** What a change does to the restrictions, as in CONTEXT.md; a [Neutral] one changes none of them. */
 enum class ChangeKind { Loosening, Tightening, Neutral }
 
@@ -18,17 +14,19 @@ fun classify(before: Restrictions, after: Restrictions): ChangeKind {
     val rulesBefore = Restrictions(before.rules.filter { it.isActive })
     val rulesAfter = Restrictions(after.rules.filter { it.isActive })
     val targets = (rulesBefore.rules + rulesAfter.rules).flatMapTo(mutableSetOf()) { it.targets }
-    val instants = instantsOfChange(rulesBefore.rules + rulesAfter.rules)
     if (after.minReasonLength < before.minReasonLength || someStopsAsking(before, after)) return ChangeKind.Loosening
     var gains = after.minReasonLength > before.minReasonLength || someStopsAsking(after, before)
+    val said = tabulate(rulesBefore.rules + rulesAfter.rules)
+    val minutes = said.values.firstOrNull()?.verdicts?.indices ?: IntRange.EMPTY
     for (target in targets) {
-        for (at in instants) {
-            for (doNotDisturb in listOf(false, true)) {
-                val wasBlocked = causesAt(rulesBefore, target, at, doNotDisturb).isNotEmpty()
-                val isBlocked = causesAt(rulesAfter, target, at, doNotDisturb).isNotEmpty()
-                if (wasBlocked && !isBlocked) return ChangeKind.Loosening
-                if (!wasBlocked && isBlocked) gains = true
-            }
+        val about = { restrictions: Restrictions -> restrictions.rules.filter { it.targets.cover(target) }.map(said::getValue) }
+        val saidBefore = about(rulesBefore)
+        val saidAfter = about(rulesAfter)
+        for (minute in minutes) {
+            val wasBlocked = saidBefore.togetherAt(minute).blocks
+            val isBlocked = saidAfter.togetherAt(minute).blocks
+            if (wasBlocked && !isBlocked) return ChangeKind.Loosening
+            if (!wasBlocked && isBlocked) gains = true
         }
     }
     return if (gains) ChangeKind.Tightening else ChangeKind.Neutral
@@ -37,22 +35,3 @@ fun classify(before: Restrictions, after: Restrictions): ChangeKind {
 /** Whether some target marked in [before] is not asked for a reason in [after]. */
 private fun someStopsAsking(before: Restrictions, after: Restrictions): Boolean =
     before.reasonPrompts.any { after.reasonPromptsCovering(it.target).isEmpty() }
-
-/** A Monday, the start of the week the slots are compared over. */
-private val WEEK_START: LocalDateTime = LocalDate.of(2024, 1, 1).atStartOfDay()
-
-private val WEEK_MINUTES = ChronoUnit.MINUTES.between(WEEK_START, WEEK_START.plusWeeks(1))
-
-/**
- * The instants of one week that stand for all its minutes: what the rules block only changes where a slot starts or
- * ends, so looking at those (and at the start of the week) is the same as looking at every minute.
- */
-private fun instantsOfChange(rules: List<Rule>): List<LocalDateTime> {
-    val edges = rules.flatMap { it.slots }.flatMap { slot ->
-        (0L until 7).mapNotNull { slot.occurrenceStartingOn(WEEK_START.toLocalDate().plusDays(it)) }
-            .flatMap { listOf(it.start, it.end) }
-    }
-    // A slot of the last day that crosses midnight ends at the start of the week.
-    return (edges.map { WEEK_START.plusMinutes(ChronoUnit.MINUTES.between(WEEK_START, it) % WEEK_MINUTES) } + WEEK_START)
-        .distinct()
-}

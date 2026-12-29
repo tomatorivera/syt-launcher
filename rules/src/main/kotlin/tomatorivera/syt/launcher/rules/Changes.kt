@@ -218,47 +218,6 @@ fun decide(
 }
 
 /**
- * The restrictions can still move by [alternatives] (a pending change applying, a change being undone) without the
- * user waiting for this request. It must not loosen on any of those, or part of it would take effect before its own 24 hours: a new
- * "Permitir solo en" rule that changes nothing today adds free time once a pending change or an undo lifts what blocks
- * the target. Only the alternatives about the same targets matter; with too many to try, it counts as loosening.
- */
-private fun loosensSomeReachable(current: Restrictions, request: ChangeRequest, alternatives: List<Operation>): Boolean {
-    val related = alternatives.filter { current.interact(request, it) }
-    if (related.size > MAX_RELATED_ALTERNATIVES) return true
-    return (1 until (1 shl related.size)).any { chosen ->
-        val base = related.filterIndexed { index, _ -> chosen and (1 shl index) != 0 }
-            .fold(current) { restrictions, alternative -> restrictions.after(alternative) ?: restrictions }
-        val after = base.after(request)
-        after != null && classify(base, after) == ChangeKind.Loosening
-    }
-}
-
-/** Whether applying one operation can change what the other one does: they are about targets that cover each other. */
-private fun Restrictions.interact(one: Operation, other: Operation): Boolean {
-    if (one is SetMinReasonLength || other is SetMinReasonLength) return one.entity == other.entity
-    val targets = targetsTouchedBy(one)
-    return targetsTouchedBy(other).any { theirs -> targets.any { it.covers(theirs) || theirs.covers(it) } }
-}
-
-/** Every combination of the related alternatives is tried, so there is a limit to how many. */
-private const val MAX_RELATED_ALTERNATIVES = 10
-
-/** The targets whose restrictions [operation] can change: those before it and those after it. */
-private fun Restrictions.targetsTouchedBy(operation: Operation): Set<Target> =
-    when (operation) {
-        is SaveRule -> operation.rule.targets + rule(operation.rule.id)?.targets.orEmpty()
-        is DeleteRule -> rule(operation.ruleId)?.targets.orEmpty()
-        is SetRuleActive -> rule(operation.ruleId)?.targets.orEmpty()
-        is AddReasonPrompt -> setOf(operation.target)
-        is RemoveReasonPrompt -> setOf(operation.target)
-        is SetMinReasonLength -> emptySet()
-        is RestoreRule -> operation.rule.targets + rule(operation.rule.id)?.targets.orEmpty()
-        // Manual blocks are not compared, so they never matter here.
-        is CreateManualBlock, is ExtendManualBlock, is DeleteManualBlock, is SetManualBlockEnd -> emptySet()
-    }
-
-/**
  * The first instant after [now] at which the control service has something to do: a slot or a manual block starts or
  * ends (in the local time of [zone]), or a pending change is due. Null if there is none. A pending change already due
  * doesn't count: it is applied before asking.
