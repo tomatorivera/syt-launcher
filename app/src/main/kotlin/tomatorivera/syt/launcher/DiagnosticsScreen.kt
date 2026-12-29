@@ -54,6 +54,7 @@ fun DiagnosticsScreen(
     reportViewModel: ReportViewModel,
     onOpenPermission: (SystemPermission) -> Unit,
     onOpenAppInfo: () -> Unit,
+    onOpenWizard: () -> Unit,
     onCopy: (String) -> Unit,
 ) {
     val list = rememberLazyListState()
@@ -73,7 +74,12 @@ fun DiagnosticsScreen(
                     modifier = Modifier.padding(top = 24.dp),
                 )
             }
-            item { Section { Permissions(viewModel.permissions, onOpenPermission, onOpenAppInfo) } }
+            item {
+                Section {
+                    Permissions(viewModel.permissions, onOpenPermission, onOpenAppInfo)
+                    OutlinedButton(onClick = onOpenWizard) { Text(stringResource(R.string.diagnostics_open_wizard)) }
+                }
+            }
             item { Section { viewModel.current?.let { Blocks(it) } } }
             item { Section { ReportControls(reportViewModel, onCleared = viewModel::refresh) } }
             if (report != null) {

@@ -86,6 +86,7 @@ class DiagnosticsActivity : ComponentActivity() {
                     reportViewModel,
                     onOpenPermission = { openSystemSettings(it.settingsIntent(this)) },
                     onOpenAppInfo = { openSystemSettings(appInfoIntent(this)) },
+                    onOpenWizard = { startActivity(Intent(this, PermissionWizardActivity::class.java)) },
                     onCopy = ::copyReport,
                 )
             }

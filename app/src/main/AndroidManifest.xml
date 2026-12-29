@@ -66,6 +66,7 @@
         <activity android:name=".ManualBlockActivity" android:exported="false" />
         <activity android:name=".HistoryActivity" android:exported="false" />
         <activity android:name=".DiagnosticsActivity" android:exported="false" />
+        <activity android:name=".PermissionWizardActivity" android:exported="false" />
 
         <!-- Su propia tarea y fuera de recientes; se reutiliza si ya está abierta (ver docs/adr/0002). -->
         <activity

@@ -20,6 +20,8 @@ class TestSytApplication : SytApplication() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         super.onCreate()
+        // The tests open Settings to look at it; the ones of the wizard forget this first.
+        markPermissionWizardOffered(this)
     }
 
     // Robolectric's synthetic nodes are not sealed, so the platform's search by view id can't run on them.

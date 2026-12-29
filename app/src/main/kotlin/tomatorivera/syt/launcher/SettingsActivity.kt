@@ -93,6 +93,7 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (takePermissionWizardOffer(this)) startActivity(Intent(this, PermissionWizardActivity::class.java))
         setContent {
             SytTheme {
                 SettingsScreen(

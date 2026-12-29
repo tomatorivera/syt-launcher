@@ -187,6 +187,11 @@
     <string name="diagnostics_blocks_empty">No hay nada bloqueado ahora.</string>
     <string name="diagnostics_block_cause">Motivo: %1$s</string>
     <string name="diagnostics_report">Reporte y log</string>
+    <string name="diagnostics_open_wizard">Abrir el asistente de permisos</string>
+    <string name="wizard_title">Permisos</string>
+    <string name="wizard_skip">Saltear</string>
+    <string name="wizard_done">No quedan pasos. El estado de cada permiso está en Diagnóstico.</string>
+    <string name="wizard_close">Cerrar</string>
     <string name="diagnostics_log">Últimas entradas del log</string>
     <string name="diagnostics_log_empty">No hay entradas.</string>
     <string name="diagnostics_all_levels">Todos los niveles</string>
