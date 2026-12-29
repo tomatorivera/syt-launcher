@@ -30,10 +30,11 @@ import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.blockedTargets
 
-sealed interface Statistics {
-    data object NoAccess : Statistics
+/** What the home page can show of the [DayUsage]: it needs usage access. */
+sealed interface DayUsageState {
+    data object NoAccess : DayUsageState
 
-    data class Available(val usage: DayUsage) : Statistics
+    data class Available(val usage: DayUsage) : DayUsageState
 }
 
 /**
@@ -58,8 +59,8 @@ class LauncherViewModel(
     private val readNotices: () -> List<Notice>,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    /** Today's statistics; null until they are first read. */
-    var statistics by mutableStateOf<Statistics?>(null)
+    /** Today's usage; null until it is first read. */
+    var dayUsage by mutableStateOf<DayUsageState?>(null)
         private set
 
     var notices by mutableStateOf(emptyList<Notice>())
@@ -75,7 +76,7 @@ class LauncherViewModel(
         refreshing = viewModelScope.launch {
             notices = withContext(ioDispatcher) { readNotices() }
             val usage = withContext(ioDispatcher) { readUsage() }
-            statistics = if (usage == null) Statistics.NoAccess else Statistics.Available(usage)
+            dayUsage = if (usage == null) DayUsageState.NoAccess else DayUsageState.Available(usage)
         }
     }
 

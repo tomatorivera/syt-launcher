@@ -85,7 +85,7 @@ fun LauncherScreen(
         HorizontalPager(pager, Modifier.fillMaxSize().testTag(LAUNCHER_PAGER_TAG)) { page ->
             when (LauncherPage.entries[page]) {
                 LauncherPage.Home -> HomePage(viewModel.time, viewModel.favorites, actions, onOpenSettings) {
-                    viewModel.statistics?.let { DayStatistics(it, onOpenUsageAccess) }
+                    viewModel.dayUsage?.let { DayUsageSummary(it, onOpenUsageAccess) }
                     LauncherNotices(viewModel.notices, onOpenNotice)
                 }
                 LauncherPage.AllApps -> AllAppsPage(viewModel.allApps, actions)

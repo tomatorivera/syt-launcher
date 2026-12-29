@@ -15,18 +15,18 @@ import androidx.compose.ui.unit.dp
 
 /** Today's unlocks and screen time, or the way to give the access they need. */
 @Composable
-fun DayStatistics(statistics: Statistics, onOpenUsageAccess: () -> Unit) {
+fun DayUsageSummary(state: DayUsageState, onOpenUsageAccess: () -> Unit) {
     val style = MaterialTheme.typography.bodyLarge
-    when (statistics) {
-        Statistics.NoAccess -> Text(
+    when (state) {
+        DayUsageState.NoAccess -> Text(
             text = stringResource(R.string.launcher_usage_access),
             color = Color.White,
             style = style,
             modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenUsageAccess)
                 .padding(horizontal = 24.dp, vertical = 12.dp),
         )
-        is Statistics.Available -> Column(Modifier.padding(horizontal = 24.dp)) {
-            val usage = statistics.usage
+        is DayUsageState.Available -> Column(Modifier.padding(horizontal = 24.dp)) {
+            val usage = state.usage
             Text(
                 text = stringResource(
                     R.string.launcher_screen_time,

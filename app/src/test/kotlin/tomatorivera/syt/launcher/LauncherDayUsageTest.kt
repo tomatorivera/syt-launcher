@@ -28,7 +28,7 @@ import org.robolectric.shadows.ShadowUsageStatsManager
 /** The clock of [TestSytApplication] is fixed at 10:00 on 2026-12-15, in UTC. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestSytApplication::class)
-class LauncherStatisticsTest {
+class LauncherDayUsageTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
@@ -128,7 +128,7 @@ class LauncherStatisticsTest {
     }
 
     @Test
-    fun theStatisticsAppearWhenComingBackWithAccess() {
+    fun theUsageAppearsWhenComingBackWithAccess() {
         setUsageAccess(AppOpsManager.MODE_DEFAULT)
         record("2026-12-15T08:00:00Z", UsageEvents.Event.KEYGUARD_HIDDEN)
         open()

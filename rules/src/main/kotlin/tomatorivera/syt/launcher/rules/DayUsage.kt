@@ -27,7 +27,7 @@ sealed interface UsageEvent {
 /** How much the phone was used since local midnight. */
 data class DayUsage(val screenTime: Duration, val unlocks: Int)
 
-/** Local midnight of the day of [now], where the statistics start (RF-11). */
+/** Local midnight of the day of [now], where the [DayUsage] starts (RF-11). */
 fun startOfDay(now: ZonedDateTime): Instant = now.toLocalDate().atStartOfDay(now.zone).toInstant()
 
 /** From when the events are needed: a day before midnight, to see what was already open at midnight. */
