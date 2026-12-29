@@ -7,6 +7,7 @@ import android.content.Intent
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.os.BadParcelableException
+import android.net.Uri
 import android.os.Looper
 import android.os.Process
 import android.provider.Settings
@@ -39,6 +40,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowNotificationListenerService
 import tomatorivera.syt.launcher.data.FilteredNotificationEntity
+import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.data.SytDatabase
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.NotificationLevel
@@ -167,6 +169,54 @@ class NotificationServiceTest {
         val saved = stored().single()
         assertEquals(listOf(CHAT, SECRET_TITLE, SECRET_TEXT), listOf(saved.packageName, saved.title, saved.text))
         assertEquals(message.postTime, saved.postedAt)
+    }
+
+    private fun confirm(vararg notifying: String) =
+        runBlocking { app.configChanges.confirmInitialNotificationChoice(notifying.map { Target.App(it) }.toSet()) }
+
+    @Test
+    fun afterTheInitialChoiceOnlyTheMarkedAppsAndWhatHasNoIconGoOnNotifying() {
+        confirm(NEWS)
+        connect()
+
+        post(notification("com.android.systemui", 1))
+        post(notification(app.packageName, 2))
+        post(notification(NEWS, 3))
+        post(notification(CHAT, 4))
+
+        await("the unmarked one was not removed") { 4 !in panel() }
+        assertEquals(setOf(1, 2, 3), panel())
+        assertEquals(listOf(CHAT), stored().map { it.packageName })
+    }
+
+    @Test
+    fun confirmingTheChoiceFiltersWhatIsAlreadyInThePanel() {
+        connect()
+        post(notification(CHAT, 1))
+        post(notification(NEWS, 2))
+        assertEquals(setOf(1, 2), panel())
+
+        confirm(NEWS)
+
+        await("the unmarked one was not removed") { panel() == setOf(2) }
+    }
+
+    @Test
+    fun anAppInstalledJustNowIsFilteredOnceTheListHasIt() {
+        val installed = "com.example.installed"
+        confirm()
+        connect()
+
+        post(notification(installed, 1))
+        post(notification(CHAT, 2))
+        await("the listed one was not removed") { 2 !in panel() }
+        // Not known to have an icon yet, so it stays.
+        assertEquals(setOf(1), panel())
+
+        app.apps = app.apps + InstalledApp(installed, "Installed", "$installed.Main")
+        app.sendBroadcast(Intent(Intent.ACTION_PACKAGE_ADDED, Uri.parse("package:$installed")))
+
+        await("it was not removed once listed") { panel().isEmpty() }
     }
 
     @Test
@@ -556,6 +606,16 @@ class NotificationServiceTest {
             .setNotificationListenerAccessGranted(ComponentName(app, NotificationService::class.java), true)
 
         assertFalse(Notice.NotificationAccessOff in pendingNotices(app, DiagnosticLog.current, NotificationLevels(mapOf(Target.App(CHAT) to Filtered))))
+    }
+
+    @Test
+    fun theNoticeOfTheMissingAccessShowsOnceTheInitialChoiceIsMade() {
+        assertFalse(Notice.NotificationAccessOff in pendingNotices(app, DiagnosticLog.current, NotificationLevels()))
+
+        confirm()
+
+        val levels = runBlocking { app.notificationRepository.levels.first() }
+        assertTrue(Notice.NotificationAccessOff in pendingNotices(app, DiagnosticLog.current, levels))
     }
 
     @Test
