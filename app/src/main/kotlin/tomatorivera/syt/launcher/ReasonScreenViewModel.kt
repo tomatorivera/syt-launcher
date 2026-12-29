@@ -42,9 +42,6 @@ class ReasonScreenViewModel(
     // What was written today, for any target; null while loading.
     private var todaysReasons by mutableStateOf<List<Reason>?>(null)
 
-    // The last rejection that was logged, so that typing on doesn't repeat it.
-    private var loggedErrors = emptyList<ReasonError>()
-
     /** Whether the last try to enter could not save the reason. */
     var saveFailed by mutableStateOf(false)
         private set
@@ -78,22 +75,12 @@ class ReasonScreenViewModel(
         target = newTarget
         text = ""
         saveFailed = false
-        loggedErrors = emptyList()
         viewModelScope.launch { todaysReasons = reasonsOfToday() }
     }
 
     fun onTextChange(value: String) {
         text = value
         saveFailed = false
-        logRejection()
-    }
-
-    private fun logRejection() {
-        val rejected = if (text.isBlank()) emptyList() else errors
-        if (rejected == loggedErrors) return
-        loggedErrors = rejected
-        if (rejected.isEmpty()) return
-        log.info(LogComponent.Rules, "Reason rejected for ${target?.logName}: ${rejected.joinToString()} ($length characters)")
     }
 
     private suspend fun reasonsOfToday(): List<Reason> = repository.reasonsOn(LocalDate.now(clock))
@@ -111,8 +98,6 @@ class ReasonScreenViewModel(
                     repository.save(reason)
                     log.info(LogComponent.Rules, "Reason accepted for ${entered.logName} (${reasonLength(reason.text)} characters)")
                     accepted.send(entered)
-                } else {
-                    logRejection()
                 }
             } catch (e: SQLiteException) {
                 log.error(LogComponent.Database, "Could not save the reason", e)

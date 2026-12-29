@@ -81,7 +81,7 @@ class ReasonScreenActivity : ComponentActivity() {
         setContent {
             SytTheme {
                 viewModel.target?.let {
-                    ReasonScreen(appLabel, it is Target.Domain, viewModel, onHome = ::goHome, onNewTab = { openNewTab(LogComponent.BlockScreen) })
+                    ReasonScreen(appLabel, it is Target.Domain, viewModel, onHome = ::goHome, onNewTab = { openNewTab(LogComponent.ReasonScreen) })
                 }
             }
         }
@@ -113,16 +113,16 @@ class ReasonScreenActivity : ComponentActivity() {
     private fun show(intent: Intent) {
         val target = targetIn(intent)
         if (target == null) {
-            DiagnosticLog.current.error(LogComponent.BlockScreen, "Reason screen opened without its target")
+            DiagnosticLog.current.error(LogComponent.ReasonScreen, "Reason screen opened without its target")
             finish()
             return
         }
         appLabel = when (target) {
-            is Target.App -> labelOf(target.packageName, LogComponent.BlockScreen)
+            is Target.App -> labelOf(target.packageName, LogComponent.ReasonScreen)
             is Target.Domain -> target.name
         }
         viewModel.show(target)
-        DiagnosticLog.current.info(LogComponent.BlockScreen, "Reason screen shown for ${target.logName}")
+        DiagnosticLog.current.info(LogComponent.ReasonScreen, "Reason screen shown for ${target.logName}")
     }
 
     companion object {

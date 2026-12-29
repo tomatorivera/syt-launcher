@@ -174,7 +174,6 @@ class ReasonScreenTest {
         runBlocking { app.reasonRepository.save(Reason(Target.App("com.twitter.android"), REASON, LocalDateTime.of(2026, 12, 15, 9, 0))) }
 
         assertRejected(REASON.uppercase(), "Ya usaste esa razón hoy.")
-        assertTrue(DiagnosticLog.current.readAll().contains("Reason rejected for com.instagram.android: UsedToday"))
         assertFalse(DiagnosticLog.current.readAll().contains(REASON))
     }
 
