@@ -295,7 +295,6 @@ Ver [ADR 0005](adr/0005-main-publica-la-version-diaria.md).
 |---|---|---|
 | Categoría `HOME` en el manifest | Ser launcher | Elegir la app como inicio predeterminado |
 | `QUERY_ALL_PACKAGES` | Listar apps instaladas | Automático (sideload) |
-| `PACKAGE_USAGE_STATS` | Desbloqueos y tiempo de uso | Manual: Ajustes → Acceso a uso |
 | `AccessibilityService` | Detectar la app en primer plano, leer la URL de Chrome | Manual: habilitar configuración restringida + Accesibilidad |
 | `NotificationListenerService` | Filtrar notificaciones (fase 3) | Manual: Ajustes → Acceso a notificaciones |
 | `RECEIVE_BOOT_COMPLETED` | Reprogramar alarmas al reiniciar | Automático |
@@ -373,4 +372,4 @@ Durante la fase 1 se sigue usando el launcher actual: el servicio de control fun
 | Se pierde la clave de firma y no se puede actualizar la app | Guardar una copia fuera del repo |
 | StayFree, que también usa accesibilidad, bloquea las mismas apps y confunde las pruebas | No ponerle límites sobre las apps que se prueban |
 | Android detiene el servicio por batería | Excluir la app de la optimización de batería en el asistente inicial |
-| El tiempo de uso no coincide con Bienestar digital | Aceptado; se documenta como aproximación |
+| El tiempo de uso no coincide con Bienestar digital | Aceptado como aproximación: syt cuenta por su cuenta, sin permiso de Acceso a uso, y no suma lo que pasa mientras Android tiene cerrado su proceso |

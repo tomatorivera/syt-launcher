@@ -43,31 +43,24 @@ class SettingsViewModel(
     private val isControlServiceEnabled: () -> Boolean,
     private val isIgnoringBatteryOptimizations: () -> Boolean,
     private val isHomeScreen: () -> Boolean,
+    private val readNotices: () -> List<Notice>,
     private val doNotDisturbActive: () -> Boolean,
     private val chromeAddressBarRead: () -> Boolean?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    /** Whether the control service is on; read again each time Settings comes back to the foreground. */
-    var controlServiceEnabled by mutableStateOf(isControlServiceEnabled())
-        private set
-
-    /** Whether syt is excluded from the battery optimization; read again together with [controlServiceEnabled]. */
-    var ignoringBatteryOptimizations by mutableStateOf(isIgnoringBatteryOptimizations())
+    /** What the user has to attend to; read again each time Settings comes back to the foreground. */
+    var notices by mutableStateOf(readNotices())
         private set
 
     var homeScreen by mutableStateOf(isHomeScreen())
         private set
 
     fun refreshPlatformState() {
-        controlServiceEnabled = isControlServiceEnabled()
-        ignoringBatteryOptimizations = isIgnoringBatteryOptimizations()
+        notices = readNotices()
         homeScreen = isHomeScreen()
     }
 
     var verbose by mutableStateOf(log.isVerbose)
-        private set
-
-    var hasUnseenCrash by mutableStateOf(log.hasUnseenCrash)
         private set
 
     var includeFullLog by mutableStateOf(false)
@@ -131,7 +124,7 @@ class SettingsViewModel(
                 log.markCrashesSeen()
                 text
             }
-            hasUnseenCrash = false
+            notices = notices - Notice.Crash
             generatingReport = false
         }
     }
@@ -196,7 +189,7 @@ class SettingsViewModel(
             }
             report = null
             message = null
-            hasUnseenCrash = false
+            notices = notices - Notice.Crash
             log.info(LogComponent.Settings, "Log cleared")
         }
     }

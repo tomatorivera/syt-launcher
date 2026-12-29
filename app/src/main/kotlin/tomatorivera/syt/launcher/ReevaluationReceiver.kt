@@ -12,6 +12,7 @@ class ReevaluationReceiver : BroadcastReceiver() {
         val app = context.sytApplication
         DiagnosticLog.current.info(LogComponent.Alarms, "Alarm fired")
         app.controlService?.reevaluateForeground()
+        app.dayUsageTracker.observe()
         goAsyncWork { app.alarmScheduler.reschedule(RescheduleReason.AlarmFired) }
     }
 }

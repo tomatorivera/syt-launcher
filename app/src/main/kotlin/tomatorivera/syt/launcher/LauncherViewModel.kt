@@ -10,17 +10,23 @@ import java.time.Clock
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.data.FavoriteRepository
 import tomatorivera.syt.launcher.data.InstalledApp
+import tomatorivera.syt.launcher.data.Wallpaper
 import tomatorivera.syt.launcher.data.favoriteApps
 import tomatorivera.syt.launcher.data.launcherApps
+import tomatorivera.syt.launcher.rules.DayUsage
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.blockedTargets
@@ -42,7 +48,31 @@ class LauncherViewModel(
     private val clock: Clock,
     private val minuteTicks: Flow<Unit>,
     private val is24HourFormat: () -> Boolean,
+    private val usageTotals: Flow<DayUsage?>,
+    private val countUsage: () -> Unit,
+    private val readNotices: () -> List<Notice>,
+    private val wallpapers: StateFlow<Wallpaper>,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
+    /** Today's usage; null until it is first read. */
+    var dayUsage by mutableStateOf<DayUsage?>(null)
+        private set
+
+    var notices by mutableStateOf(emptyList<Notice>())
+        private set
+
+    private var refreshing: Job? = null
+
+    /** Reads again what only changes while the user is elsewhere. What was shown stays until the new value arrives. */
+    fun refresh() {
+        refreshing?.cancel()
+        refreshing = viewModelScope.launch { notices = withContext(ioDispatcher) { readNotices() } }
+    }
+
+    // Already with the current value, so the first frame doesn't show another one.
+    var wallpaper by mutableStateOf(wallpapers.value)
+        private set
+
     var time by mutableStateOf("")
         private set
 
@@ -65,7 +95,14 @@ class LauncherViewModel(
     }
 
     suspend fun observe(): Unit = coroutineScope {
-        launch { minuteTicks.collect { time = currentTime() } }
+        launch {
+            minuteTicks.collect {
+                time = currentTime()
+                countUsage()
+            }
+        }
+        launch { wallpapers.collect { wallpaper = it } }
+        launch { usageTotals.collect { dayUsage = it } }
         launch {
             combine(apps.filterNotNull(), favoriteRepository.favorites) { installed, chosen ->
                 favoriteApps(installed, chosen) to launcherApps(installed, ownPackage, chosen)

@@ -167,6 +167,7 @@ class ControlService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        app.dayUsageTracker.observeAtMostOncePerMinute()
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> onWindowChanged(event)
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> onContentChanged(event)

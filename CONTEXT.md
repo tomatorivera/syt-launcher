@@ -78,6 +78,13 @@ _Avoid_: Prioridad, importancia
 App que el usuario eligió mostrar en la pantalla Principal, en el orden que él define.
 _Avoid_: App fijada, acceso directo
 
+**Uso del día** (`DayUsage`):
+Tiempo de uso y desbloqueos desde la medianoche local, que la pantalla Principal muestra.
+_Avoid_: Estadísticas, tiempo en pantalla
+
+**Fondo** (`Wallpaper`):
+Lo que la app muestra detrás de su texto: el fondo de pantalla del sistema o una imagen propia, oscurecido por el **velo** (`veil`).
+
 ### Cambios de configuración
 
 **Cambio que afloja** (`LooseningChange`):
