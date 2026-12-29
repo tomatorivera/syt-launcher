@@ -15,7 +15,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import tomatorivera.syt.launcher.data.AppIconCache
 import tomatorivera.syt.launcher.data.AppListCache
+import tomatorivera.syt.launcher.data.readAppIcon
 import tomatorivera.syt.launcher.data.BlockedAttemptRepository
 import tomatorivera.syt.launcher.data.FavoriteRepository
 import tomatorivera.syt.launcher.data.InstalledApps
@@ -33,6 +35,8 @@ import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
+
+private const val MAX_ICON_BYTES = 8L * 1024 * 1024
 
 /** The app's single typed access point, for anything that has a [Context]. */
 val Context.sytApplication: SytApplication get() = applicationContext as SytApplication
@@ -159,6 +163,15 @@ open class SytApplication : Application() {
             // Watching starts before the first read, so no change falls between them.
             watchInstalledApps(it::reload)
             it.reload()
+        }
+    }
+
+    open val appIconDispatcher: CoroutineDispatcher by lazy { Dispatchers.IO.limitedParallelism(2) }
+
+    val appIcons: AppIconCache by lazy {
+        val maxBytes = minOf(Runtime.getRuntime().maxMemory() / 16, MAX_ICON_BYTES).toInt()
+        AppIconCache(maxBytes, appIconDispatcher) { packageManager.readAppIcon(it) }.also {
+            watchInstalledApps(it::clear)
         }
     }
 

@@ -13,8 +13,6 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -33,9 +31,12 @@ import tomatorivera.syt.launcher.data.NotificationRepository
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.Access
+import tomatorivera.syt.launcher.rules.ConversationMessage
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.evaluate
 import tomatorivera.syt.launcher.rules.expiryCutoff
+import tomatorivera.syt.launcher.ui.dateAndTimeFormatter
+import tomatorivera.syt.launcher.ui.timeFormatter
 
 /**
  * A filtered notification as the list shows it. [title] and [text] are private: they only go to the screen, so this is
@@ -54,6 +55,8 @@ class FilteredItem(
     val storedAt: Long,
     // The app it came from, if it can still be opened.
     val app: InstalledApp?,
+    // The messages of a chat, to show who wrote each.
+    val messages: List<ConversationMessage> = emptyList(),
 )
 
 /** The list of filtered notifications. [observe] keeps it current, and runs only while its page is on screen. */
@@ -110,8 +113,8 @@ class FilteredNotificationsViewModel(
     ): List<FilteredItem> {
         val apps = installed.associateBy { it.packageName }
         val today = LocalDate.now(clock)
-        val time = formatter(if (is24HourFormat()) "Hm" else "hm")
-        val dateAndTime = formatter(if (is24HourFormat()) "MMMdHm" else "MMMdhm")
+        val time = timeFormatter(is24HourFormat())
+        val dateAndTime = dateAndTimeFormatter(is24HourFormat())
         return stored.map { notification ->
             val posted = Instant.ofEpochMilli(notification.postedAt).atZone(clock.zone)
             val app = apps[notification.packageName]
@@ -127,12 +130,11 @@ class FilteredNotificationsViewModel(
                 isConversation = notification.messages.isNotEmpty(),
                 storedAt = notification.storedAt,
                 app = app,
+                messages = repository.messagesToShow(notification),
             )
         }
     }
 
-    private fun formatter(skeleton: String): DateTimeFormatter =
-        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton))
 }
 
 fun SytApplication.filteredNotificationsViewModel() = FilteredNotificationsViewModel(

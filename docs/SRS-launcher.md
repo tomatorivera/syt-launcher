@@ -68,15 +68,16 @@ Los términos del proyecto (objetivo, regla, franja, razón, ingreso, cambio que
 |---|---|
 | RF-05 | El usuario puede elegir entre usar el fondo del sistema o una imagen propia, seleccionada con el selector de fotos de Android. |
 | RF-06 | El texto sobre el fondo debe mantenerse legible (ej. velo oscuro configurable). |
+| RF-89 | Las horas que se muestran siguen el formato de Android (12 o 24 h) en toda la app; el log y el reporte usan 24 h. Los íconos que reemplazan palabras tienen descripción para accesibilidad. |
 
 ### 3.3 Pantalla Principal
 
 | ID | Requisito |
 |---|---|
-| RF-07 | Muestra arriba la **hora actual**. |
-| RF-08 | Muestra la **cantidad de desbloqueos del día**. |
-| RF-09 | Muestra el **tiempo de uso del día** (horas y minutos). |
-| RF-10 | Debajo, muestra como **lista de texto** las apps marcadas como favoritas por el usuario, en el orden que él defina. |
+| RF-07 | Muestra arriba la **hora actual**, grande. |
+| RF-08 | Muestra la **cantidad de desbloqueos del día**, como ícono y número. |
+| RF-09 | Muestra el **tiempo de uso del día** (horas y minutos), como ícono y número. |
+| RF-10 | Abajo, muestra en grande y **solo con su nombre** las apps marcadas como favoritas por el usuario, en el orden que él defina. |
 | RF-11 | Las estadísticas se calculan desde la medianoche local. |
 
 ### 3.4 Pantalla Todas las apps
@@ -86,9 +87,9 @@ Los términos del proyecto (objetivo, regla, franja, razón, ingreso, cambio que
 | RF-12 | Lista todas las apps instaladas que no son favoritas. |
 | RF-13 | Orden alfabético fijo. **No** se ordena por uso reciente ni frecuencia. |
 | RF-14 | **No** hay búsqueda ni filtro. |
-| RF-15 | Solo texto, sin íconos. |
+| RF-15 | Cada app se muestra con su ícono en blanco y negro y su nombre. |
 | RF-16 | _Eliminado en la versión 2.0._ Era un retraso antes de abrir una app; las razones ya cumplen esa función. |
-| RF-76 | Las apps con un bloqueo activo se muestran en su lugar de siempre con el texto atenuado, tanto en esta pantalla como en la Principal. |
+| RF-76 | Las apps con un bloqueo activo se muestran en su lugar de siempre en gris y con un candado, tanto en esta pantalla como en la Principal. |
 | RF-77 | La pulsación larga sobre una app, en esta pantalla o en la Principal, abre un menú con "Agregar a favoritas" (o "Quitar") e "Información de la app", que abre la pantalla de Android desde donde se desinstala. El orden de las favoritas se cambia en Configuración. |
 
 ### 3.5 Notificaciones
@@ -112,7 +113,7 @@ Los términos del proyecto (objetivo, regla, franja, razón, ingreso, cambio que
 
 | ID | Requisito |
 |---|---|
-| RF-21 | Muestra las notificaciones filtradas guardadas, de la más reciente a la más antigua, con app, título, texto y hora. |
+| RF-21 | Muestra las notificaciones filtradas guardadas, de la más reciente a la más antigua, con ícono de la app, app, hora, título y texto. |
 | RF-22 | Permite descartar una notificación o todas. |
 | RF-23 | Tocar una notificación abre su contenido exacto si el enlace sigue disponible; si no (ej. después de reiniciar el celular), abre la app de origen. En ambos casos **se aplican los bloqueos y el pedido de razón**. |
 | RF-24 | Las notificaciones guardadas se eliminan solas después de un plazo configurable (por defecto, 7 días). |

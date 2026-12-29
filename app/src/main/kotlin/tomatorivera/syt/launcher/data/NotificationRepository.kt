@@ -122,7 +122,7 @@ class NotificationRepository(
         val cutoff = cutoff()
         val previous = dao.filtered(notification.key)?.takeIf { it.storedAt > cutoff }
         val messages = mergeConversation(
-            stored = storedConversation(previous),
+            stored = messagesToContinue(previous),
             incoming = incoming,
             plainText = notification.text,
             postedAt = Instant.ofEpochMilli(notification.postedAt),
@@ -131,18 +131,41 @@ class NotificationRepository(
         return notification.copy(text = conversationText(messages), messages = encodeConversation(messages))
     }
 
-    // Without it the chat would not be updated again until it expired.
-    private fun storedConversation(previous: FilteredNotificationEntity?): List<ConversationMessage> =
+    /**
+     * The messages of the stored [notification], to show them; none if they can't be read. Its row is read again each
+     * time the list changes, so that is logged once.
+     */
+    fun messagesToShow(notification: FilteredNotificationEntity): List<ConversationMessage> =
+        try {
+            decodeConversation(notification.messages)
+        } catch (e: JSONException) {
+            if (unreadable.add(notification.key to notification.storedAt)) {
+                logUnreadable(notification.packageName, e, "showing its text only")
+            }
+            emptyList()
+        }
+
+    // The rows already logged as unreadable, each a key and when it was stored.
+    private val unreadable = ConcurrentHashMap.newKeySet<Pair<String, Long>>()
+
+    /**
+     * The messages of [previous] that a new notification adds to; none if there are none or they can't be read, or the
+     * chat would not be updated again until it expired.
+     */
+    private fun messagesToContinue(previous: FilteredNotificationEntity?): List<ConversationMessage> =
         try {
             decodeConversation(previous?.messages.orEmpty())
         } catch (e: JSONException) {
-            // Without the exception itself: its message can quote the content (RF-64).
-            DiagnosticLog.current.error(
-                LogComponent.Database,
-                "A stored conversation of ${previous?.packageName} could not be read (${e.javaClass.simpleName}), starting it again",
-            )
+            logUnreadable(previous?.packageName, e, "starting it again")
             emptyList()
         }
+
+    // Without the exception itself: its message can quote the content (RF-64).
+    private fun logUnreadable(packageName: String?, e: JSONException, consequence: String) =
+        DiagnosticLog.current.error(
+            LogComponent.Database,
+            "A stored conversation of $packageName could not be read (${e.javaClass.simpleName}), $consequence",
+        )
 
     private suspend fun cutoff(): Long {
         // The first read of the retention goes to disk.

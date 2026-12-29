@@ -29,6 +29,7 @@ import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.RestoreRule
 import tomatorivera.syt.launcher.rules.entity
 import tomatorivera.syt.launcher.rules.isLocked
+import tomatorivera.syt.launcher.ui.rememberTimeFormatter
 
 /** The changes waiting to be applied, each with how long is left and a way to cancel it. */
 @Composable
@@ -36,6 +37,7 @@ fun PendingChangesSection(viewModel: ChangesViewModel) {
     val pending by viewModel.pending.collectAsState()
     val rules by viewModel.rules.collectAsState()
     val resources = LocalResources.current
+    val time = rememberTimeFormatter()
     val now = countdownNow(viewModel::now, ticking = pending.isNotEmpty())
     Text(
         text = stringResource(R.string.settings_pending_changes),
@@ -46,7 +48,7 @@ fun PendingChangesSection(viewModel: ChangesViewModel) {
     pending.forEach { change ->
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(resources.changeText(change.request, rules, viewModel.labels))
+                Text(resources.changeText(change.request, rules, viewModel.labels, time))
                 val left = resources.countdownText(Duration.between(now, change.dueAt))
                 Text(stringResource(R.string.pending_change_applies_in, left), style = MaterialTheme.typography.bodySmall)
             }
@@ -62,6 +64,7 @@ fun UndoSection(viewModel: ChangesViewModel) {
     val pending by viewModel.pending.collectAsState()
     val rules by viewModel.rules.collectAsState()
     val resources = LocalResources.current
+    val time = rememberTimeFormatter()
     val now = countdownNow(viewModel::now, ticking = windows.isNotEmpty())
     // The creation of a manual block is cancelled from its own row.
     val shown = windows.filter { it.isOpenAt(now) && it.revert !is DeleteManualBlock }
@@ -77,7 +80,7 @@ fun UndoSection(viewModel: ChangesViewModel) {
         val names = rules + listOfNotNull((window.revert as? RestoreRule)?.rule)
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(resources.changeText(window.request, names, viewModel.labels))
+                Text(resources.changeText(window.request, names, viewModel.labels, time))
                 val left = resources.countdownText(Duration.between(now, window.expiresAt))
                 Text(stringResource(R.string.undo_time_left, left), style = MaterialTheme.typography.bodySmall)
                 if (locked) Text(stringResource(R.string.undo_locked), style = MaterialTheme.typography.bodySmall)

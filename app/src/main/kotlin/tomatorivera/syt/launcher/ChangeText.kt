@@ -19,12 +19,12 @@ import tomatorivera.syt.launcher.rules.SetMinReasonLength
 import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.SetRuleActive
 import tomatorivera.syt.launcher.rules.UNDO_WINDOW
+import tomatorivera.syt.launcher.ui.timeFormatter
 
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM")
-private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
 
 /** What [request] changes, in words. A rule is named as the request has it, or else as it is stored in [rules]. */
-fun Resources.changeText(request: ChangeRequest, rules: List<Rule>, labels: Map<String, String>): String {
+fun Resources.changeText(request: ChangeRequest, rules: List<Rule>, labels: Map<String, String>, time: DateTimeFormatter): String {
     fun name(id: Long) = rules.firstOrNull { it.id == id }?.name ?: getString(R.string.change_unknown_rule)
     return when (request) {
         is SaveRule -> getString(
@@ -49,7 +49,7 @@ fun Resources.changeText(request: ChangeRequest, rules: List<Rule>, labels: Map<
             R.string.change_create_manual_block,
             request.targets.map { targetText(it, labels) }.sorted().joinToString(),
         )
-        is ExtendManualBlock -> getString(R.string.change_extend_manual_block, request.end.format(TIME_FORMAT))
+        is ExtendManualBlock -> getString(R.string.change_extend_manual_block, request.end.format(time))
     }
 }
 
@@ -76,7 +76,7 @@ fun Context.announceChanges(results: List<ChangeResult>, zone: ZoneId) {
         ChangeResult.Expired in results -> getString(R.string.change_expired)
         delayed != null -> {
             val due = LocalDateTime.ofInstant(delayed.dueAt, zone)
-            getString(R.string.change_delayed, due.format(DATE_FORMAT), due.format(TIME_FORMAT))
+            getString(R.string.change_delayed, due.format(DATE_FORMAT), due.format(timeFormatter()))
         }
         results.any { it is ChangeResult.Undoable } -> {
             val minutes = UNDO_WINDOW.toMinutes().toInt()

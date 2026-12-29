@@ -1,6 +1,7 @@
 package tomatorivera.syt.launcher
 
 import android.os.Bundle
+import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -36,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -44,11 +46,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.time.DayOfWeek
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.RuleError
 import tomatorivera.syt.launcher.rules.RuleType
 import tomatorivera.syt.launcher.rules.TimeSlot
+import tomatorivera.syt.launcher.ui.rememberTimeFormatter
 
 /** Creates a rule, or edits the one whose id comes in [EXTRA_RULE_ID]. */
 class RuleEditorActivity : ComponentActivity() {
@@ -93,8 +95,6 @@ class RuleEditorActivity : ComponentActivity() {
     }
 }
 
-private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
-
 
 @Composable
 private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> Unit, onCancel: () -> Unit) {
@@ -124,6 +124,7 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
 
             Text(stringResource(R.string.editor_apps), style = MaterialTheme.typography.titleMedium)
             val resources = LocalResources.current
+            val time = rememberTimeFormatter()
             viewModel.targets.map { resources.targetText(it, viewModel.labels) }.sorted().forEach { Text(it) }
             OutlinedButton(onClick = onPickApps) { Text(stringResource(R.string.editor_choose_apps)) }
 
@@ -132,10 +133,11 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
                 val dayNames = stringArrayResource(R.array.day_abbreviations)
                 viewModel.slots.forEachIndexed { index, scheduled ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedButton(onClick = { editing = index to true }) { Text(scheduled.slot.start.format(TIME_FORMAT)) }
+                        // With 12 hour times the three don't fit a narrow phone in one line.
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(onClick = { editing = index to true }) { Text(scheduled.slot.start.format(time)) }
                             Text("–")
-                            OutlinedButton(onClick = { editing = index to false }) { Text(scheduled.slot.end.format(TIME_FORMAT)) }
+                            OutlinedButton(onClick = { editing = index to false }) { Text(scheduled.slot.end.format(time)) }
                             TextButton(onClick = { viewModel.removeSlot(index) }) { Text(stringResource(R.string.editor_remove_slot)) }
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -147,7 +149,7 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
                                 )
                             }
                         }
-                        Text(scheduled.summary(resources), style = MaterialTheme.typography.bodySmall)
+                        Text(scheduled.summary(resources, time), style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 OutlinedButton(onClick = viewModel::addSlot) { Text(stringResource(R.string.editor_add_slot)) }
@@ -185,7 +187,11 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
 
 @Composable
 internal fun TimeDialog(initial: LocalTime, onDismiss: () -> Unit, onConfirm: (LocalTime) -> Unit) {
-    val state = rememberTimePickerState(initial.hour, initial.minute, is24Hour = true)
+    val state = rememberTimePickerState(
+        initial.hour,
+        initial.minute,
+        is24Hour = DateFormat.is24HourFormat(LocalContext.current),
+    )
     AlertDialog(
         onDismissRequest = onDismiss,
         text = { Column(modifier = Modifier.verticalScroll(rememberScrollState())) { TimePicker(state) } },

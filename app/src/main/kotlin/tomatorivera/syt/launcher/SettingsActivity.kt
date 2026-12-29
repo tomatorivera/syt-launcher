@@ -47,9 +47,10 @@ import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
 import tomatorivera.syt.launcher.rules.ManualBlock
-import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.NotificationLevels
+import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.ui.rememberTimeFormatter
 
 class SettingsActivity : ComponentActivity() {
     // Read again each time Settings comes back to the foreground.
@@ -277,7 +278,8 @@ private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) 
                 Text(rule.name)
                 Text(stringResource(rule.type.label), style = MaterialTheme.typography.bodySmall)
                 val resources = LocalResources.current
-                rule.slots.forEach { Text(it.summary(resources), style = MaterialTheme.typography.bodySmall) }
+                val time = rememberTimeFormatter()
+                rule.slots.forEach { Text(it.summary(resources, time), style = MaterialTheme.typography.bodySmall) }
                 if (rule.id in locked) {
                     Text(stringResource(R.string.settings_rule_pending), color = MaterialTheme.colorScheme.error)
                 }
@@ -315,6 +317,7 @@ private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, changes: Chang
     val windows by changes.undoWindows.collectAsState()
     val now = countdownNow(changes::now, ticking = windows.isNotEmpty())
     val resources = LocalResources.current
+    val time = rememberTimeFormatter()
     Text(
         text = stringResource(R.string.settings_manual_blocks),
         style = MaterialTheme.typography.titleMedium,
@@ -326,7 +329,7 @@ private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, changes: Chang
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(block.targets.map { resources.targetText(it, viewModel.labels) }.sorted().joinToString())
-                Text(untilText(block.end, viewModel.isToday(block.end), resources), style = MaterialTheme.typography.bodySmall)
+                Text(untilText(block.end, viewModel.isToday(block.end), resources, time), style = MaterialTheme.typography.bodySmall)
             }
             windows.firstOrNull { it.isOpenAt(now) && it.revert == DeleteManualBlock(block.id) }?.let { window ->
                 TextButton(onClick = { changes.undo(window) }) { Text(stringResource(R.string.settings_cancel_manual_block)) }

@@ -1,6 +1,5 @@
 package tomatorivera.syt.launcher
 
-import android.text.format.DateFormat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,8 +7,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.Clock
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,6 +27,7 @@ import tomatorivera.syt.launcher.rules.DayUsage
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.blockedTargets
+import tomatorivera.syt.launcher.ui.clockFormatter
 
 /**
  * What the launcher shows. [observe] keeps it current, and runs only while the launcher is visible: what it showed
@@ -123,8 +121,6 @@ class LauncherViewModel(
     }
 
     private fun currentTime(): String {
-        val skeleton = if (is24HourFormat()) "Hm" else "hm"
-        val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton)
-        return DateTimeFormatter.ofPattern(pattern).format(LocalDateTime.now(clock))
+        return clockFormatter(is24HourFormat()).format(LocalDateTime.now(clock))
     }
 }

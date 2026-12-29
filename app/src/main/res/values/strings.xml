@@ -147,6 +147,12 @@
     <string name="block_releases_dnd_date">Se libera al desactivar No molestar y no antes del %1$s a las %2$s</string>
     <string name="block_no_release">No se libera en la próxima semana</string>
     <string name="block_home">Volver al inicio</string>
+    <!-- What the block screen shows next to its icons; the sentences above are what is read out. -->
+    <string name="block_no_release_shown">No en la próxima semana</string>
+    <string name="block_releases_dnd_shown">Al desactivar No molestar</string>
+    <string name="block_moment_tomorrow">mañana %1$s</string>
+    <string name="block_moment_date">%1$s %2$s</string>
+    <string name="block_moment_after_dnd">No molestar, desde %1$s</string>
     <string name="reason_title">¿Para qué entrás a %1$s?</string>
     <string name="reason_label">Tu razón</string>
     <string name="reason_counter">%1$d/%2$d</string>
@@ -188,6 +194,11 @@
     <string name="settings_favorite_up_of">Subir %1$s</string>
     <string name="settings_favorite_down_of">Bajar %1$s</string>
     <string name="launcher_app_blocked">Bloqueada</string>
+    <string name="launcher_all_apps">Tus apps</string>
+    <string name="launcher_notice_service_off">Bloqueo apagado. Activar el servicio</string>
+    <string name="launcher_notice_notification_access_off">Filtrado apagado. Dar acceso</string>
+    <string name="launcher_notice_battery_optimized">Control en riesgo. Revisar batería</string>
+    <string name="launcher_notice_crash">La app se cerró sola. Ver reporte</string>
     <string name="settings_wallpaper">Fondo de pantalla</string>
     <string name="settings_wallpaper_system">Fondo del sistema.</string>
     <string name="settings_wallpaper_own">Imagen propia.</string>
@@ -218,7 +229,8 @@
     <string name="filtered_open">Abrir</string>
     <string name="filtered_no_text">Sin texto.</string>
     <string name="filtered_app_gone">%1$s ya no está instalada o no se puede abrir.</string>
-    <string name="filtered_discard">Descartar</string>
+    <string name="filtered_discard_one">Descartar la notificación de %1$s</string>
+    <string name="filtered_item_header">%1$s, %2$s</string>
     <string name="filtered_discard_all">Descartar todas</string>
     <string name="filtered_discard_all_question">¿Descartar todas las notificaciones filtradas?</string>
     <string name="filtered_cancel">Cancelar</string>
