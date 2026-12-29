@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.util.LruCache
+import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,7 +70,7 @@ fun PackageManager.readAppIcon(request: AppIconRequest): Bitmap? {
 
 /** An adaptive icon fills the square, as its layers allow; any other is drawn centered, leaving a margin. */
 private fun Drawable.toSquare(sizePx: Int): Bitmap {
-    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(sizePx, sizePx)
     val canvas = Canvas(bitmap)
     if (this is AdaptiveIconDrawable) {
         // The layers are 108 units wide of which the middle 72 are seen.
