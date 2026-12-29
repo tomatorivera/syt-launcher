@@ -154,6 +154,10 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    private val notificationLevelsViewModel: NotificationLevelsViewModel by viewModels {
+        viewModelFactory { initializer { sytApplication.notificationLevelsViewModel() } }
+    }
+
     private val reasonTargetsPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
             AppPickerActivity.targetsIn(result.data)?.let(reasonPromptsViewModel::onTargetsPicked)
@@ -179,6 +183,7 @@ class SettingsActivity : ComponentActivity() {
                     onPickReasonTargets = { reasonTargetsPicker.launch(AppPickerActivity.intent(this, it)) },
                     favoritesViewModel,
                     wallpaperViewModel,
+                    notificationLevelsViewModel,
                     onCopy = ::copyReport,
                     onShare = viewModel::shareReport,
                     onEditRule = ::editRule,
@@ -287,6 +292,7 @@ private fun SettingsScreen(
     onPickReasonTargets: (Set<Target>) -> Unit,
     favoritesViewModel: FavoritesViewModel,
     wallpaperViewModel: WallpaperViewModel,
+    notificationLevelsViewModel: NotificationLevelsViewModel,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     onEditRule: (Long) -> Unit,
@@ -329,6 +335,7 @@ private fun SettingsScreen(
             RulesSection(rulesViewModel, onEditRule)
             ManualBlocksSection(manualBlocksViewModel, changesViewModel, onEditManualBlock)
             ReasonPromptsSection(reasonPromptsViewModel, onPickReasonTargets)
+            NotificationsSection(notificationLevelsViewModel)
             HistorySection()
             Text(
                 text = stringResource(R.string.settings_diagnostics),

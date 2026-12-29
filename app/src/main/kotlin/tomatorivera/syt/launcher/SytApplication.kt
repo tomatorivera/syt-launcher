@@ -19,6 +19,7 @@ import tomatorivera.syt.launcher.data.FavoriteRepository
 import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.LauncherInstalledApps
 import tomatorivera.syt.launcher.data.ManualBlockRepository
+import tomatorivera.syt.launcher.data.NotificationRepository
 import tomatorivera.syt.launcher.data.ReasonRepository
 import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.data.SytDatabase
@@ -46,6 +47,8 @@ open class SytApplication : Application() {
 
     val reasonRepository: ReasonRepository by lazy { ReasonRepository(database.reasonDao()) }
 
+    val notificationRepository: NotificationRepository by lazy { NotificationRepository(database.notificationDao()) }
+
     val favoriteRepository: FavoriteRepository by lazy { FavoriteRepository(database.favoriteDao()) }
 
     val wallpaperStore: WallpaperStore by lazy {
@@ -60,6 +63,7 @@ open class SytApplication : Application() {
             manualBlockRepository.manualBlocks,
             reasonRepository.prompts,
             reasonRepository.minLength,
+            notificationRepository.levels,
             ::Restrictions,
         )
     }
@@ -69,9 +73,15 @@ open class SytApplication : Application() {
 
     /** The single point through which the user's changes to the configuration go. */
     val configChanges: ConfigChanges by lazy {
-        ConfigChanges(database, ruleRepository, reasonRepository, manualBlockRepository, clock, changeDelay) {
-            alarmScheduler.reschedule(it)
-        }
+        ConfigChanges(
+            database,
+            ruleRepository,
+            reasonRepository,
+            manualBlockRepository,
+            notificationRepository,
+            clock,
+            changeDelay,
+        ) { alarmScheduler.reschedule(it) }
     }
 
     // The due pending changes are applied and the ended manual blocks deleted whenever the alarm is set again, which

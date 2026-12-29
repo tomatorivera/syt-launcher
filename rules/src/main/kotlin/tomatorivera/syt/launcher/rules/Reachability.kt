@@ -10,7 +10,7 @@ import java.time.LocalDateTime
  *
  * Any combination of the alternatives can happen, so there are exponentially many states. They don't have to be tried
  * one by one: what blocks a target at a minute is the strongest of what each rule says on its own, and each
- * alternative changes one rule, prompt or setting. So it is enough to know, for each rule, the versions it can have.
+ * alternative changes one rule, prompt, level or setting. So it is enough to know, for each rule, the versions it can have.
  */
 
 /** Whether [request] loosens on [current] or on anything reachable from it by any of the [alternatives]. */
@@ -23,6 +23,10 @@ internal fun loosensSomeReachable(current: Restrictions, request: ChangeRequest,
         is SetMinReasonLength -> {
             val lengths = alternatives.filterIsInstance<SetMinReasonLength>().map { it.length } + current.minReasonLength
             lengths.any { request.length < it }
+        }
+        is SetNotificationLevel -> {
+            val levels = alternatives.filterIsInstance<SetNotificationLevel>().filter { it.app == request.app }.map { it.level }
+            (levels + current.notificationLevelOf(request.app)).any { request.level < it }
         }
         // They only add restrictions.
         is AddReasonPrompt, is CreateManualBlock, is ExtendManualBlock -> false
@@ -126,7 +130,7 @@ private fun Operation.ruleId(): Long? =
         is DeleteRule -> ruleId
         is SetRuleActive -> ruleId
         is RestoreRule -> rule.id
-        is AddReasonPrompt, is RemoveReasonPrompt, is SetMinReasonLength,
+        is AddReasonPrompt, is RemoveReasonPrompt, is SetMinReasonLength, is SetNotificationLevel,
         is CreateManualBlock, is ExtendManualBlock, is DeleteManualBlock, is SetManualBlockEnd,
         -> null
     }

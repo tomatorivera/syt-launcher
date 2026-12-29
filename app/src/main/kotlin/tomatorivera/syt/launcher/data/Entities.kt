@@ -151,3 +151,7 @@ data class ReasonSettingsEntity(@PrimaryKey val id: Int, val minLength: Int) {
         const val ROW = 0
     }
 }
+
+/** An app whose notifications don't stay in the panel: [level] is `filtered` or `ignored`. */
+@Entity(tableName = "notification_levels")
+data class NotificationLevelEntity(@PrimaryKey val packageName: String, val level: String)

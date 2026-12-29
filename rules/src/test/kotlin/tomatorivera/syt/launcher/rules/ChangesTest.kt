@@ -194,6 +194,7 @@ class ChangesTest {
             current to SetMinReasonLength(current.minReasonLength + 1),
             current to CreateManualBlock(setOf(instagram), start, start.plusHours(1)),
             current.copy(manualBlocks = listOf(block)) to ExtendManualBlock(4, start.plusHours(2)),
+            current to SetNotificationLevel(instagram, NotificationLevel.Ignored),
         )
 
         cases.forEach { (before, request) ->
@@ -228,6 +229,8 @@ class ChangesTest {
             is ChangedEntity.OfReasonPrompt -> listOf(AddReasonPrompt(entity.target))
             ChangedEntity.MinReasonLength -> listOf(SetMinReasonLength(restrictions.minReasonLength))
             is ChangedEntity.OfManualBlock -> emptyList()
+            is ChangedEntity.OfNotificationLevel ->
+                listOf(SetNotificationLevel(entity.app, restrictions.notificationLevelOf(entity.app)))
         }
 
     @Test

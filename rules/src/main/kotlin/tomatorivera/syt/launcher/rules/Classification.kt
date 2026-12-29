@@ -6,8 +6,8 @@ enum class ChangeKind { Loosening, Tightening, Neutral }
 /**
  * Compares what [before] and [after] restrict, whatever the edit that led from one to the other. It loosens when some
  * target is blocked before and not after at some minute of the week, with or without Do Not Disturb, when some target
- * stops asking for a reason, or when the minimum length of one goes down; otherwise it tightens when some restriction
- * is gained. Inactive rules are as good as missing. Manual blocks are not compared:
+ * stops asking for a reason, when the minimum length of one goes down, or when the notifications of some app become
+ * more visible; otherwise it tightens when some restriction is gained. Inactive rules are as good as missing. Manual blocks are not compared:
  * creating or extending one only tightens, and there is no request that shortens one.
  */
 fun classify(before: Restrictions, after: Restrictions): ChangeKind {
@@ -15,7 +15,8 @@ fun classify(before: Restrictions, after: Restrictions): ChangeKind {
     val rulesAfter = Restrictions(after.rules.filter { it.isActive })
     val targets = (rulesBefore.rules + rulesAfter.rules).flatMapTo(mutableSetOf()) { it.targets }
     if (after.minReasonLength < before.minReasonLength || someStopsAsking(before, after)) return ChangeKind.Loosening
-    var gains = after.minReasonLength > before.minReasonLength || someStopsAsking(after, before)
+    if (someShowsMore(before, after)) return ChangeKind.Loosening
+    var gains = after.minReasonLength > before.minReasonLength || someStopsAsking(after, before) || someShowsMore(after, before)
     val said = tabulate(rulesBefore.rules + rulesAfter.rules)
     val minutes = said.values.firstOrNull()?.verdicts?.indices ?: IntRange.EMPTY
     for (target in targets) {
@@ -35,3 +36,7 @@ fun classify(before: Restrictions, after: Restrictions): ChangeKind {
 /** Whether some target marked in [before] is not asked for a reason in [after]. */
 private fun someStopsAsking(before: Restrictions, after: Restrictions): Boolean =
     before.reasonPrompts.any { after.reasonPromptsCovering(it.target).isEmpty() }
+
+/** Whether the notifications of some app are more visible in [after] than in [before]. */
+private fun someShowsMore(before: Restrictions, after: Restrictions): Boolean =
+    before.notificationLevels.keys.any { after.notificationLevelOf(it) < before.notificationLevelOf(it) }

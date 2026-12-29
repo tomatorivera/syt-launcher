@@ -145,6 +145,8 @@ class ReachabilityTest {
 
     private val pool = listOf(instagram, Target.Domain("youtube.com"), Target.Domain("m.youtube.com"))
 
+    private val apps = listOf(instagram, app(1))
+
     private fun randomTargets(random: Random) = pool.filter { random.nextBoolean() }.toSet().ifEmpty { setOf(pool.random(random)) }
 
     private fun randomRule(random: Random, id: Long): Rule {
@@ -164,17 +166,20 @@ class ReachabilityTest {
         rules = (1L..random.nextLong(1, 5)).map { randomRule(random, it) },
         reasonPrompts = pool.filter { random.nextBoolean() }.map(::ReasonPrompt),
         minReasonLength = random.nextInt(50, 53),
+        notificationLevels = apps.associateWith { NotificationLevel.entries.random(random) }
+            .filterValues { it != NotificationLevel.Normal },
     )
 
     private fun randomRequest(random: Random, current: Restrictions): ChangeRequest {
         val id = current.rules.randomOrNull(random)?.id ?: 1L
-        return when (random.nextInt(8)) {
+        return when (random.nextInt(10)) {
             0 -> SaveRule(randomRule(random, Rule.NEW_ID))
             1, 2 -> SaveRule(randomRule(random, id))
             3 -> DeleteRule(id)
             4 -> SetRuleActive(id, random.nextBoolean())
             5 -> AddReasonPrompt(pool.random(random))
             6 -> RemoveReasonPrompt(pool.random(random))
+            7, 8 -> SetNotificationLevel(apps.random(random), NotificationLevel.entries.random(random))
             else -> SetMinReasonLength(random.nextInt(50, 53))
         }
     }

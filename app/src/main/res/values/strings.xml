@@ -194,6 +194,16 @@
     <string name="settings_wallpaper_failed">No se pudo usar esa imagen. Queda el fondo anterior.</string>
     <string name="settings_wallpaper_veil">Velo oscuro: %1$d %%</string>
     <string name="settings_wallpaper_veil_description">Velo oscuro</string>
+    <string name="settings_notifications">Notificaciones</string>
+    <string name="settings_notifications_all_normal">Todas las apps están en Normal.</string>
+    <string name="settings_notifications_app">%1$s: %2$s</string>
+    <string name="settings_notifications_silence_hint">Silenciá en los ajustes de Android las apps Filtradas o Ignoradas: si no, una notificación puede sonar o verse un instante antes de sacarla.</string>
+    <string name="settings_notifications_choose">Elegir niveles</string>
+    <string name="notification_level_normal">Normal</string>
+    <string name="notification_level_filtered">Filtrada</string>
+    <string name="notification_level_ignored">Ignorada</string>
+    <string name="notification_level_of">%1$s para %2$s</string>
+    <string name="change_set_notification_level">Pasar las notificaciones de %1$s a %2$s</string>
     <string name="history_title">Historial</string>
     <string name="settings_open_history">Ver historial</string>
     <string name="history_previous_week">Anterior</string>

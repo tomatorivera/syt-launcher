@@ -25,6 +25,7 @@ enum class RescheduleReason(val text: String) {
     RulesChanged("the rules changed"),
     ManualBlockChanged("a manual block changed"),
     ReasonPromptsChanged("the reason prompts changed"),
+    NotificationLevelsChanged("the notification levels changed"),
     ServiceConnected("the control service connected"),
     AlarmFired("the alarm fired"),
     Boot("the phone restarted"),

@@ -25,6 +25,8 @@ data class RemoveReasonPrompt(val target: Target) : ChangeRequest
 
 data class SetMinReasonLength(val length: Int) : ChangeRequest
 
+data class SetNotificationLevel(val app: Target.App, val level: NotificationLevel) : ChangeRequest
+
 /** A manual block of [targets] from [start] to [end]. */
 data class CreateManualBlock(val targets: Set<Target>, val start: LocalDateTime, val end: LocalDateTime) : ChangeRequest
 
@@ -46,6 +48,7 @@ sealed interface ChangedEntity {
     data class OfReasonPrompt(val target: Target) : ChangedEntity
     data object MinReasonLength : ChangedEntity
     data class OfManualBlock(val blockId: Long) : ChangedEntity
+    data class OfNotificationLevel(val app: Target.App) : ChangedEntity
 }
 
 /** Null for the creation of something that does not exist yet. */
@@ -57,6 +60,7 @@ val Operation.entity: ChangedEntity?
         is AddReasonPrompt -> ChangedEntity.OfReasonPrompt(target)
         is RemoveReasonPrompt -> ChangedEntity.OfReasonPrompt(target)
         is SetMinReasonLength -> ChangedEntity.MinReasonLength
+        is SetNotificationLevel -> ChangedEntity.OfNotificationLevel(app)
         is CreateManualBlock -> null
         is ExtendManualBlock -> ChangedEntity.OfManualBlock(blockId)
         is RestoreRule -> ChangedEntity.OfRule(rule.id)
@@ -77,6 +81,13 @@ fun Restrictions.after(operation: Operation): Restrictions? =
         is RemoveReasonPrompt -> ReasonPrompt(operation.target).takeIf { it in reasonPrompts }
             ?.let { copy(reasonPrompts = reasonPrompts - it) }
         is SetMinReasonLength -> operation.length.takeIf(::isValidMinReasonLength)?.let { copy(minReasonLength = it) }
+        is SetNotificationLevel -> copy(
+            notificationLevels = if (operation.level == NotificationLevel.Normal) {
+                notificationLevels - operation.app
+            } else {
+                notificationLevels + (operation.app to operation.level)
+            },
+        )
         is CreateManualBlock -> {
             // A stand-in id that no stored block has.
             val id = minOf(0, manualBlocks.minOfOrNull { it.id } ?: 0) - 1
@@ -166,6 +177,7 @@ fun revertOf(request: ChangeRequest, before: Restrictions, createdId: Long?): Op
         is AddReasonPrompt -> RemoveReasonPrompt(request.target)
         is RemoveReasonPrompt -> AddReasonPrompt(request.target)
         is SetMinReasonLength -> SetMinReasonLength(before.minReasonLength)
+        is SetNotificationLevel -> SetNotificationLevel(request.app, before.notificationLevelOf(request.app))
         is CreateManualBlock -> DeleteManualBlock(requireNotNull(createdId))
         is ExtendManualBlock -> SetManualBlockEnd(
             request.blockId,
