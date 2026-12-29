@@ -2,10 +2,14 @@ package tomatorivera.syt.launcher
 
 import android.content.ClipboardManager
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -71,6 +75,25 @@ class ReasonScreenTest {
     private fun write(text: String) {
         compose.waitUntil(WAIT_MS) { nodes("0/10").isNotEmpty() }
         compose.onNode(hasSetTextAction()).performTextInput(text)
+    }
+
+    @Test
+    @Config(qualifiers = "notnight")
+    fun theStatusBarIconsStayLightOverTheBlackScreenWithAndroidInLightMode() {
+        open().use { it.onActivity(::assertLightIconsInTheBars) }
+    }
+
+    /** A content description on a field replaces what is written in it for a screen reader. */
+    @Test
+    fun theFieldIsNamedByItsLabelAndStillSaysWhatIsWritten() {
+        open().use {
+            write(REASON)
+
+            compose.onNode(hasSetTextAction())
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+                .assertTextContains(REASON)
+                .assertTextContains("Tu razón")
+        }
     }
 
     @Test

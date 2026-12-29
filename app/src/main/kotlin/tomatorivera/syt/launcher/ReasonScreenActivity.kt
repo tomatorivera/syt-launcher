@@ -2,9 +2,11 @@ package tomatorivera.syt.launcher
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -35,13 +37,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -80,7 +81,9 @@ class ReasonScreenActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The screen is black whatever Android's mode is, so its bars take light icons.
+        val bars = SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = goHome()
         })
@@ -234,11 +237,16 @@ private fun ReasonField(viewModel: ReasonScreenViewModel) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 28.dp)
-            .focusRequester(focus)
-            .semantics { contentDescription = label },
+            .focusRequester(focus),
         decorationBox = { field ->
             Box {
-                if (viewModel.text.isEmpty()) Text(label, color = SytColors.Tertiary, style = SytType.Input)
+                // Always there, only unseen once something is written: it is what names the field to a screen reader.
+                Text(
+                    label,
+                    color = SytColors.Tertiary,
+                    style = SytType.Input,
+                    modifier = Modifier.alpha(if (viewModel.text.isEmpty()) 1f else 0f),
+                )
                 field()
             }
         },
