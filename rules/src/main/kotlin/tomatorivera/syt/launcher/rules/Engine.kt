@@ -59,6 +59,16 @@ fun evaluate(
     return Access.Blocked(causes, releaseOf(restrictions, target, now))
 }
 
+/** Which of [targets] [evaluate] blocks at [now]. */
+fun blockedTargets(
+    restrictions: Restrictions,
+    targets: Collection<Target>,
+    now: LocalDateTime,
+    essentials: Set<Target> = emptySet(),
+    doNotDisturb: Boolean = false,
+): Set<Target> =
+    targets.filterTo(mutableSetOf()) { evaluate(restrictions, it, now, essentials, doNotDisturb) is Access.Blocked }
+
 /**
  * The first instant after [now] at which some active rule starts or ends a slot, or a manual block starts or ends,
  * or null if there is none. Whatever the engine decides can only change at those instants, except Do Not Disturb,

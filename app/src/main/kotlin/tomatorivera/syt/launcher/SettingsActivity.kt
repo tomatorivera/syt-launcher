@@ -71,6 +71,7 @@ class SettingsActivity : ComponentActivity() {
                     essentialApps = sytApplication.essentialApps,
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                     isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
+                    isHomeScreen = { isHomeScreen(this@SettingsActivity) },
                     doNotDisturbActive = { sytApplication.doNotDisturb.read() },
                     chromeAddressBarRead = { sytApplication.chromeAddressBar.lastReadWorked },
                 )
@@ -90,6 +91,12 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    private val favoritesViewModel: FavoritesViewModel by viewModels {
+        viewModelFactory {
+            initializer { FavoritesViewModel(sytApplication.favoriteRepository, sytApplication.appListCache.apps) }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -102,6 +109,7 @@ class SettingsActivity : ComponentActivity() {
                     viewModel,
                     rulesViewModel,
                     manualBlocksViewModel,
+                    favoritesViewModel,
                     onCopy = ::copyReport,
                     onShare = viewModel::shareReport,
                     onEditRule = ::editRule,
@@ -109,6 +117,7 @@ class SettingsActivity : ComponentActivity() {
                     onOpenAppInfo = ::openAppInfo,
                     onOpenAccessibility = ::openAccessibilitySettings,
                     onRequestBatteryExclusion = ::requestBatteryExclusion,
+                    onChooseHomeScreen = ::openHomeSettings,
                 )
             }
         }
@@ -131,6 +140,8 @@ class SettingsActivity : ComponentActivity() {
         openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
     private fun openAccessibilitySettings() = openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+
+    private fun openHomeSettings() = openSettings(Intent(Settings.ACTION_HOME_SETTINGS))
 
     private fun requestBatteryExclusion() =
         openSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null)))
@@ -188,6 +199,7 @@ private fun SettingsScreen(
     viewModel: SettingsViewModel,
     rulesViewModel: RulesViewModel,
     manualBlocksViewModel: ManualBlocksViewModel,
+    favoritesViewModel: FavoritesViewModel,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     onEditRule: (Long) -> Unit,
@@ -195,6 +207,7 @@ private fun SettingsScreen(
     onOpenAppInfo: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onRequestBatteryExclusion: () -> Unit,
+    onChooseHomeScreen: () -> Unit,
 ) {
     var confirmingClear by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -223,6 +236,8 @@ private fun SettingsScreen(
                 text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            HomeScreenSection(viewModel.homeScreen, onChooseHomeScreen)
+            FavoritesSection(favoritesViewModel)
             RulesSection(rulesViewModel, onEditRule)
             ManualBlocksSection(manualBlocksViewModel, onEditManualBlock)
             Text(

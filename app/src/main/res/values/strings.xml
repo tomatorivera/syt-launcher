@@ -111,4 +111,20 @@
     <string name="settings_battery_hint">Si SaveYourTime L no queda fuera de la optimización de batería, Android puede dejar de avisarle cuándo empieza un bloqueo.</string>
     <string name="settings_battery_request">Excluir de la optimización</string>
     <string name="settings_open_failed">No se pudo abrir esa pantalla de Android.</string>
+    <string name="launcher_open_settings">Abrir configuración</string>
+    <string name="settings_home_screen">Pantalla de inicio</string>
+    <string name="settings_home_screen_is_us">%1$s es la pantalla de inicio.</string>
+    <string name="settings_home_screen_is_not_us">%1$s no es la pantalla de inicio.</string>
+    <string name="settings_home_screen_choose">Elegir pantalla de inicio</string>
+    <string name="launcher_app_menu">Más opciones</string>
+    <string name="launcher_add_favorite">Agregar a favoritas</string>
+    <string name="launcher_remove_favorite">Quitar de favoritas</string>
+    <string name="launcher_app_info">Información de la app</string>
+    <string name="settings_favorites">Favoritas</string>
+    <string name="settings_favorites_empty">No hay favoritas. Se agregan con una pulsación larga sobre una app en el launcher.</string>
+    <string name="settings_favorite_up">Subir</string>
+    <string name="settings_favorite_down">Bajar</string>
+    <string name="settings_favorite_up_of">Subir %1$s</string>
+    <string name="settings_favorite_down_of">Bajar %1$s</string>
+    <string name="launcher_app_blocked">Bloqueada</string>
 </resources>

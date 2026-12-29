@@ -9,7 +9,9 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import tomatorivera.syt.launcher.data.AppListCache
 import tomatorivera.syt.launcher.data.BlockedAttemptRepository
+import tomatorivera.syt.launcher.data.FavoriteRepository
 import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.LauncherInstalledApps
 import tomatorivera.syt.launcher.data.ManualBlockRepository
@@ -35,6 +37,8 @@ open class SytApplication : Application() {
     val manualBlockRepository: ManualBlockRepository by lazy {
         ManualBlockRepository(database.manualBlockDao()) { alarmScheduler.reschedule(RescheduleReason.ManualBlockChanged) }
     }
+
+    val favoriteRepository: FavoriteRepository by lazy { FavoriteRepository(database.favoriteDao()) }
 
     /** What the engine evaluates: the rules and the manual blocks, again after every change to either. */
     val restrictions: Flow<Restrictions> by lazy {
@@ -69,6 +73,15 @@ open class SytApplication : Application() {
     val chromeAddressBar: ChromeAddressBar by lazy { ChromeAddressBar(chromeNodeSearch) }
 
     open val installedApps: InstalledApps by lazy { LauncherInstalledApps(this) }
+
+    /** The installed apps, kept in memory for the launcher. */
+    val appListCache: AppListCache by lazy {
+        AppListCache(installedApps, DiagnosticLog.current).also {
+            // Watching starts before the first read, so no change falls between them.
+            watchInstalledApps(it::reload)
+            it.reload()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
