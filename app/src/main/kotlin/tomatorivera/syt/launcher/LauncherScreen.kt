@@ -40,9 +40,6 @@ private enum class LauncherPage { Home, AllApps }
 
 const val LAUNCHER_PAGER_TAG = "launcher-pager"
 
-/** A fixed dark veil over the wallpaper, so the white text can be read on any picture. */
-private val VEIL = Color.Black.copy(alpha = 0.55f)
-
 private const val BLOCKED_ALPHA = 0.38f
 
 /** [homeRequests] changes each time the home button is pressed with the launcher already there. */
@@ -81,7 +78,8 @@ fun LauncherScreen(
         onAddFavorite = viewModel::addFavorite,
         onRemoveFavorite = viewModel::removeFavorite,
     )
-    Box(Modifier.fillMaxSize().background(VEIL)) {
+    // A dark veil over the wallpaper, so the white text can be read on any picture.
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = viewModel.wallpaper.veil / 100f))) {
         HorizontalPager(pager, Modifier.fillMaxSize().testTag(LAUNCHER_PAGER_TAG)) { page ->
             when (LauncherPage.entries[page]) {
                 LauncherPage.Home -> HomePage(viewModel.time, viewModel.favorites, actions, onOpenSettings) {

@@ -48,6 +48,7 @@ class LauncherActivity : ComponentActivity() {
                     is24HourFormat = { DateFormat.is24HourFormat(app) },
                     readUsage = DayUsageReader(app, app.clock)::read,
                     readNotices = { pendingNotices(app, DiagnosticLog.current) },
+                    wallpapers = app.wallpaperStore.wallpaper,
                 )
             }
         }

@@ -17,6 +17,7 @@ import tomatorivera.syt.launcher.data.LauncherInstalledApps
 import tomatorivera.syt.launcher.data.ManualBlockRepository
 import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.data.SytDatabase
+import tomatorivera.syt.launcher.data.WallpaperStore
 import tomatorivera.syt.launcher.diagnostics.CrashHandler
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
@@ -39,6 +40,8 @@ open class SytApplication : Application() {
     }
 
     val favoriteRepository: FavoriteRepository by lazy { FavoriteRepository(database.favoriteDao()) }
+
+    val wallpaperStore: WallpaperStore by lazy { WallpaperStore(getSharedPreferences("wallpaper", MODE_PRIVATE)) }
 
     /** What the engine evaluates: the rules and the manual blocks, again after every change to either. */
     val restrictions: Flow<Restrictions> by lazy {

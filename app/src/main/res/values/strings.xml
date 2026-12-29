@@ -133,4 +133,7 @@
     <string name="settings_favorite_up_of">Subir %1$s</string>
     <string name="settings_favorite_down_of">Bajar %1$s</string>
     <string name="launcher_app_blocked">Bloqueada</string>
+    <string name="settings_wallpaper">Fondo de pantalla</string>
+    <string name="settings_wallpaper_veil">Velo oscuro: %1$d %%</string>
+    <string name="settings_wallpaper_veil_description">Velo oscuro</string>
 </resources>

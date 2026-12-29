@@ -108,6 +108,12 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    private val wallpaperViewModel: WallpaperViewModel by viewModels {
+        viewModelFactory {
+            initializer { WallpaperViewModel(sytApplication.wallpaperStore) }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -123,6 +129,7 @@ class SettingsActivity : ComponentActivity() {
                     rulesViewModel,
                     manualBlocksViewModel,
                     favoritesViewModel,
+                    wallpaperViewModel,
                     onCopy = ::copyReport,
                     onShare = viewModel::shareReport,
                     onEditRule = ::editRule,
@@ -221,6 +228,7 @@ private fun SettingsScreen(
     rulesViewModel: RulesViewModel,
     manualBlocksViewModel: ManualBlocksViewModel,
     favoritesViewModel: FavoritesViewModel,
+    wallpaperViewModel: WallpaperViewModel,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     onEditRule: (Long) -> Unit,
@@ -257,6 +265,7 @@ private fun SettingsScreen(
             )
             HomeScreenSection(viewModel.homeScreen, onChooseHomeScreen)
             FavoritesSection(favoritesViewModel)
+            WallpaperSection(wallpaperViewModel)
             RulesSection(rulesViewModel, onEditRule)
             ManualBlocksSection(manualBlocksViewModel, onEditManualBlock)
             Text(
