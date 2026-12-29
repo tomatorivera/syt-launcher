@@ -179,6 +179,7 @@ class NotificationService : NotificationListenerService() {
                     title = posted.notification.titleText(),
                     text = posted.notification.bodyText(),
                     postedAt = posted.postTime,
+                    storedAt = sytApplication.clock.instant().toEpochMilli(),
                 ),
                 link = posted.notification.contentIntent,
             )

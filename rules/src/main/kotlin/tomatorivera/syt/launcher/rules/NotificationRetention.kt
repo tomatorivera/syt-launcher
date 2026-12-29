@@ -8,5 +8,5 @@ val RETENTION_DAY_OPTIONS = listOf(1, 3, 7, 14, 30)
 
 const val DEFAULT_RETENTION_DAYS = 7
 
-/** A notification posted at this instant or before it has expired at [now], with a retention of [days]. */
+/** A notification stored at this instant or before it has expired at [now], with a retention of [days]. */
 fun expiryCutoff(now: Instant, days: Int): Instant = now.minus(Duration.ofDays(days.toLong()))

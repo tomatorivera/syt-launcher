@@ -274,7 +274,7 @@ class TestRulesReceiverTest {
         runBlocking {
             for ((key, age) in listOf("recent" to Duration.ZERO, "older" to Duration.ofDays(5))) {
                 val postedAt = now.minus(age).toEpochMilli()
-                app.notificationRepository.saveFiltered(FilteredNotificationEntity(key, "com.android.shell", key, "", postedAt))
+                app.notificationRepository.saveFiltered(FilteredNotificationEntity(key, "com.android.shell", key, "", postedAt, postedAt))
             }
         }
         val age = Intent(TestRulesReceiver.ACTION_AGE_NOTIFICATIONS).putExtra(TestRulesReceiver.EXTRA_DAYS, 3)

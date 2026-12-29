@@ -143,14 +143,14 @@ class LauncherActivity : ComponentActivity() {
 
     /**
      * Opens what a notification points at or, if that is no longer possible, its app. Nothing is checked here: the
-     * control service acts on whatever comes to the front, as for any other way of getting there. Once opened it
+     * control service acts on whatever comes to the front, as for any other way of getting there. Once seen it
      * leaves the list.
      */
     private fun openNotification(item: FilteredItem) {
         val link = notificationsViewModel.linkOf(item.key)
         val opened = link != null && send(link, item.packageName) || item.app != null && openApp(item.app)
         if (opened) {
-            notificationsViewModel.discard(item.key)
+            notificationsViewModel.opened(item)
         } else {
             val message = getString(R.string.filtered_app_gone, item.appLabel)
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()

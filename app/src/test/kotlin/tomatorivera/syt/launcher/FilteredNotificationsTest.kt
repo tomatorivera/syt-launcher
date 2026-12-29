@@ -19,7 +19,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -32,6 +39,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import tomatorivera.syt.launcher.data.FilteredNotificationEntity
+import tomatorivera.syt.launcher.data.NotificationRepository
+import tomatorivera.syt.launcher.data.SytDatabase
 
 private const val INSTAGRAM = "com.instagram.android"
 private const val X = "com.twitter.android"
@@ -59,7 +68,7 @@ class FilteredNotificationsTest {
     private fun save(key: String, packageName: String, title: String, text: String, age: Duration = Duration.ZERO) =
         runBlocking {
             val postedAt = app.clock.instant().minus(age).toEpochMilli()
-            app.notificationRepository.saveFiltered(FilteredNotificationEntity(key, packageName, title, text, postedAt))
+            app.notificationRepository.saveFiltered(FilteredNotificationEntity(key, packageName, title, text, postedAt, postedAt))
         }
 
     private fun stored(): List<String> =
@@ -177,6 +186,73 @@ class FilteredNotificationsTest {
         minuteGoesBy()
 
         waitForNoText("Soon")
+    }
+
+    @Test
+    fun discardingAllKeepsWhatArrivedWithTheConfirmationOpen() {
+        save("a", INSTAGRAM, "Listed", "one")
+        save("u", INSTAGRAM, "Before the update", "two")
+        openList()
+        waitForText("Listed")
+        compose.onNodeWithText("Descartar todas").performClick()
+        app.clock.set(app.clock.instant().plusSeconds(1))
+        save("u", INSTAGRAM, "Updated", "three")
+        save("b", INSTAGRAM, "Arrived", "four")
+        waitForText("Arrived")
+
+        compose.onAllNodesWithText("Descartar todas").onLast().performClick()
+
+        waitForNoText("Listed")
+        assertEquals(setOf("Updated", "Arrived"), stored().toSet())
+    }
+
+    @Test
+    fun theNameOfAnAppWithoutAnIconIsLookedUpOnce() {
+        save("a", "com.example.hidden", "Title", "Text")
+        val lookedUp = AtomicInteger()
+        val ticks = MutableSharedFlow<Unit>(replay = 1)
+        ticks.tryEmit(Unit)
+        val viewModel = FilteredNotificationsViewModel(
+            repository = app.notificationRepository,
+            apps = MutableStateFlow(emptyList()),
+            labelOf = { lookedUp.incrementAndGet(); "Hidden" },
+            retentionDays = { app.notificationRetention.days },
+            clock = app.clock,
+            minuteTicks = ticks,
+            is24HourFormat = { true },
+            isFree = { true },
+        )
+        val observing = CoroutineScope(Dispatchers.Main).launch { viewModel.observe() }
+        try {
+            awaitList(viewModel, 1)
+            save("b", "com.example.hidden", "Another", "Text")
+            ticks.tryEmit(Unit)
+            awaitList(viewModel, 2)
+
+            assertEquals(1, lookedUp.get())
+        } finally {
+            observing.cancel()
+        }
+    }
+
+    private fun awaitList(viewModel: FilteredNotificationsViewModel, size: Int) = awaitUntil("the list") {
+        shadowOf(Looper.getMainLooper()).idle()
+        viewModel.items?.size == size
+    }
+
+    @Test
+    fun theRetentionIsNotFirstReadOnTheMainThread() {
+        var readOnMain: Boolean? = null
+        val database = SytDatabase.open(app)
+        val repository = NotificationRepository(database.notificationDao(), app.clock) {
+            readOnMain = Looper.getMainLooper().isCurrentThread
+            7
+        }
+
+        runBlocking { repository.purgeExpired() }
+
+        assertEquals(false, readOnMain)
+        database.close()
     }
 
     @Test

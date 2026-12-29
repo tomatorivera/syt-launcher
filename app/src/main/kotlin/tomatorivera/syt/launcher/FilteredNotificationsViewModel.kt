@@ -12,22 +12,29 @@ import androidx.lifecycle.viewModelScope
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.data.FilteredNotificationEntity
 import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.data.NotificationRepository
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.Access
+import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.evaluate
 import tomatorivera.syt.launcher.rules.expiryCutoff
 
 /**
@@ -41,6 +48,8 @@ class FilteredItem(
     val title: String,
     val text: String,
     val time: String,
+    // Tells this version apart from a later one with the same key.
+    val storedAt: Long,
     // The app it came from, if it can still be opened.
     val app: InstalledApp?,
 )
@@ -55,6 +64,8 @@ class FilteredNotificationsViewModel(
     private val clock: Clock,
     private val minuteTicks: Flow<Unit>,
     private val is24HourFormat: () -> Boolean,
+    // Whether nothing stands between the user and the app now: no block and no reason prompt.
+    private val isFree: suspend (Target.App) -> Boolean,
 ) : ViewModel() {
     /** The newest first; null until first read. */
     var items by mutableStateOf<List<FilteredItem>?>(null)
@@ -69,7 +80,9 @@ class FilteredNotificationsViewModel(
         }
         val stored = combine(retentionDays(), minuteTicks) { days, _ -> expiryCutoff(clock.instant(), days) }
             .flatMapLatest(repository::filtered)
-        combine(stored, apps.filterNotNull(), ::toItems).flowOn(Dispatchers.Default).collect { items = it }
+        // Names are looked up once, until the apps change.
+        val installed = apps.filterNotNull().map { it to mutableMapOf<String, String>() }
+        combine(stored, installed) { notifications, (apps, labels) -> toItems(notifications, apps, labels) }.flowOn(Dispatchers.Default).collect { items = it }
     }
 
     /** What opens the content of the notification [key], if it is still known. */
@@ -79,13 +92,21 @@ class FilteredNotificationsViewModel(
         viewModelScope.launch { repository.discard(key) }
     }
 
-    fun discardAll() {
-        viewModelScope.launch { repository.discardAll() }
+    fun discardAll(shown: List<Pair<String, Long>>) {
+        viewModelScope.launch { repository.discardAll(shown) }
     }
 
-    private fun toItems(stored: List<FilteredNotificationEntity>, installed: List<InstalledApp>): List<FilteredItem> {
+    /** After opening [item]: it leaves the list only if the user got to see it. */
+    fun opened(item: FilteredItem): Job = viewModelScope.launch {
+        if (isFree(Target.App(item.packageName))) repository.discard(item.key)
+    }
+
+    private fun toItems(
+        stored: List<FilteredNotificationEntity>,
+        installed: List<InstalledApp>,
+        labels: MutableMap<String, String>,
+    ): List<FilteredItem> {
         val apps = installed.associateBy { it.packageName }
-        val labels = mutableMapOf<String, String>()
         val today = LocalDate.now(clock)
         val time = formatter(if (is24HourFormat()) "Hm" else "hm")
         val dateAndTime = formatter(if (is24HourFormat()) "MMMdHm" else "MMMdhm")
@@ -101,6 +122,7 @@ class FilteredNotificationsViewModel(
                 title = notification.title,
                 text = notification.text,
                 time = (if (posted.toLocalDate() == today) time else dateAndTime).format(posted),
+                storedAt = notification.storedAt,
                 app = app,
             )
         }
@@ -118,12 +140,19 @@ fun SytApplication.filteredNotificationsViewModel() = FilteredNotificationsViewM
     clock = clock,
     minuteTicks = minuteTicks(),
     is24HourFormat = { DateFormat.is24HourFormat(this) },
+    isFree = ::isFree,
 )
+
+private suspend fun SytApplication.isFree(app: Target.App): Boolean {
+    val essentials = withContext(Dispatchers.IO) { essentialApps.refresh() }
+    val now = LocalDateTime.now(clock)
+    return evaluate(restrictions.first(), app, now, essentials, doNotDisturb.read()) == Access.Allowed
+}
 
 private fun SytApplication.installedLabel(packageName: String): String? =
     try {
         packageManager.getApplicationInfo(packageName, 0).loadLabel(packageManager).toString()
     } catch (e: PackageManager.NameNotFoundException) {
-        DiagnosticLog.current.debug(LogComponent.Launcher, "$packageName, with filtered notifications, is not installed: ${e.message}")
+        DiagnosticLog.current.debug(LogComponent.Launcher, "$packageName, with filtered notifications, is not installed", e)
         null
     }

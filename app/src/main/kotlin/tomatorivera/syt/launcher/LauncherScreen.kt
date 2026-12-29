@@ -64,11 +64,12 @@ fun LauncherScreen(
     val scope = rememberCoroutineScope()
     // The app whose long press menu is open, by package.
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirmingDiscardAll by rememberSaveable { mutableStateOf(false) }
+    // What the list showed when discarding all was asked for, each a key and when it was stored.
+    var discarding by rememberSaveable { mutableStateOf<List<Pair<String, Long>>?>(null) }
     LaunchedEffect(homeRequests) {
         if (homeRequests > 0) {
             menuFor = null
-            confirmingDiscardAll = false
+            discarding = null
             pager.scrollToPage(LauncherPage.Home.ordinal)
         }
     }
@@ -98,18 +99,20 @@ fun LauncherScreen(
                 LauncherPage.Notifications -> FilteredNotificationsPage(
                     notifications,
                     onOpen = onOpenNotification,
-                    onDiscardAll = { confirmingDiscardAll = true },
+                    onDiscardAll = {
+                        discarding = notifications.items.orEmpty().map { it.key to it.storedAt }
+                    },
                 )
             }
         }
     }
-    if (confirmingDiscardAll) {
+    discarding?.let { shown ->
         DiscardAllDialog(
             onConfirm = {
-                confirmingDiscardAll = false
-                notifications.discardAll()
+                discarding = null
+                notifications.discardAll(shown)
             },
-            onDismiss = { confirmingDiscardAll = false },
+            onDismiss = { discarding = null },
         )
     }
 }

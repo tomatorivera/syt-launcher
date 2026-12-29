@@ -22,8 +22,8 @@ interface NotificationDao {
     @Upsert
     suspend fun saveFiltered(notification: FilteredNotificationEntity)
 
-    /** The stored notifications posted after [cutoff], the newest first. */
-    @Query("SELECT * FROM filtered_notifications WHERE postedAt > :cutoff ORDER BY postedAt DESC, `key`")
+    /** The notifications stored after [cutoff], the newest posted first. */
+    @Query("SELECT * FROM filtered_notifications WHERE storedAt > :cutoff ORDER BY postedAt DESC, `key`")
     fun observeFiltered(cutoff: Long): Flow<List<FilteredNotificationEntity>>
 
     @Query("SELECT `key` FROM filtered_notifications")
@@ -32,9 +32,10 @@ interface NotificationDao {
     @Query("DELETE FROM filtered_notifications WHERE `key` = :key")
     suspend fun deleteFiltered(key: String)
 
-    @Query("DELETE FROM filtered_notifications")
-    suspend fun deleteAllFiltered()
+    /** Deletes [key] unless it has been stored again since [storedAt]. */
+    @Query("DELETE FROM filtered_notifications WHERE `key` = :key AND storedAt = :storedAt")
+    suspend fun deleteFilteredStoredAt(key: String, storedAt: Long)
 
-    @Query("DELETE FROM filtered_notifications WHERE postedAt <= :cutoff")
+    @Query("DELETE FROM filtered_notifications WHERE storedAt <= :cutoff")
     suspend fun deleteFilteredUpTo(cutoff: Long)
 }

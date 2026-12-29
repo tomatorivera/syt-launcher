@@ -1,13 +1,18 @@
 package tomatorivera.syt.launcher.data
 
 import android.app.PendingIntent
+import android.database.sqlite.SQLiteException
 import java.time.Clock
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
+import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.expiryCutoff
@@ -42,7 +47,7 @@ class NotificationRepository(
     /** What opens the content of the stored notification [key], if it is still known. */
     fun linkOf(key: String): PendingIntent? = links[key]
 
-    /** The filtered notifications posted after [cutoff], the newest first. */
+    /** The filtered notifications stored after [cutoff], the newest posted first. */
     fun filtered(cutoff: Instant): Flow<List<FilteredNotificationEntity>> = dao.observeFiltered(cutoff.toEpochMilli())
 
     /** Stores [notification], replacing the one with the same key, and deletes the expired ones. */
@@ -50,7 +55,12 @@ class NotificationRepository(
         changing.withLock {
             dao.saveFiltered(notification)
             if (link == null) links.remove(notification.key) else links[notification.key] = link
-            deleteExpired()
+            // It is stored by now: failing to delete the others must not say otherwise.
+            try {
+                deleteExpired()
+            } catch (e: SQLiteException) {
+                DiagnosticLog.current.error(LogComponent.Database, "Could not delete the expired notifications", e)
+            }
         }
     }
 
@@ -61,10 +71,11 @@ class NotificationRepository(
         }
     }
 
-    suspend fun discardAll() {
+    /** Discards the notifications in [shown], each a key and when it was stored: not one stored again since. */
+    suspend fun discardAll(shown: List<Pair<String, Long>>) {
         changing.withLock {
-            dao.deleteAllFiltered()
-            links.clear()
+            shown.forEach { (key, storedAt) -> dao.deleteFilteredStoredAt(key, storedAt) }
+            forgetLinksOfDeleted()
         }
     }
 
@@ -74,7 +85,13 @@ class NotificationRepository(
     }
 
     private suspend fun deleteExpired() {
-        dao.deleteFilteredUpTo(expiryCutoff(clock.instant(), retentionDays()).toEpochMilli())
+        // The first read of the retention goes to disk.
+        val days = withContext(Dispatchers.IO) { retentionDays() }
+        dao.deleteFilteredUpTo(expiryCutoff(clock.instant(), days).toEpochMilli())
+        forgetLinksOfDeleted()
+    }
+
+    private suspend fun forgetLinksOfDeleted() {
         if (links.isNotEmpty()) links.keys.retainAll(dao.filteredKeys().toSet())
     }
 

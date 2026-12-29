@@ -2,6 +2,8 @@ package tomatorivera.syt.launcher.data
 
 import android.content.Context
 import androidx.room.AutoMigration
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -26,7 +28,7 @@ import androidx.room.RoomDatabase
         NotificationLevelEntity::class,
         FilteredNotificationEntity::class,
     ],
-    version = 10,
+    version = 11,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -36,6 +38,7 @@ import androidx.room.RoomDatabase
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11, spec = StoredAtFromPostedAt::class),
     ],
     exportSchema = true,
 )
@@ -57,5 +60,12 @@ abstract class SytDatabase : RoomDatabase() {
     companion object {
         fun open(context: Context): SytDatabase =
             Room.databaseBuilder(context, SytDatabase::class.java, "syt.db").addMigrations(MIGRATION_3_4).build()
+    }
+}
+
+/** The notifications already stored count their retention from when they were posted, as until now. */
+class StoredAtFromPostedAt : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("UPDATE filtered_notifications SET storedAt = postedAt")
     }
 }

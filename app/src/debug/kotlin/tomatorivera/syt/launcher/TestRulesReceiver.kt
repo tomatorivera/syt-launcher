@@ -109,7 +109,7 @@ class TestRulesReceiver : BroadcastReceiver() {
     }
 
     /**
-     * Stores the filtered notifications again as posted [days] earlier, to check their expiry without waiting or
+     * Stores the filtered notifications again as posted and stored [days] earlier, to check their expiry without waiting or
      * moving the phone's clock: saving each one deletes what has expired.
      */
     private suspend fun ageNotifications(app: SytApplication, days: Int): String {
@@ -117,8 +117,9 @@ class TestRulesReceiver : BroadcastReceiver() {
         val repository = app.notificationRepository
         val stored = repository.filtered(Instant.EPOCH).first()
         for (notification in stored) {
-            val postedAt = notification.postedAt - Duration.ofDays(days.toLong()).toMillis()
-            repository.saveFiltered(notification.copy(postedAt = postedAt), repository.linkOf(notification.key))
+            val age = Duration.ofDays(days.toLong()).toMillis()
+            val aged = notification.copy(postedAt = notification.postedAt - age, storedAt = notification.storedAt - age)
+            repository.saveFiltered(aged, repository.linkOf(notification.key))
         }
         return "${stored.size} notifications made $days days older"
     }

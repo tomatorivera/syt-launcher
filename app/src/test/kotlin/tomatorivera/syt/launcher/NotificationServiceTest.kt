@@ -38,6 +38,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowNotificationListenerService
 import tomatorivera.syt.launcher.data.FilteredNotificationEntity
+import tomatorivera.syt.launcher.data.SytDatabase
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.NotificationLevel.Filtered
@@ -305,13 +306,51 @@ class NotificationServiceTest {
     fun theExpiredOnesAreDeletedWhenItConnects() {
         runBlocking {
             val postedAt = app.clock.instant().toEpochMilli()
-            app.notificationRepository.saveFiltered(FilteredNotificationEntity("old", CHAT, "Old", "", postedAt))
+            app.notificationRepository.saveFiltered(FilteredNotificationEntity("old", CHAT, "Old", "", postedAt, postedAt))
         }
         app.clock.set(app.clock.instant().plus(Duration.ofDays(7)))
 
         service.onListenerConnected()
 
         await("the expired one was not deleted") { stored().isEmpty() }
+    }
+
+    @Test
+    fun oneThatWasAlreadyOlderThanTheRetentionIsKeptFromWhenItIsStored() {
+        val posted = notification(CHAT, 1)
+        posted.notification.`when` = app.clock.instant().minus(Duration.ofDays(30)).toEpochMilli()
+        show(posted)
+        setLevel(CHAT, Filtered)
+
+        connect()
+
+        await("it was not taken off the panel") { panel().isEmpty() }
+        assertEquals(1, stored().size)
+    }
+
+    @Test
+    fun aFailureDeletingTheExpiredDoesNotCountAsNotStored() {
+        runBlocking {
+            val postedAt = app.clock.instant().toEpochMilli()
+            app.notificationRepository.saveFiltered(FilteredNotificationEntity("old", CHAT, "Old", "", postedAt, postedAt))
+        }
+        app.clock.set(app.clock.instant().plus(Duration.ofDays(7)))
+        SytDatabase.open(app).run {
+            openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER no_delete BEFORE DELETE ON filtered_notifications BEGIN SELECT RAISE(ABORT, 'no'); END",
+            )
+            close()
+        }
+        setLevel(CHAT, Filtered)
+        connect()
+
+        post(notification(CHAT, 1, text = "new"))
+
+        await("it was not taken off the panel") { panel().isEmpty() }
+        assertTrue(stored().any { it.text == "new" })
+        val log = DiagnosticLog.current.readAll()
+        assertTrue("Could not delete the expired notifications" in log)
+        assertFalse("could not be stored" in log)
     }
 
     @Test
