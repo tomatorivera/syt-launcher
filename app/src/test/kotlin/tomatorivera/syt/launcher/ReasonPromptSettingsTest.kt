@@ -114,4 +114,29 @@ class ReasonPromptSettingsTest {
         applyAfterTheWait()
         compose.waitUntil(WAIT_MS) { minLength() == 20 }
     }
+
+    private fun saveMinimum(current: String, typed: String) {
+        compose.waitUntil(WAIT_MS) { nodes(current).isNotEmpty() }
+        compose.onNodeWithText(current).performScrollTo().performTextClearance()
+        compose.onNodeWithText("Mínimo de caracteres").performTextInput(typed)
+        compose.onNodeWithText("Guardar mínimo").performScrollTo().performClick()
+    }
+
+    @Test
+    fun theMinimumFieldShowsTheOneInForceWhileALowerOneWaits() {
+        saveMinimum(current = "50", typed = "20")
+
+        compose.waitUntil(WAIT_MS) { nodes("Cambiar el mínimo de la razón a 20 caracteres").isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { nodes("50").isNotEmpty() && nodes("20").isEmpty() }
+    }
+
+    @Test
+    fun theMinimumFieldFollowsAnUndo() {
+        saveMinimum(current = "50", typed = "80")
+        compose.waitUntil(WAIT_MS) { minLength() == 80 }
+
+        runBlocking { app.configChanges.undo(app.configChanges.undoWindows.first().single().id) }
+
+        compose.waitUntil(WAIT_MS) { nodes("50").isNotEmpty() && nodes("80").isEmpty() }
+    }
 }

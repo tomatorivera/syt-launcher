@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -62,8 +63,9 @@ class ReasonPromptsViewModel(
         private set
 
     init {
+        // Whatever changes the minimum (a save, an undo, a pending change applying) shows in the field.
         viewModelScope.launch {
-            minLengthText = repository.minLength.first().toString()
+            repository.minLength.distinctUntilChanged().collect(::showMinLength)
         }
         viewModelScope.launch {
             labels = withContext(ioDispatcher) { installedApps.list().associate { it.packageName to it.label } }
@@ -98,7 +100,16 @@ class ReasonPromptsViewModel(
             minLengthRejected = true
             return
         }
-        submit(SetMinReasonLength(length))
+        viewModelScope.launch {
+            announce(listOf(changes.submit(SetMinReasonLength(length))))
+            // A change that waits leaves the minimum as it was.
+            showMinLength(repository.minLength.first())
+        }
+    }
+
+    private fun showMinLength(length: Int) {
+        minLengthText = length.toString()
+        minLengthRejected = false
     }
 
     private companion object {
