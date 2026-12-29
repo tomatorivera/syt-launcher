@@ -5,7 +5,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,37 +15,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
-import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
 import tomatorivera.syt.launcher.rules.NotificationLevels
-import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.ui.rememberTimeFormatter
 
 class SettingsActivity : ComponentActivity() {
@@ -86,12 +77,6 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    private val wallpaperViewModel: WallpaperViewModel by viewModels {
-        viewModelFactory {
-            initializer { WallpaperViewModel(sytApplication.wallpaperStore, DiagnosticLog.current) }
-        }
-    }
-
     private val reasonPromptsViewModel: ReasonPromptsViewModel by viewModels {
         viewModelFactory {
             initializer {
@@ -103,12 +88,6 @@ class SettingsActivity : ComponentActivity() {
                     announce = { app.announceChanges(it, app.clock.zone) },
                 )
             }
-        }
-    }
-
-    private val reasonTargetsPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK) {
-            AppPickerActivity.targetsIn(result.data)?.let(reasonPromptsViewModel::onTargetsPicked)
         }
     }
 
@@ -126,9 +105,7 @@ class SettingsActivity : ComponentActivity() {
                     changesViewModel,
                     manualBlocksViewModel,
                     reasonPromptsViewModel,
-                    onPickReasonTargets = { reasonTargetsPicker.launch(AppPickerActivity.intent(this, it)) },
                     favoritesViewModel,
-                    wallpaperViewModel,
                     notificationLevelsViewModel,
                     onOpenCrashReport = ::openCrashReport,
                     onOpenAppInfo = { openSystemSettings(appInfoIntent(this)) },
@@ -200,6 +177,41 @@ private fun ManualBlocksRow(viewModel: ManualBlocksViewModel) {
 }
 
 @Composable
+private fun ReasonPromptsRow(viewModel: ReasonPromptsViewModel) {
+    val targets by viewModel.targets.collectAsState()
+    val context = LocalContext.current
+    val summary = LocalResources.current.targetsSummary(targets.orEmpty())
+    SettingsRow(R.drawable.ic_message_circle_question_mark, stringResource(R.string.settings_reason_prompts), summary) {
+        context.startActivity(Intent(context, ReasonPromptsActivity::class.java))
+    }
+}
+
+@Composable
+private fun FavoritesRow(viewModel: FavoritesViewModel) {
+    val favorites by viewModel.favorites.collectAsState()
+    val context = LocalContext.current
+    SettingsRow(R.drawable.ic_star, stringResource(R.string.settings_favorites), favorites.size.toString()) {
+        context.startActivity(Intent(context, FavoritesActivity::class.java))
+    }
+}
+
+@Composable
+private fun WallpaperRow() {
+    val context = LocalContext.current
+    val wallpaper by context.sytApplication.wallpaperStore.wallpaper.collectAsState()
+    val state = if (wallpaper.image != null) R.string.settings_wallpaper_row_own else R.string.settings_wallpaper_row_system
+    SettingsRow(R.drawable.ic_image, stringResource(R.string.settings_wallpaper), stringResource(state)) {
+        context.startActivity(Intent(context, WallpaperActivity::class.java))
+    }
+}
+
+@Composable
+private fun HomeScreenRow(isHomeScreen: Boolean, onChoose: () -> Unit) {
+    val state = if (isHomeScreen) R.string.settings_home_screen_active else R.string.settings_home_screen_inactive
+    SettingsRow(R.drawable.ic_house, stringResource(R.string.settings_home_screen), stringResource(state), onChoose)
+}
+
+@Composable
 private fun SettingsScreen(
     notices: List<Notice>,
     homeScreen: Boolean,
@@ -207,9 +219,7 @@ private fun SettingsScreen(
     changesViewModel: ChangesViewModel,
     manualBlocksViewModel: ManualBlocksViewModel,
     reasonPromptsViewModel: ReasonPromptsViewModel,
-    onPickReasonTargets: (Set<Target>) -> Unit,
     favoritesViewModel: FavoritesViewModel,
-    wallpaperViewModel: WallpaperViewModel,
     notificationLevelsViewModel: NotificationLevelsViewModel,
     onOpenCrashReport: () -> Unit,
     onOpenAppInfo: () -> Unit,
@@ -242,71 +252,18 @@ private fun SettingsScreen(
                 text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            HomeScreenSection(homeScreen) { onOpenPermission(SystemPermission.HomeScreen) }
-            FavoritesSection(favoritesViewModel)
             PendingChangesSection(changesViewModel)
             UndoSection(changesViewModel)
-            WallpaperSection(wallpaperViewModel)
             RulesRow(rulesViewModel)
             ManualBlocksRow(manualBlocksViewModel)
-            ReasonPromptsSection(reasonPromptsViewModel, onPickReasonTargets)
+            ReasonPromptsRow(reasonPromptsViewModel)
+            FavoritesRow(favoritesViewModel)
+            WallpaperRow()
+            HomeScreenRow(homeScreen) { onOpenPermission(SystemPermission.HomeScreen) }
             NotificationsSection(notificationLevelsViewModel)
             HistorySection()
             DiagnosticsSection()
         }
-    }
-}
-
-/** The targets that require a reason and the minimum length of one. */
-@Composable
-private fun ReasonPromptsSection(viewModel: ReasonPromptsViewModel, onPickTargets: (Set<Target>) -> Unit) {
-    val targets by viewModel.targets.collectAsState()
-    val locked by viewModel.lockedTargets.collectAsState()
-    val minLengthLocked by viewModel.minLengthLocked.collectAsState()
-    val resources = LocalResources.current
-    Text(
-        text = stringResource(R.string.settings_reason_prompts),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(top = 12.dp),
-    )
-    val loaded = targets.orEmpty()
-    if (loaded.isEmpty()) Text(stringResource(R.string.settings_reason_prompts_empty))
-    loaded.forEach { target ->
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(resources.targetText(target, viewModel.labels))
-                if (target in locked) Text(stringResource(R.string.settings_rule_pending), color = MaterialTheme.colorScheme.error)
-            }
-            TextButton(onClick = { viewModel.unmark(target) }, enabled = target !in locked) { Text(stringResource(R.string.settings_remove_reason_prompt)) }
-        }
-    }
-    // Not until the targets are read: the picker starts from them, and picking replaces them.
-    OutlinedButton(onClick = { onPickTargets(loaded.toSet()) }, enabled = targets != null) {
-        Text(stringResource(R.string.settings_pick_reason_targets))
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = viewModel.minLengthText,
-            onValueChange = viewModel::onMinLengthTextChange,
-            label = { Text(stringResource(R.string.settings_min_reason_length)) },
-            isError = viewModel.minLengthRejected,
-            supportingText = {
-                if (viewModel.minLengthRejected) {
-                    Text(
-                        stringResource(
-                            R.string.settings_min_reason_length_error,
-                            MIN_REASON_LENGTH_RANGE.first,
-                            MIN_REASON_LENGTH_RANGE.last,
-                        ),
-                    )
-                }
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            enabled = !minLengthLocked,
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-        )
-        OutlinedButton(onClick = viewModel::saveMinLength, enabled = !minLengthLocked) { Text(stringResource(R.string.settings_save_min_reason_length)) }
     }
 }
 

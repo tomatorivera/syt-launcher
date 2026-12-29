@@ -94,8 +94,8 @@ class WallpaperTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
     /** Opens the photo picker from Settings and answers it with [image], or cancels it. */
-    private fun ActivityScenario<SettingsActivity>.pick(image: Uri?) {
-        compose.onNodeWithText("Elegir imagen").performScrollTo().performClick()
+    private fun ActivityScenario<WallpaperActivity>.pick(image: Uri?) {
+        compose.onNodeWithText("Elegir").performScrollTo().performClick()
         compose.waitForIdle()
         onActivity { activity ->
             val shadow = shadowOf(activity)
@@ -136,9 +136,9 @@ class WallpaperTest {
 
     @Test
     fun theVeilChosenInSettingsIsKeptAndDarkensTheLauncher() {
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        ActivityScenario.launch(WallpaperActivity::class.java).use {
             setSliderTo(20f)
-            compose.onNodeWithText("Velo oscuro: 20 %").assertExists()
+            compose.onNodeWithText("20 %").assertExists()
         }
 
         assertEquals(20, storedAgain().veil)
@@ -156,7 +156,7 @@ class WallpaperTest {
     @Test
     fun choosingAnImageKeepsAReducedCopyThatTheLauncherShows() {
         val (width, height) = screen()
-        ActivityScenario.launch(SettingsActivity::class.java).use { settings ->
+        ActivityScenario.launch(WallpaperActivity::class.java).use { settings ->
             settings.pick(picture(width * 4, height * 4))
             waitFor("Imagen propia.")
         }
@@ -198,10 +198,10 @@ class WallpaperTest {
 
     @Test
     fun theVeilFollowsTheDragAndIsSavedOnRelease() {
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        ActivityScenario.launch(WallpaperActivity::class.java).use {
             val slider = compose.onNodeWithContentDescription("Velo oscuro").performScrollTo()
             slider.performTouchInput {
-                down(centerLeft)
+                down(center)
                 // Past the end: the first pixels of a drag don't move the slider.
                 moveTo(centerRight + Offset(width.toFloat(), 0f))
             }
@@ -239,8 +239,8 @@ class WallpaperTest {
     @Test
     fun goingBackToTheSystemWallpaperDeletesTheCopy() {
         runBlocking { app.wallpaperStore.choose(picture(40, 80), Size(320, 480)) }
-        ActivityScenario.launch(SettingsActivity::class.java).use {
-            compose.onNodeWithText("Usar el fondo del sistema").performScrollTo().performClick()
+        ActivityScenario.launch(WallpaperActivity::class.java).use {
+            compose.onNodeWithText("Del sistema").performScrollTo().performClick()
             waitFor("Fondo del sistema.")
         }
 
@@ -250,7 +250,7 @@ class WallpaperTest {
 
     @Test
     fun cancellingThePickerChangesNothing() {
-        ActivityScenario.launch(SettingsActivity::class.java).use { settings ->
+        ActivityScenario.launch(WallpaperActivity::class.java).use { settings ->
             settings.pick(null)
 
             compose.onNodeWithText("Fondo del sistema.").assertExists()
@@ -263,7 +263,7 @@ class WallpaperTest {
         val broken = File(app.cacheDir, "broken.jpg").apply { writeText("not an image") }
         runBlocking { app.wallpaperStore.choose(picture(40, 80), Size(320, 480)) }
         val before = copy.readBytes()
-        ActivityScenario.launch(SettingsActivity::class.java).use { settings ->
+        ActivityScenario.launch(WallpaperActivity::class.java).use { settings ->
             settings.pick(Uri.fromFile(broken))
             waitFor("No se pudo usar esa imagen. Queda el fondo anterior.")
             compose.onNodeWithText("Imagen propia.").assertExists()

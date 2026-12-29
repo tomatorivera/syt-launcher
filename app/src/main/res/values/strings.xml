@@ -83,7 +83,6 @@
     <string name="settings_extend_manual_block">Extender</string>
     <string name="settings_reason_prompts">Pedido de razón</string>
     <string name="settings_reason_prompts_empty">Ninguna app ni sitio pide una razón.</string>
-    <string name="settings_remove_reason_prompt">Quitar</string>
     <string name="settings_pick_reason_targets">Elegir apps y sitios que piden razón</string>
     <string name="settings_min_reason_length">Mínimo de caracteres</string>
     <string name="settings_min_reason_length_error">Tiene que ser un número entre %1$d y %2$d.</string>
@@ -166,9 +165,6 @@
     <string name="settings_open_failed">No se pudo abrir esa pantalla de Android.</string>
     <string name="launcher_open_settings">Abrir configuración</string>
     <string name="settings_home_screen">Pantalla de inicio</string>
-    <string name="settings_home_screen_is_us">%1$s es la pantalla de inicio.</string>
-    <string name="settings_home_screen_is_not_us">%1$s no es la pantalla de inicio.</string>
-    <string name="settings_home_screen_choose">Elegir pantalla de inicio</string>
     <string name="launcher_usage_time">%1$d h %2$d min de uso hoy</string>
     <plurals name="launcher_unlocks">
         <item quantity="one">%1$d desbloqueo</item>
@@ -180,18 +176,17 @@
     <string name="launcher_app_info">Información de la app</string>
     <string name="settings_favorites">Favoritas</string>
     <string name="settings_favorites_empty">No hay favoritas. Se agregan con una pulsación larga sobre una app en el launcher.</string>
-    <string name="settings_favorite_up">Subir</string>
-    <string name="settings_favorite_down">Bajar</string>
     <string name="settings_favorite_up_of">Subir %1$s</string>
     <string name="settings_favorite_down_of">Bajar %1$s</string>
     <string name="launcher_app_blocked">Bloqueada</string>
-    <string name="settings_wallpaper">Fondo de pantalla</string>
+    <string name="settings_wallpaper">Fondo</string>
     <string name="settings_wallpaper_system">Fondo del sistema.</string>
     <string name="settings_wallpaper_own">Imagen propia.</string>
-    <string name="settings_wallpaper_choose">Elegir imagen</string>
-    <string name="settings_wallpaper_use_system">Usar el fondo del sistema</string>
+    <string name="settings_wallpaper_choose">Elegir</string>
+    <string name="settings_wallpaper_use_system">Del sistema</string>
     <string name="settings_wallpaper_failed">No se pudo usar esa imagen. Queda el fondo anterior.</string>
-    <string name="settings_wallpaper_veil">Velo oscuro: %1$d %%</string>
+    <string name="settings_wallpaper_veil">Oscurecer</string>
+    <string name="settings_wallpaper_veil_percent">%1$d %%</string>
     <string name="settings_wallpaper_veil_description">Velo oscuro</string>
     <string name="settings_notifications">Notificaciones</string>
     <string name="settings_notifications_all_normal">Todas las apps están en Normal.</string>
@@ -322,4 +317,11 @@
         <item quantity="other">Lo podés cancelar solo en los primeros %1$d minutos.</item>
     </plurals>
     <string name="settings_manual_blocks_count">%1$d en curso</string>
+    <string name="settings_remove_reason_prompt_of">Quitar %1$s</string>
+    <string name="reason_min_down">Bajar el mínimo</string>
+    <string name="reason_min_up">Subir el mínimo</string>
+    <string name="settings_wallpaper_row_own">Imagen propia</string>
+    <string name="settings_wallpaper_row_system">Del sistema</string>
+    <string name="settings_home_screen_active">Activa</string>
+    <string name="settings_home_screen_inactive">No activa</string>
 </resources>

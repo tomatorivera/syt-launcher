@@ -24,7 +24,6 @@ class HomeScreenSettingsTest {
     val compose = createEmptyComposeRule()
 
     private val app = ApplicationProvider.getApplicationContext<SytApplication>()
-    private val appName get() = app.getString(R.string.app_name)
 
     private fun assertShown(text: String) {
         compose.onNodeWithText(text).performScrollTo()
@@ -34,10 +33,10 @@ class HomeScreenSettingsTest {
     @Test
     fun saysWhenItIsNotTheHomeScreenAndOpensTheSettingThatChoosesIt() {
         ActivityScenario.launch(SettingsActivity::class.java).use {
-            assertShown("$appName no es la pantalla de inicio.")
+            assertShown("No activa")
 
-            compose.onNodeWithText("Elegir pantalla de inicio").performScrollTo()
-            compose.onNodeWithText("Elegir pantalla de inicio").performClick()
+            compose.onNodeWithText("Pantalla de inicio").performScrollTo()
+            compose.onNodeWithText("Pantalla de inicio").performClick()
             compose.waitForIdle()
 
             assertEquals(Settings.ACTION_HOME_SETTINGS, shadowOf(app).nextStartedActivity?.action)
@@ -49,7 +48,7 @@ class HomeScreenSettingsTest {
         shadowOf(app.getSystemService(RoleManager::class.java)).addHeldRole(RoleManager.ROLE_HOME)
 
         ActivityScenario.launch(SettingsActivity::class.java).use {
-            assertShown("$appName es la pantalla de inicio.")
+            assertShown("Activa")
         }
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -30,7 +31,7 @@ private const val WAIT_MS = 10_000L
 @Config(application = TestSytApplication::class)
 class ReasonPromptSettingsTest {
     @get:Rule
-    val compose = createAndroidComposeRule<SettingsActivity>()
+    val compose = createAndroidComposeRule<ReasonPromptsActivity>()
 
     private val app get() = ApplicationProvider.getApplicationContext<SytApplication>()
 
@@ -42,7 +43,7 @@ class ReasonPromptSettingsTest {
 
     @Test
     fun marksAnAppAndASiteAndRemovesOne() {
-        compose.onNodeWithText("Elegir apps y sitios que piden razón").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription("Elegir apps y sitios que piden razón").performScrollTo().assertIsEnabled().performClick()
         val pickerIntent = shadowOf(compose.activity).nextStartedActivityForResult.intent
         assertEquals(AppPickerActivity::class.java.name, pickerIntent.component?.className)
 
@@ -61,11 +62,11 @@ class ReasonPromptSettingsTest {
 
         runBlocking { app.reasonRepository.unmark(Target.Domain("youtube.com")) }
         compose.waitUntil(WAIT_MS) { nodes("Sitio: youtube.com").isEmpty() }
-        compose.onNodeWithText("Quitar").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Quitar Instagram").performScrollTo().performClick()
 
         // Removing it waits: it keeps asking until then.
-        compose.waitUntil(WAIT_MS) { nodes("Dejar de pedir razón para Instagram").isNotEmpty() }
-        compose.onNodeWithText("Quitar").performScrollTo().assertIsNotEnabled()
+        compose.waitUntil(WAIT_MS) { nodes("Tiene un cambio pendiente").isNotEmpty() }
+        compose.onNodeWithContentDescription("Quitar Instagram").performScrollTo().assertIsNotEnabled()
         assertEquals(listOf<Target>(Target.App("com.instagram.android")), markedTargets())
 
         applyAfterTheWait()
@@ -107,7 +108,7 @@ class ReasonPromptSettingsTest {
         compose.onNodeWithText("Guardar mínimo").performScrollTo().performClick()
 
         // Lowering it waits.
-        compose.waitUntil(WAIT_MS) { nodes("Cambiar el mínimo de la razón a 20 caracteres").isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { nodes("Tiene un cambio pendiente").isNotEmpty() }
         compose.onNodeWithText("Guardar mínimo").performScrollTo().assertIsNotEnabled()
         assertEquals(50, minLength())
 
@@ -126,7 +127,7 @@ class ReasonPromptSettingsTest {
     fun theMinimumFieldShowsTheOneInForceWhileALowerOneWaits() {
         saveMinimum(current = "50", typed = "20")
 
-        compose.waitUntil(WAIT_MS) { nodes("Cambiar el mínimo de la razón a 20 caracteres").isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { nodes("Tiene un cambio pendiente").isNotEmpty() }
         compose.waitUntil(WAIT_MS) { nodes("50").isNotEmpty() && nodes("20").isEmpty() }
     }
 
