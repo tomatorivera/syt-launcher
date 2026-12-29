@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.rules.DayBlockedAttempts
 import tomatorivera.syt.launcher.rules.Reason
 import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.ui.rememberTimeFormatter
 
 /** The reasons written and the blocked attempts, week by week (RF-48, RF-49). */
 class HistoryActivity : ComponentActivity() {
@@ -70,7 +71,7 @@ class HistoryActivity : ComponentActivity() {
 }
 
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("d/M/yyyy")
-private val REASON_TIME_FORMAT = DateTimeFormatter.ofPattern("d/M HH:mm")
+private val REASON_DATE_FORMAT = DateTimeFormatter.ofPattern("d/M")
 
 /** The test tag of the attempts of the day at [index] of the week, Monday being 0. */
 fun historyDayTag(index: Int) = "history_day_$index"
@@ -87,6 +88,7 @@ private fun HistoryScreen(viewModel: HistoryViewModel) {
 private fun History(state: HistoryState, viewModel: HistoryViewModel) {
     val history = state.history
     val resources = LocalResources.current
+    val time = rememberTimeFormatter()
     val days = stringArrayResource(R.array.day_abbreviations)
     LazyColumn(
         modifier = Modifier.safeDrawingPadding().padding(horizontal = 24.dp),
@@ -135,7 +137,7 @@ private fun History(state: HistoryState, viewModel: HistoryViewModel) {
         }
         items(history.reasons) { reason ->
             val day = days[reason.at.dayOfWeek.ordinal]
-            ReasonEntry(reason, "$day ${reason.at.format(REASON_TIME_FORMAT)}", resources.targetText(reason.target, state.labels))
+            ReasonEntry(reason, "$day ${reason.at.format(REASON_DATE_FORMAT)} ${reason.at.format(time)}", resources.targetText(reason.target, state.labels))
         }
     }
 }

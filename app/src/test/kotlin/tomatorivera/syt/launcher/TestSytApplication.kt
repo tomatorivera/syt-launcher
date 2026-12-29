@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import android.provider.Settings
 import android.view.accessibility.AccessibilityNodeInfo
 import java.time.Duration
 import java.time.Instant
@@ -24,6 +25,8 @@ class TestSytApplication : SytApplication() {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         super.onCreate()
+        // The times the tests expect are written in 24 hours; the ones of the 12 hour format set it themselves.
+        Settings.System.putString(contentResolver, Settings.System.TIME_12_24, "24")
         // The tests open Settings to look at it; the ones of the wizard forget this first.
         permissionWizardStore.markOffered()
     }

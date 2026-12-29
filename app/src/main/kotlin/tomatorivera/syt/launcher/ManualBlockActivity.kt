@@ -32,9 +32,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import java.time.format.DateTimeFormatter
 import tomatorivera.syt.launcher.rules.ManualBlock
 import tomatorivera.syt.launcher.rules.ManualBlockError
+import tomatorivera.syt.launcher.ui.rememberTimeFormatter
 
 /** Starts a manual block, or extends the one whose id comes in [EXTRA_BLOCK_ID]. */
 class ManualBlockActivity : ComponentActivity() {
@@ -80,8 +80,6 @@ class ManualBlockActivity : ComponentActivity() {
     }
 }
 
-private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
-
 @Composable
 private fun ManualBlockScreen(viewModel: ManualBlockViewModel, onPickApps: () -> Unit, onCancel: () -> Unit) {
     var choosingTime by rememberSaveable { mutableStateOf(false) }
@@ -95,6 +93,7 @@ private fun ManualBlockScreen(viewModel: ManualBlockViewModel, onPickApps: () ->
 
             Text(stringResource(R.string.editor_apps), style = MaterialTheme.typography.titleMedium)
             val resources = LocalResources.current
+            val time = rememberTimeFormatter()
             viewModel.targets.map { resources.targetText(it, viewModel.labels) }.sorted().forEach { Text(it) }
             // The apps of a block in progress can't change, only how long it lasts.
             if (!viewModel.isExtension) {
@@ -102,8 +101,8 @@ private fun ManualBlockScreen(viewModel: ManualBlockViewModel, onPickApps: () ->
             }
 
             Text(stringResource(R.string.manual_block_end_time), style = MaterialTheme.typography.titleMedium)
-            OutlinedButton(onClick = { choosingTime = true }) { Text(viewModel.time.format(TIME_FORMAT)) }
-            Text(viewModel.preview().text(LocalResources.current))
+            OutlinedButton(onClick = { choosingTime = true }) { Text(viewModel.time.format(time)) }
+            Text(viewModel.preview().text(resources, time))
 
             viewModel.errors.forEach { error -> Text(errorText(error), color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -5,14 +5,12 @@ import java.time.DayOfWeek
 import java.time.format.DateTimeFormatter
 import tomatorivera.syt.launcher.rules.ScheduledSlot
 
-private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
-
 /** A readable line for a slot, for example "23:00–09:00, lun a vie". */
-fun ScheduledSlot.summary(resources: Resources): String =
+fun ScheduledSlot.summary(resources: Resources, time: DateTimeFormatter): String =
     resources.getString(
         R.string.slot_summary,
-        slot.start.format(TIME_FORMAT),
-        slot.end.format(TIME_FORMAT),
+        slot.start.format(time),
+        slot.end.format(time),
         daysSummary(days, resources),
     )
 
