@@ -13,9 +13,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.rules.ConversationMessage
 import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.conversationText
 import tomatorivera.syt.launcher.rules.expiryCutoff
+import tomatorivera.syt.launcher.rules.mergeConversation
 
 /**
  * Stores where the notifications of each app go, an app without a row being [NotificationLevel.Normal], and the
@@ -50,24 +53,31 @@ class NotificationRepository(
     /** The filtered notifications stored after [cutoff], the newest posted first. */
     fun filtered(cutoff: Instant): Flow<List<FilteredNotificationEntity>> = dao.observeFiltered(cutoff.toEpochMilli())
 
-    /** Stores [notification], replacing the one with the same key, and deletes the expired ones. */
+    /** Stores [notification] as it is, replacing the one with the same key, and deletes the expired ones. */
     suspend fun saveFiltered(notification: FilteredNotificationEntity, link: PendingIntent? = null) {
-        changing.withLock {
-            dao.saveFiltered(notification)
-            if (link == null) links.remove(notification.key) else links[notification.key] = link
-            // It is stored by now: failing to delete the others must not say otherwise.
-            try {
-                deleteExpired()
-            } catch (e: SQLiteException) {
-                DiagnosticLog.current.error(LogComponent.Database, "Could not delete the expired notifications", e)
-            }
-        }
+        changing.withLock { replace(notification, link) }
     }
 
-    suspend fun discard(key: String) {
-        changing.withLock {
-            dao.deleteFiltered(key)
-            links.remove(key)
+    /**
+     * Stores a notification just taken off the panel, which brings [incoming] messages. As [saveFiltered], except that
+     * the messages of the stored conversation with its key are kept. Throws JSONException if those can't be read.
+     */
+    suspend fun savePosted(
+        notification: FilteredNotificationEntity,
+        incoming: List<ConversationMessage>,
+        link: PendingIntent? = null,
+    ) {
+        changing.withLock { replace(withConversation(notification, incoming), link) }
+    }
+
+    private suspend fun replace(notification: FilteredNotificationEntity, link: PendingIntent?) {
+        dao.saveFiltered(notification)
+        if (link == null) links.remove(notification.key) else links[notification.key] = link
+        // It is stored by now: failing to delete the others must not say otherwise.
+        try {
+            deleteExpired()
+        } catch (e: SQLiteException) {
+            DiagnosticLog.current.error(LogComponent.Database, "Could not delete the expired notifications", e)
         }
     }
 
@@ -84,10 +94,31 @@ class NotificationRepository(
         changing.withLock { deleteExpired() }
     }
 
-    private suspend fun deleteExpired() {
+    private suspend fun withConversation(
+        notification: FilteredNotificationEntity,
+        incoming: List<ConversationMessage>,
+    ): FilteredNotificationEntity {
+        // An expired one that is still there is no longer part of the conversation.
+        val cutoff = cutoff()
+        val previous = dao.filtered(notification.key)?.takeIf { it.storedAt > cutoff }
+        val messages = mergeConversation(
+            stored = decodeConversation(previous?.messages.orEmpty()),
+            incoming = incoming,
+            plainText = notification.text,
+            postedAt = Instant.ofEpochMilli(notification.postedAt),
+        )
+        if (messages.isEmpty()) return notification
+        return notification.copy(text = conversationText(messages), messages = encodeConversation(messages))
+    }
+
+    private suspend fun cutoff(): Long {
         // The first read of the retention goes to disk.
         val days = withContext(Dispatchers.IO) { retentionDays() }
-        dao.deleteFilteredUpTo(expiryCutoff(clock.instant(), days).toEpochMilli())
+        return expiryCutoff(clock.instant(), days).toEpochMilli()
+    }
+
+    private suspend fun deleteExpired() {
+        dao.deleteFilteredUpTo(cutoff())
         forgetLinksOfDeleted()
     }
 

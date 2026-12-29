@@ -48,6 +48,8 @@ class FilteredItem(
     val title: String,
     val text: String,
     val time: String,
+    // Whether [text] is the messages of a chat.
+    val isConversation: Boolean,
     // Tells this version apart from a later one with the same key.
     val storedAt: Long,
     // The app it came from, if it can still be opened.
@@ -88,9 +90,9 @@ class FilteredNotificationsViewModel(
     /** What opens the content of the notification [key], if it is still known. */
     fun linkOf(key: String): PendingIntent? = repository.linkOf(key)
 
-    fun discard(key: String) {
-        viewModelScope.launch { repository.discard(key) }
-    }
+    /** Discards [item] as it is shown: not if it has been stored again since. */
+    fun discard(item: FilteredItem): Job =
+        viewModelScope.launch { repository.discardAll(listOf(item.key to item.storedAt)) }
 
     fun discardAll(shown: List<Pair<String, Long>>) {
         viewModelScope.launch { repository.discardAll(shown) }
@@ -98,7 +100,7 @@ class FilteredNotificationsViewModel(
 
     /** After opening [item]: it leaves the list only if the user got to see it. */
     fun opened(item: FilteredItem): Job = viewModelScope.launch {
-        if (isFree(Target.App(item.packageName))) repository.discard(item.key)
+        if (isFree(Target.App(item.packageName))) repository.discardAll(listOf(item.key to item.storedAt))
     }
 
     private fun toItems(
@@ -122,6 +124,7 @@ class FilteredNotificationsViewModel(
                 title = notification.title,
                 text = notification.text,
                 time = (if (posted.toLocalDate() == today) time else dateAndTime).format(posted),
+                isConversation = notification.messages.isNotEmpty(),
                 storedAt = notification.storedAt,
                 app = app,
             )

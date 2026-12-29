@@ -216,6 +216,7 @@
     <string name="filtered_discard_all">Descartar todas</string>
     <string name="filtered_discard_all_question">¿Descartar todas las notificaciones filtradas?</string>
     <string name="filtered_cancel">Cancelar</string>
+    <string name="filtered_message_without_text">(mensaje sin texto)</string>
     <string name="notification_level_normal">Normal</string>
     <string name="notification_level_filtered">Filtrada</string>
     <string name="notification_level_ignored">Ignorada</string>

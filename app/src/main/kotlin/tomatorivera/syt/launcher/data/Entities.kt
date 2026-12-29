@@ -157,8 +157,9 @@ data class ReasonSettingsEntity(@PrimaryKey val id: Int, val minLength: Int) {
 data class NotificationLevelEntity(@PrimaryKey val packageName: String, val level: String)
 
 /**
- * A notification taken off the panel to be read later, one per notification [key]: an update replaces it. [postedAt]
- * is in epoch milliseconds. [title] and [text] are private: they stay in the database, so this class never prints them.
+ * A notification taken off the panel to be read later, one per notification [key]: an update replaces it, except that
+ * one of a chat keeps its earlier messages. [postedAt] is in epoch milliseconds. [title], [text] and [messages] are
+ * private: they stay in the database, so this class never prints them.
  */
 @Entity(tableName = "filtered_notifications")
 data class FilteredNotificationEntity(
@@ -169,6 +170,8 @@ data class FilteredNotificationEntity(
     val postedAt: Long,
     // When syt stored it, which its retention counts from. The default only serves the migration that adds it.
     @ColumnInfo(defaultValue = "0") val storedAt: Long,
+    // The messages [text] shows, encoded; empty for one without messages.
+    @ColumnInfo(defaultValue = "") val messages: String = "",
 ) {
     override fun toString(): String = "FilteredNotificationEntity($packageName)"
 }

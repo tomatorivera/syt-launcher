@@ -2,6 +2,7 @@ package tomatorivera.syt.launcher
 
 import android.app.Notification
 import android.app.PendingIntent
+import android.app.Person
 import android.content.Intent
 import android.app.NotificationManager
 import android.content.ComponentName
@@ -377,6 +378,98 @@ class NotificationServiceTest {
         await("the update was not stored") { stored().map { it.text } == listOf("two") && panel().isEmpty() }
     }
 
+    private class Sent(val sender: String?, val text: String, val minute: Long)
+
+    /** A chat notification as messaging apps post it, with plain text that only says the last of its messages. */
+    private fun chat(vararg messages: Sent, isGroup: Boolean = false): Posted {
+        val style = Notification.MessagingStyle(Person.Builder().setName("Me").build()).setGroupConversation(isGroup)
+        messages.forEach { sent ->
+            val sender = sent.sender?.let { Person.Builder().setName(it).build() }
+            style.addMessage(sent.text, app.clock.instant().toEpochMilli() + sent.minute * 60_000, sender)
+        }
+        val built = Notification.Builder(app, "channel").setStyle(style).setContentTitle("Ana")
+            .setContentText(messages.last().text)
+            .setWhen(app.clock.instant().toEpochMilli())
+            .build()
+        return Posted(CHAT, 1, built)
+    }
+
+    /** Posts [posted] and waits until it is stored and off the panel. */
+    private fun postAndAwait(posted: Posted, text: String) {
+        post(posted)
+        await("\"$text\" was not stored, but ${stored().map { it.text }}") {
+            panel().isEmpty() && stored().map { it.text } == listOf(text)
+        }
+    }
+
+    @Test
+    fun anUpdateWithOnlyTheNewMessageAddsIt() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        postAndAwait(chat(Sent("Ana", "one", 0)), "one")
+        postAndAwait(chat(Sent("Ana", "two", 1)), "one\ntwo")
+        postAndAwait(chat(Sent("Ana", "three", 2)), "one\ntwo\nthree")
+    }
+
+    @Test
+    fun anUpdateThatResendsTheConversationDoesNotDuplicateIt() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        postAndAwait(chat(Sent("Ana", "ok", 0)), "ok")
+        postAndAwait(chat(Sent("Ana", "ok", 0), Sent("Ana", "ok", 1)), "ok\nok")
+        postAndAwait(chat(Sent("Ana", "ok", 0), Sent("Ana", "ok", 1), Sent("Ana", "bye", 2)), "ok\nok\nbye")
+    }
+
+    @Test
+    fun aGroupChatSaysWhoWroteEachMessage() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        postAndAwait(chat(Sent("Ana", "hi", 0), isGroup = true), "Ana: hi")
+        postAndAwait(chat(Sent("Leo", "hey", 1), Sent(null, "yo", 2), isGroup = true), "Ana: hi\nLeo: hey\nMe: yo")
+    }
+
+    @Test
+    fun aMessageWithoutTextSaysSo() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        postAndAwait(chat(Sent("Ana", "", 0)), "(mensaje sin texto)")
+    }
+
+    @Test
+    fun anExpiredConversationIsNotBroughtBack() {
+        setLevel(CHAT, Filtered)
+        connect()
+        postAndAwait(chat(Sent("Ana", "old", 0)), "old")
+        app.clock.set(app.clock.instant().plus(Duration.ofDays(7)))
+
+        postAndAwait(chat(Sent("Ana", "new", 1)), "new")
+    }
+
+    @Test
+    fun whoWroteAndWhatIsNeverLogged() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        postAndAwait(chat(Sent("Secret sender", SECRET_TEXT, 0), isGroup = true), "Secret sender: $SECRET_TEXT")
+        await("it was not logged") { "stored and removed" in DiagnosticLog.current.readAll() }
+
+        val log = DiagnosticLog.current.readAll()
+        assertFalse("Secret" in log)
+    }
+
+    @Test
+    fun anUpdateWithoutMessagesDoesNotReplaceAConversation() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        postAndAwait(chat(Sent("Ana", "one", 0)), "one")
+        postAndAwait(notification(CHAT, 1, text = "missed call"), "one\nmissed call")
+    }
+
     @Test
     fun whatWasAlreadyThereIsProcessedWhenItConnectsAndWhenALevelChanges() {
         setLevel(CHAT, Filtered)
@@ -425,13 +518,13 @@ class NotificationServiceTest {
     }
 
     @Test
-    fun aStyleWithOnlyMessagesGivesTheLastOne() {
+    fun aStyleWithOnlyMessagesGivesThemAll() {
         val person = android.app.Person.Builder().setName("Ana").build()
         val style = Notification.MessagingStyle(person).addMessage("first", 1, person).addMessage("last", 2, person)
         val built = Notification.Builder(app, "channel").setStyle(style).build()
         built.extras.remove(Notification.EXTRA_TEXT)
 
-        assertEquals("last", built.bodyText())
+        assertEquals(listOf("first", "last"), built.conversationMessages("").map { it.text })
     }
 
     private fun settingsShowsTheNotice(): Boolean {

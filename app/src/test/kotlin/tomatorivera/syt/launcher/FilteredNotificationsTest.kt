@@ -1,5 +1,9 @@
 package tomatorivera.syt.launcher
 
+import org.junit.Assert.assertFalse
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import android.content.Intent
 import android.os.Looper
 import android.provider.Settings
@@ -38,7 +42,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import tomatorivera.syt.launcher.data.FilteredNotificationEntity
+import tomatorivera.syt.launcher.rules.ConversationMessage
 import tomatorivera.syt.launcher.data.NotificationRepository
 import tomatorivera.syt.launcher.data.SytDatabase
 
@@ -262,6 +268,44 @@ class FilteredNotificationsTest {
 
         assertEquals(false, readOnMain)
         database.close()
+    }
+
+    @Test
+    // Only the native graphics lay text out in lines.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun everyMessageOfAChatIsShown() {
+        val now = app.clock.instant()
+        val messages = (1L..20L).map { ConversationMessage(null, "message $it", now.plusSeconds(it)) }
+        runBlocking {
+            val notification = FilteredNotificationEntity("a", INSTAGRAM, "Ana", "", now.toEpochMilli(), now.toEpochMilli())
+            app.notificationRepository.savePosted(notification, messages)
+        }
+
+        openList()
+
+        waitForText("Ana")
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("message 1\n", substring = true, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(20, layouts.single().lineCount)
+        assertFalse(layouts.single().isLineEllipsized(19))
+    }
+
+    @Test
+    fun discardingOneDoesNotDeleteWhatArrivedSinceItWasShown() {
+        save("a", INSTAGRAM, "Title", "one")
+        val shown = app.clock.instant().toEpochMilli()
+        app.clock.set(app.clock.instant().plusSeconds(1))
+        save("a", INSTAGRAM, "Title", "two")
+
+        val item = FilteredItem("a", INSTAGRAM, "Instagram", "Title", "one", "10:00", false, shown, app = null)
+        val discarding = app.filteredNotificationsViewModel().discard(item)
+        awaitUntil("the discard") {
+            shadowOf(Looper.getMainLooper()).idle()
+            discarding.isCompleted
+        }
+
+        assertEquals(listOf("Title"), stored())
     }
 
     @Test

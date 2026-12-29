@@ -26,11 +26,11 @@ interface NotificationDao {
     @Query("SELECT * FROM filtered_notifications WHERE storedAt > :cutoff ORDER BY postedAt DESC, `key`")
     fun observeFiltered(cutoff: Long): Flow<List<FilteredNotificationEntity>>
 
+    @Query("SELECT * FROM filtered_notifications WHERE `key` = :key")
+    suspend fun filtered(key: String): FilteredNotificationEntity?
+
     @Query("SELECT `key` FROM filtered_notifications")
     suspend fun filteredKeys(): List<String>
-
-    @Query("DELETE FROM filtered_notifications WHERE `key` = :key")
-    suspend fun deleteFiltered(key: String)
 
     /** Deletes [key] unless it has been stored again since [storedAt]. */
     @Query("DELETE FROM filtered_notifications WHERE `key` = :key AND storedAt = :storedAt")

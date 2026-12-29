@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONException
 import tomatorivera.syt.launcher.data.FilteredNotificationEntity
 import tomatorivera.syt.launcher.data.storedName
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
@@ -172,7 +173,7 @@ class NotificationService : NotificationListenerService() {
 
     private suspend fun store(posted: StatusBarNotification, what: String): Boolean =
         try {
-            sytApplication.notificationRepository.saveFiltered(
+            sytApplication.notificationRepository.savePosted(
                 FilteredNotificationEntity(
                     key = posted.key,
                     packageName = posted.packageName,
@@ -182,6 +183,7 @@ class NotificationService : NotificationListenerService() {
                     storedAt = sytApplication.clock.instant().toEpochMilli(),
                 ),
                 link = posted.notification.contentIntent,
+                incoming = posted.notification.conversationMessages(getString(R.string.filtered_message_without_text)),
             )
             true
         } catch (e: SQLiteException) {
@@ -191,10 +193,12 @@ class NotificationService : NotificationListenerService() {
             logUnreadable(what, e)
         } catch (e: ClassCastException) {
             logUnreadable(what, e)
+        } catch (e: JSONException) {
+            logUnreadable(what, e)
         }
 
     // Without the exception itself: its message can quote the content (RF-64).
-    private fun logUnreadable(what: String, e: RuntimeException): Boolean {
+    private fun logUnreadable(what: String, e: Exception): Boolean {
         log.error(LogComponent.Notifications, "$what: could not be read (${e.javaClass.simpleName})")
         return false
     }
