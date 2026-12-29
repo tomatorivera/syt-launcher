@@ -54,7 +54,8 @@ class ReasonPromptSettingsTest {
                 .putExtra(AppPickerActivity.EXTRA_DOMAINS, arrayOf("youtube.com")),
         )
 
-        compose.waitUntil(WAIT_MS) { nodes("Instagram").isNotEmpty() }
+        // Each target is its own change, so they appear one at a time.
+        compose.waitUntil(WAIT_MS) { nodes("Instagram").isNotEmpty() && nodes("Sitio: youtube.com").isNotEmpty() }
         compose.onNodeWithText("Sitio: youtube.com").performScrollTo().assertIsDisplayed()
         assertEquals(listOf(Target.App("com.instagram.android"), Target.Domain("youtube.com")), markedTargets())
 

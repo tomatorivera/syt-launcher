@@ -18,17 +18,23 @@ import tomatorivera.syt.launcher.data.InstalledApps
 import tomatorivera.syt.launcher.data.RuleRepository
 import tomatorivera.syt.launcher.rules.PendingChange
 import tomatorivera.syt.launcher.rules.Rule
+import tomatorivera.syt.launcher.rules.UndoWindow
 
-/** The "Cambios pendientes" section of Settings. */
+/** The changes of Settings that are not over yet: the pending ones and those that can be undone. */
 class ChangesViewModel(
     private val changes: ConfigChanges,
     ruleRepository: RuleRepository,
     installedApps: InstalledApps,
     private val clock: Clock,
+    private val announce: (List<ChangeResult>) -> Unit,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     val pending: StateFlow<List<PendingChange>> =
         changes.pending.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    /** The changes that may still be undone; whether each still can is up to the current time. */
+    val undoWindows: StateFlow<List<UndoWindow>> =
+        changes.undoWindows.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     /** The stored rules, to name the ones the changes are about. */
     val rules: StateFlow<List<Rule>> =
@@ -49,6 +55,10 @@ class ChangesViewModel(
 
     fun cancel(change: PendingChange) {
         viewModelScope.launch { changes.cancel(change.id) }
+    }
+
+    fun undo(window: UndoWindow) {
+        viewModelScope.launch { announce(listOf(changes.undo(window.id))) }
     }
 
     private companion object {

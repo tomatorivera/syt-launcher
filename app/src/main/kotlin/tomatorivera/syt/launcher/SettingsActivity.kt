@@ -59,6 +59,7 @@ import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
+import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
 import tomatorivera.syt.launcher.rules.ManualBlock
 import tomatorivera.syt.launcher.rules.Rule
@@ -75,6 +76,7 @@ class SettingsActivity : ComponentActivity() {
                     restrictionsFlow = sytApplication.restrictions,
                     alarms = sytApplication.alarmScheduler,
                     pendingChanges = sytApplication.configChanges.pending,
+                    undoWindows = sytApplication.configChanges.undoWindows,
                     essentialApps = sytApplication.essentialApps,
                     isControlServiceEnabled = { isControlServiceEnabled(this@SettingsActivity) },
                     isIgnoringBatteryOptimizations = { isIgnoringBatteryOptimizations(this@SettingsActivity) },
@@ -97,12 +99,16 @@ class SettingsActivity : ComponentActivity() {
 
     private val changesViewModel: ChangesViewModel by viewModels {
         viewModelFactory {
-            initializer { ChangesViewModel(
-                    sytApplication.configChanges,
-                    sytApplication.ruleRepository,
-                    sytApplication.installedApps,
-                    sytApplication.clock,
-                ) }
+            initializer {
+                val app = sytApplication
+                ChangesViewModel(
+                    app.configChanges,
+                    app.ruleRepository,
+                    app.installedApps,
+                    app.clock,
+                    announce = { app.announceChanges(it, app.clock.zone) },
+                )
+            }
         }
     }
 
@@ -295,8 +301,9 @@ private fun SettingsScreen(
             HomeScreenSection(viewModel.homeScreen, onChooseHomeScreen)
             FavoritesSection(favoritesViewModel)
             PendingChangesSection(changesViewModel)
+            UndoSection(changesViewModel)
             RulesSection(rulesViewModel, onEditRule)
-            ManualBlocksSection(manualBlocksViewModel, onEditManualBlock)
+            ManualBlocksSection(manualBlocksViewModel, changesViewModel, onEditManualBlock)
             ReasonPromptsSection(reasonPromptsViewModel, onPickReasonTargets)
             Text(
                 text = stringResource(R.string.settings_diagnostics),
@@ -427,10 +434,15 @@ private fun RulesSection(viewModel: RulesViewModel, onEditRule: (Long) -> Unit) 
     }
 }
 
-/** The manual blocks in progress, each with its end and a way to extend it (never to cancel it), and the way to start one. */
+/**
+ * The manual blocks in progress, each with its end and a way to extend it, and the way to start one. A block can only
+ * be cancelled inside the undo window of its creation.
+ */
 @Composable
-private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, onEdit: (Long) -> Unit) {
+private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, changes: ChangesViewModel, onEdit: (Long) -> Unit) {
     val blocks by viewModel.manualBlocks.collectAsState()
+    val windows by changes.undoWindows.collectAsState()
+    val now = countdownNow(changes::now, ticking = windows.isNotEmpty())
     val resources = LocalResources.current
     Text(
         text = stringResource(R.string.settings_manual_blocks),
@@ -444,6 +456,9 @@ private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, onEdit: (Long)
             Column(modifier = Modifier.weight(1f)) {
                 Text(block.targets.map { resources.targetText(it, viewModel.labels) }.sorted().joinToString())
                 Text(untilText(block.end, viewModel.isToday(block.end), resources), style = MaterialTheme.typography.bodySmall)
+            }
+            windows.firstOrNull { it.isOpenAt(now) && it.revert == DeleteManualBlock(block.id) }?.let { window ->
+                TextButton(onClick = { changes.undo(window) }) { Text(stringResource(R.string.settings_cancel_manual_block)) }
             }
             TextButton(onClick = { onEdit(block.id) }) { Text(stringResource(R.string.settings_extend_manual_block)) }
         }

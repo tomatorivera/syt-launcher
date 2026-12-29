@@ -30,6 +30,10 @@ import org.robolectric.shadows.ShadowToast
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.Access
 import tomatorivera.syt.launcher.rules.BlockDuringRule
+import tomatorivera.syt.launcher.rules.ManualBlock
+import tomatorivera.syt.launcher.rules.ExtendManualBlock
+import tomatorivera.syt.launcher.rules.CreateManualBlock
+import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.DeleteRule
 import tomatorivera.syt.launcher.rules.Rule as DomainRule
 import tomatorivera.syt.launcher.rules.SaveRule
@@ -194,6 +198,222 @@ class ConfigChangesTest {
         awaitUntil("the pending change to be applied") { rules().isEmpty() }
         awaitUntil("the alarm to be settled") {
             DiagnosticLog.current.readAll().contains("because the phone restarted")
+        }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestSytApplication::class)
+class UndoWindowTest {
+    private fun windows() = runBlocking { app.configChanges.undoWindows.first() }
+
+    private fun undo() = runBlocking { app.configChanges.undo(windows().single().id) }
+
+    private fun blocks() = runBlocking { app.manualBlockRepository.manualBlocks.first() }
+
+    private val expiry = Instant.parse("2026-12-15T10:10:00Z")
+
+    private fun createRule(): Long {
+        assertEquals(ChangeResult.Undoable(expiry), submit(SaveRule(allDay())))
+        return rules().single().id
+    }
+
+    @Test
+    fun aTighteningChangeIsUndoneAtOnce() {
+        createRule()
+
+        assertEquals(ChangeResult.Applied, undo())
+
+        assertEquals(emptyList<DomainRule>(), rules())
+        assertEquals(0, windows().size)
+        assertEquals(true, DiagnosticLog.current.readAll().contains("Undone: saving a new rule"))
+    }
+
+    @Test
+    fun pastTheWindowItCannotBeUndone() {
+        createRule()
+        app.clock.set(expiry)
+
+        assertEquals(ChangeResult.Expired, undo())
+        assertEquals(1, rules().size)
+    }
+
+    @Test
+    fun onlyTheLastTighteningOfARuleIsUndone() {
+        createRule()
+        val wider = (rules().single() as BlockDuringRule).copy(targets = setOf(INSTAGRAM, Target.App("com.twitter.android")))
+        submit(SaveRule(wider))
+        val widest = wider.copy(targets = wider.targets + Target.Domain("youtube.com"))
+        submit(SaveRule(widest))
+
+        undo()
+
+        assertEquals(wider, rules().single())
+        assertEquals(0, windows().size)
+    }
+
+    @Test
+    fun aRuleWithAPendingChangeCannotBeUndoneUntilItIsCancelled() {
+        val id = createRule()
+        submit(DeleteRule(id))
+
+        assertEquals(ChangeResult.Locked, undo())
+        runBlocking { app.configChanges.cancel(pending().single().id) }
+        assertEquals(ChangeResult.Applied, undo())
+    }
+
+    @Test
+    fun anAppliedPendingChangeTakesTheUndoOfItsRuleAway() {
+        val id = createRule()
+        submit(DeleteRule(id))
+        passTheWait()
+
+        runBlocking { app.configChanges.applyDue() }
+
+        assertEquals(0, windows().size)
+        assertEquals(emptyList<DomainRule>(), rules())
+    }
+
+    @Test
+    fun aDeletionThatTightenedIsUndoneWithTheSameRule() {
+        val lunch = AllowOnlyRule(
+            DomainRule.NEW_ID, "Lunch", true, setOf(INSTAGRAM),
+            listOf(ScheduledSlot.everyDay(TimeSlot(LocalTime.of(13, 0), LocalTime.of(14, 0)))),
+        )
+        val ids = runBlocking {
+            listOf(app.ruleRepository.save(lunch), app.ruleRepository.save(lunch.copy(name = "Night")))
+        }
+        val before = rules()
+        // Both give the same free hour, so deleting one changes nothing: there is nothing to undo.
+        assertEquals(ChangeResult.Applied, submit(DeleteRule(ids[1])))
+        assertEquals(0, windows().size)
+
+        val dinner = lunch.copy(name = "Dinner", slots = listOf(ScheduledSlot.everyDay(TimeSlot(LocalTime.of(20, 0), LocalTime.of(21, 0)))))
+        val dinnerId = runBlocking { app.ruleRepository.save(dinner) }
+        assertEquals(ChangeResult.Undoable(expiry), submit(DeleteRule(dinnerId)))
+        undo()
+
+        assertEquals(listOf(before[0], dinner.copy(id = dinnerId)), rules())
+    }
+
+    @Test
+    fun aManualBlockIsCancelledAndAnExtensionUndoneOnlyInsideTheirWindows() {
+        val start = LocalDateTime.of(2026, 12, 15, 10, 0)
+        submit(CreateManualBlock(setOf(INSTAGRAM), start, start.plusHours(1)))
+        val id = blocks().single().id
+        undo()
+        assertEquals(emptyList<ManualBlock>(), blocks())
+
+        submit(CreateManualBlock(setOf(INSTAGRAM), start, start.plusHours(1)))
+        val second = blocks().single().id
+        assertEquals(false, id == second)
+        submit(ExtendManualBlock(second, start.plusHours(3)))
+        undo()
+        assertEquals(start.plusHours(1), blocks().single().end)
+
+        submit(ExtendManualBlock(second, start.plusHours(3)))
+        app.clock.set(expiry)
+        assertEquals(ChangeResult.Expired, undo())
+        assertEquals(start.plusHours(3), blocks().single().end)
+    }
+
+    @Test
+    fun freeTimeAddedWhileARuleCanBeUndoneWaits() {
+        runBlocking {
+            app.ruleRepository.save(
+                AllowOnlyRule(
+                    DomainRule.NEW_ID, "Lunch", true, setOf(INSTAGRAM),
+                    listOf(ScheduledSlot.everyDay(TimeSlot(LocalTime.of(13, 0), LocalTime.of(14, 0)))),
+                ),
+            )
+        }
+        val allWeek = listOf(
+            ScheduledSlot.everyDay(TimeSlot(LocalTime.of(0, 0), LocalTime.of(23, 0))),
+            ScheduledSlot.everyDay(TimeSlot(LocalTime.of(23, 0), LocalTime.of(0, 0))),
+        )
+        submit(SaveRule(allDay("Block").copy(slots = allWeek)))
+
+        val night = AllowOnlyRule(
+            DomainRule.NEW_ID, "Night", true, setOf(INSTAGRAM),
+            listOf(ScheduledSlot.everyDay(TimeSlot(LocalTime.of(20, 0), LocalTime.of(22, 0)))),
+        )
+        assertEquals(ChangeResult.Delayed(Instant.parse("2026-12-16T10:00:00Z")), submit(SaveRule(night)))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestSytApplication::class)
+class UndoScreenTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private fun waitFor(text: String) =
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun waitUntilGone(text: String) =
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty() }
+
+    private fun tick() {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        compose.mainClock.advanceTimeBy(1_000)
+    }
+
+    private fun createBlock() {
+        val start = LocalDateTime.of(2026, 12, 15, 10, 0)
+        submit(CreateManualBlock(setOf(INSTAGRAM), start, start.plusHours(2)))
+    }
+
+    @Test
+    fun settingsOffersToUndoATighteningChangeAndRestores() {
+        submit(SaveRule(allDay()))
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            waitFor("Crear la regla \"Day\"")
+            compose.onNodeWithText("Quedan 10 min 0 s").performScrollTo().assertIsDisplayed()
+
+            compose.onNodeWithText("Deshacer").performScrollTo().performClick()
+
+            waitFor("No hay cambios para deshacer.")
+            waitFor("Todavía no hay reglas.")
+        }
+        assertEquals(emptyList<DomainRule>(), rules())
+    }
+
+    @Test
+    fun tenMinutesLaterUndoIsNotOffered() {
+        submit(SaveRule(allDay()))
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            waitFor("Deshacer")
+
+            app.clock.set(app.clock.instant() + Duration.ofMinutes(10))
+            tick()
+
+            waitUntilGone("Deshacer")
+        }
+    }
+
+    @Test
+    fun aManualBlockOffersToCancelItOnlyInsideTheWindow() {
+        createBlock()
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            waitFor("Cancelar")
+
+            app.clock.set(app.clock.instant() + Duration.ofMinutes(10))
+            tick()
+
+            waitUntilGone("Cancelar")
+            compose.onNodeWithText("Extender").performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun cancellingANewManualBlockRemovesIt() {
+        createBlock()
+        ActivityScenario.launch(SettingsActivity::class.java).use {
+            waitFor("Cancelar")
+
+            compose.onNodeWithText("Cancelar").performScrollTo().performClick()
+
+            waitFor("No hay bloqueos manuales en curso.")
         }
     }
 }

@@ -54,6 +54,7 @@ class DiagnosticReportTest {
             chromeAddressBarRead = chromeAddressBarRead,
             manualBlockEnds = manualBlockEnds,
             pendingChangeDues = emptyList(),
+            undoableChangeCount = 0,
             reasonPromptCount = reasonPromptCount,
             minReasonLength = 50,
             lastCrash = lastCrash,

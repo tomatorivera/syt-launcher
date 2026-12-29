@@ -8,13 +8,16 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import tomatorivera.syt.launcher.rules.AddReasonPrompt
-import tomatorivera.syt.launcher.rules.RemoveReasonPrompt
-import tomatorivera.syt.launcher.rules.SetMinReasonLength
 import tomatorivera.syt.launcher.rules.ChangeRequest
+import tomatorivera.syt.launcher.rules.CreateManualBlock
 import tomatorivera.syt.launcher.rules.DeleteRule
+import tomatorivera.syt.launcher.rules.ExtendManualBlock
+import tomatorivera.syt.launcher.rules.RemoveReasonPrompt
 import tomatorivera.syt.launcher.rules.Rule
 import tomatorivera.syt.launcher.rules.SaveRule
+import tomatorivera.syt.launcher.rules.SetMinReasonLength
 import tomatorivera.syt.launcher.rules.SetRuleActive
+import tomatorivera.syt.launcher.rules.UNDO_WINDOW
 
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM")
 private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
@@ -35,6 +38,11 @@ fun Resources.changeText(request: ChangeRequest, rules: List<Rule>, labels: Map<
         is AddReasonPrompt -> getString(R.string.change_add_reason_prompt, targetText(request.target, labels))
         is RemoveReasonPrompt -> getString(R.string.change_remove_reason_prompt, targetText(request.target, labels))
         is SetMinReasonLength -> getString(R.string.change_min_reason_length, request.length)
+        is CreateManualBlock -> getString(
+            R.string.change_create_manual_block,
+            request.targets.map { targetText(it, labels) }.sorted().joinToString(),
+        )
+        is ExtendManualBlock -> getString(R.string.change_extend_manual_block, request.end.format(TIME_FORMAT))
     }
 }
 
@@ -58,10 +66,13 @@ fun Context.announceChanges(results: List<ChangeResult>, zone: ZoneId) {
     val text = when {
         ChangeResult.Locked in results -> getString(R.string.change_locked)
         ChangeResult.Missing in results -> getString(R.string.change_missing)
+        ChangeResult.Expired in results -> getString(R.string.change_expired)
         delayed != null -> {
             val due = LocalDateTime.ofInstant(delayed.dueAt, zone)
             getString(R.string.change_delayed, due.format(DATE_FORMAT), due.format(TIME_FORMAT))
         }
+        results.any { it is ChangeResult.Undoable } ->
+            getString(R.string.change_applied_undoable, UNDO_WINDOW.toMinutes())
         else -> getString(R.string.change_applied)
     }
     Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()

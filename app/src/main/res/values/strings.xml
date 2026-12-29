@@ -56,6 +56,16 @@
     <string name="change_add_reason_prompt">Pedir razón para %1$s</string>
     <string name="change_remove_reason_prompt">Dejar de pedir razón para %1$s</string>
     <string name="change_min_reason_length">Cambiar el mínimo de la razón a %1$d caracteres</string>
+    <string name="change_create_manual_block">Bloqueo manual de %1$s</string>
+    <string name="change_extend_manual_block">Extender un bloqueo manual hasta las %1$s</string>
+    <string name="change_applied_undoable">Aplicado; podés deshacerlo durante %1$d minutos</string>
+    <string name="change_expired">No se pudo: ya pasó el margen para deshacer.</string>
+    <string name="settings_undo">Se puede deshacer</string>
+    <string name="settings_undo_empty">No hay cambios para deshacer.</string>
+    <string name="settings_undo_change">Deshacer</string>
+    <string name="settings_cancel_manual_block">Cancelar</string>
+    <string name="undo_time_left">Quedan %1$s</string>
+    <string name="undo_locked">Cancelá primero el cambio pendiente.</string>
     <string name="change_unknown_rule">borrada</string>
     <string name="change_applied">Aplicado</string>
     <string name="change_delayed">Queda pendiente: se aplica el %1$s a las %2$s</string>

@@ -56,8 +56,19 @@ abstract class RuleDao {
             deleteSlots(rule.id)
             rule.id
         }
-        insertTargets(targets.map { RuleTargetEntity(id, it.kind, it.id) })
-        insertSlots(slots.map { it.copy(ruleId = id) })
+        insertDetails(id, targets, slots)
         return id
+    }
+
+    /** Inserts the rule with its id, which must be free. */
+    @Transaction
+    open suspend fun restore(rule: RuleEntity, targets: List<Target>, slots: List<RuleSlotEntity>) {
+        insert(rule)
+        insertDetails(rule.id, targets, slots)
+    }
+
+    private suspend fun insertDetails(ruleId: Long, targets: List<Target>, slots: List<RuleSlotEntity>) {
+        insertTargets(targets.map { RuleTargetEntity(ruleId, it.kind, it.id) })
+        insertSlots(slots.map { it.copy(ruleId = ruleId) })
     }
 }

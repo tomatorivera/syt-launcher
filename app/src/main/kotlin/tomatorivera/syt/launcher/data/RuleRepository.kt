@@ -44,6 +44,12 @@ class RuleRepository(private val dao: RuleDao, private val onChanged: suspend ()
         return dao.save(stored.rule, rule.targets.toList(), stored.slots)
     }
 
+    /** Inserts a deleted rule again, with the id it had. */
+    suspend fun restore(rule: Rule) {
+        val stored = rule.toStored()
+        dao.restore(stored.rule, rule.targets.toList(), stored.slots)
+    }
+
     suspend fun storeActive(id: Long, isActive: Boolean) {
         dao.setActive(id, isActive)
     }

@@ -18,4 +18,19 @@ interface ChangeDao {
 
     @Query("DELETE FROM pending_changes WHERE id = :id")
     suspend fun deletePending(id: Long)
+
+    @Query("SELECT * FROM undo_windows ORDER BY expiresAt, id")
+    fun observeUndoWindows(): Flow<List<UndoWindowEntity>>
+
+    @Query("SELECT * FROM undo_windows ORDER BY expiresAt, id")
+    suspend fun undoWindows(): List<UndoWindowEntity>
+
+    @Insert
+    suspend fun insertUndoWindow(window: UndoWindowEntity): Long
+
+    @Query("DELETE FROM undo_windows WHERE id = :id")
+    suspend fun deleteUndoWindow(id: Long)
+
+    @Query("DELETE FROM undo_windows WHERE expiresAt <= :now")
+    suspend fun deleteExpiredUndoWindows(now: Long)
 }

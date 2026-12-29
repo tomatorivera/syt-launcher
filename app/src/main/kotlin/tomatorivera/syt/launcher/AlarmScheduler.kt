@@ -6,17 +6,18 @@ import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteException
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDateTime
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
-import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.PendingChange
+import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.nextWakeUp
 
 /** Why the alarm is being set again, for the log. */
@@ -56,6 +57,8 @@ class AlarmScheduler(
     /** When the control service will next reevaluate the app in the foreground, or null if it has no reason to. */
     fun nextReevaluation(restrictions: Restrictions, pending: List<PendingChange>): LocalDateTime? =
         nextWakeUp(restrictions, pending, clock.instant(), clock.zone)?.atZone(clock.zone)?.toLocalDateTime()
+
+    fun now(): Instant = clock.instant()
 
     private val reschedules = MutableStateFlow(0)
 

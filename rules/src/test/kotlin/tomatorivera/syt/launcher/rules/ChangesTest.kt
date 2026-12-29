@@ -2,6 +2,7 @@ package tomatorivera.syt.launcher.rules
 
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -98,6 +99,82 @@ class ChangesTest {
         val waiting = listOf(pending(RemoveReasonPrompt(Target.Domain("youtube.com"))))
 
         assertEquals(ChangeDecision.Delay, decide(marked, RemoveReasonPrompt(Target.Domain("m.youtube.com")), waiting))
+    }
+
+    private fun window(request: ChangeRequest, before: Restrictions, createdId: Long? = null) =
+        UndoWindow(1, request, revertOf(request, before, createdId), now + UNDO_WINDOW)
+
+    private fun undo(current: Restrictions, window: UndoWindow): Restrictions? {
+        assertEquals(UndoDecision.Apply, decideUndo(current, window, emptyList(), now))
+        return current.after(window.revert)
+    }
+
+    @Test
+    fun aChangeCanBeUndoneInsideItsWindowAndNotAfter() {
+        val request = SaveRule(work.copy(slots = listOf(slot(8, 18))))
+        val changed = current.after(request)!!
+        val window = window(request, current)
+
+        assertEquals(current, undo(changed, window))
+        assertEquals(UndoDecision.Apply, decideUndo(changed, window, emptyList(), now + Duration.ofSeconds(599)))
+        assertEquals(UndoDecision.Expired, decideUndo(changed, window, emptyList(), now + Duration.ofMinutes(10)))
+        assertEquals(UndoDecision.Locked, decideUndo(changed, window, listOf(pending(DeleteRule(1))), now))
+        assertEquals(UndoDecision.Missing, decideUndo(Restrictions(emptyList()), window, emptyList(), now))
+    }
+
+    @Test
+    fun theUndoOfTheSecondOfTwoTighteningChangesRevertsOnlyThatOne() {
+        val once = current.after(SaveRule(work.copy(slots = listOf(slot(8, 17)))))!!
+        val request = SaveRule(work.copy(slots = listOf(slot(8, 18))))
+
+        assertEquals(once, undo(once.after(request)!!, window(request, once)))
+    }
+
+    @Test
+    fun aCreationADeletionAndAReasonSettingAreUndone() {
+        val created = SaveRule(work.copy(id = Rule.NEW_ID))
+        assertEquals(DeleteRule(2), revertOf(created, current, 2))
+
+        val allow = AllowOnlyRule(2, "Lunch", true, setOf(instagram), listOf(slot(13, 14)))
+        val two = Restrictions(listOf(allow, allow.copy(id = 3, slots = listOf(slot(20, 21)))))
+        assertEquals(ChangeDecision.Apply(ChangeKind.Tightening), decide(two, DeleteRule(3), emptyList()))
+        assertEquals(two, undo(two.after(DeleteRule(3))!!, window(DeleteRule(3), two)))
+
+        assertEquals(SetMinReasonLength(50), revertOf(SetMinReasonLength(80), current, null))
+        assertEquals(RemoveReasonPrompt(instagram), revertOf(AddReasonPrompt(instagram), current, null))
+    }
+
+    @Test
+    fun aManualBlockIsCancelledAndAnExtensionGivesBackTheOldEnd() {
+        val start = LocalDateTime.of(2026, 12, 15, 10, 0)
+        val create = CreateManualBlock(setOf(instagram), start, start.plusHours(1))
+        assertEquals(ChangeDecision.Apply(ChangeKind.Tightening), decide(current, create, emptyList()))
+        val blocked = current.copy(manualBlocks = listOf(ManualBlock(4, setOf(instagram), start, start.plusHours(1))))
+        assertEquals(current, undo(blocked, window(create, current, 4)))
+
+        val extend = ExtendManualBlock(4, start.plusHours(2))
+        assertEquals(blocked, undo(blocked.after(extend)!!, window(extend, blocked)))
+    }
+
+    @Test
+    fun aManualBlockCannotBeShortenedByARequest() {
+        val start = LocalDateTime.of(2026, 12, 15, 10, 0)
+        val blocked = current.copy(manualBlocks = listOf(ManualBlock(4, setOf(instagram), start, start.plusHours(2))))
+
+        assertEquals(ChangeDecision.Missing, decide(blocked, ExtendManualBlock(4, start.plusHours(1)), emptyList()))
+    }
+
+    @Test
+    fun aRuleThatUndoingAnotherChangeWouldTurnIntoFreeTimeIsDelayed() {
+        // Block everything, add free hours "that change nothing", then undo the block: they must not be free.
+        val block = SaveRule(BlockDuringRule(Rule.NEW_ID, "All day", true, setOf(instagram), listOf(slot(0, 23), slot(23, 0))))
+        val free = Restrictions(listOf(AllowOnlyRule(1, "Lunch", true, setOf(instagram), listOf(slot(13, 14)))))
+        val blocked = Restrictions(free.rules + BlockDuringRule(2, "All day", true, setOf(instagram), listOf(slot(0, 23), slot(23, 0))))
+        val undoable = listOf(UndoWindow(1, block, revertOf(block, free, 2), now + UNDO_WINDOW))
+        val more = SaveRule(AllowOnlyRule(Rule.NEW_ID, "Night", true, setOf(instagram), listOf(slot(20, 22))))
+
+        assertEquals(ChangeDecision.Apply(ChangeKind.Neutral), decide(blocked, more, emptyList()))
+        assertEquals(ChangeDecision.Delay, decide(blocked, more, emptyList(), undoable))
     }
 
     @Test

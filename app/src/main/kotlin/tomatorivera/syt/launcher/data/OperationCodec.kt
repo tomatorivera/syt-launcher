@@ -2,12 +2,18 @@ package tomatorivera.syt.launcher.data
 
 import java.net.URLDecoder
 import java.net.URLEncoder
+import java.time.LocalDateTime
 import tomatorivera.syt.launcher.rules.AddReasonPrompt
 import tomatorivera.syt.launcher.rules.ChangeRequest
+import tomatorivera.syt.launcher.rules.CreateManualBlock
+import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.DeleteRule
+import tomatorivera.syt.launcher.rules.ExtendManualBlock
 import tomatorivera.syt.launcher.rules.Operation
 import tomatorivera.syt.launcher.rules.RemoveReasonPrompt
+import tomatorivera.syt.launcher.rules.RestoreRule
 import tomatorivera.syt.launcher.rules.SaveRule
+import tomatorivera.syt.launcher.rules.SetManualBlockEnd
 import tomatorivera.syt.launcher.rules.SetMinReasonLength
 import tomatorivera.syt.launcher.rules.SetRuleActive
 import tomatorivera.syt.launcher.rules.Target
@@ -26,6 +32,12 @@ object OperationCodec {
     private const val REMOVE_REASON_PROMPT = "remove_reason_prompt"
     private const val SET_MIN_REASON_LENGTH = "set_min_reason_length"
 
+    private const val CREATE_MANUAL_BLOCK = "create_manual_block"
+    private const val EXTEND_MANUAL_BLOCK = "extend_manual_block"
+    private const val RESTORE_RULE = "restore_rule"
+    private const val DELETE_MANUAL_BLOCK = "delete_manual_block"
+    private const val SET_MANUAL_BLOCK_END = "set_manual_block_end"
+
     fun encode(operation: Operation): String {
         val fields = when (operation) {
             is SaveRule -> listOf(SAVE_RULE) + ruleFields(operation.rule.toStored())
@@ -34,6 +46,16 @@ object OperationCodec {
             is AddReasonPrompt -> listOf(ADD_REASON_PROMPT, targetText(operation.target))
             is RemoveReasonPrompt -> listOf(REMOVE_REASON_PROMPT, targetText(operation.target))
             is SetMinReasonLength -> listOf(SET_MIN_REASON_LENGTH, operation.length.toString())
+            is CreateManualBlock -> listOf(
+                CREATE_MANUAL_BLOCK,
+                operation.targets.joinToString(",", transform = ::targetText),
+                operation.start.toString(),
+                operation.end.toString(),
+            )
+            is ExtendManualBlock -> listOf(EXTEND_MANUAL_BLOCK, operation.blockId.toString(), operation.end.toString())
+            is RestoreRule -> listOf(RESTORE_RULE) + ruleFields(operation.rule.toStored())
+            is DeleteManualBlock -> listOf(DELETE_MANUAL_BLOCK, operation.blockId.toString())
+            is SetManualBlockEnd -> listOf(SET_MANUAL_BLOCK_END, operation.blockId.toString(), operation.end.toString())
         }
         return (listOf(VERSION) + fields).joinToString("|") { URLEncoder.encode(it, Charsets.UTF_8) }
     }
@@ -48,15 +70,24 @@ object OperationCodec {
             ADD_REASON_PROMPT -> AddReasonPrompt(target(fields[2]))
             REMOVE_REASON_PROMPT -> RemoveReasonPrompt(target(fields[2]))
             SET_MIN_REASON_LENGTH -> SetMinReasonLength(fields[2].toInt())
+            CREATE_MANUAL_BLOCK -> CreateManualBlock(
+                listOfTexts(fields[2]).map(::target).toSet(),
+                LocalDateTime.parse(fields[3]),
+                LocalDateTime.parse(fields[4]),
+            )
+            EXTEND_MANUAL_BLOCK -> ExtendManualBlock(fields[2].toLong(), LocalDateTime.parse(fields[3]))
+            RESTORE_RULE -> RestoreRule(rule(fields.drop(2)).toRule())
+            DELETE_MANUAL_BLOCK -> DeleteManualBlock(fields[2].toLong())
+            SET_MANUAL_BLOCK_END -> SetManualBlockEnd(fields[2].toLong(), LocalDateTime.parse(fields[3]))
             else -> error("Unknown kind of stored operation: $kind")
         }
     }
 
     /** [decode] for a row that holds something the user asked for. */
-    fun decodeRequest(text: String): ChangeRequest =
-        when (val operation = decode(text)) {
-            is ChangeRequest -> operation
-        }
+    fun decodeRequest(text: String): ChangeRequest {
+        val operation = decode(text)
+        return requireNotNull(operation as? ChangeRequest) { "A stored request is an undo operation" }
+    }
 
     private fun ruleFields(stored: StoredRule): List<String> = listOf(
         stored.rule.id.toString(),

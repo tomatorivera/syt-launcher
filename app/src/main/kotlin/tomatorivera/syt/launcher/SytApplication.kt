@@ -60,7 +60,9 @@ open class SytApplication : Application() {
 
     /** The single point through which the user's changes to the configuration go. */
     val configChanges: ConfigChanges by lazy {
-        ConfigChanges(database, ruleRepository, reasonRepository, clock, changeDelay) { alarmScheduler.reschedule(it) }
+        ConfigChanges(database, ruleRepository, reasonRepository, manualBlockRepository, clock, changeDelay) {
+            alarmScheduler.reschedule(it)
+        }
     }
 
     // The due pending changes are applied and the ended manual blocks deleted whenever the alarm is set again, which

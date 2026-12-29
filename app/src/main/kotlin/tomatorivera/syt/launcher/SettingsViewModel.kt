@@ -10,12 +10,12 @@ import java.io.File
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.diagnostics.AppInfo
@@ -28,6 +28,7 @@ import tomatorivera.syt.launcher.diagnostics.summarize
 import tomatorivera.syt.launcher.rules.PendingChange
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.UndoWindow
 
 /** State of the Settings screen. It decides nothing: it shows the log's state and forwards the user's actions. */
 class SettingsViewModel(
@@ -37,6 +38,7 @@ class SettingsViewModel(
     private val restrictionsFlow: Flow<Restrictions>,
     private val alarms: AlarmScheduler,
     private val pendingChanges: Flow<List<PendingChange>>,
+    private val undoWindows: Flow<List<UndoWindow>>,
     private val essentialApps: EssentialApps,
     private val isControlServiceEnabled: () -> Boolean,
     private val isIgnoringBatteryOptimizations: () -> Boolean,
@@ -98,6 +100,7 @@ class SettingsViewModel(
             val restrictions = restrictionsFlow.first()
             val summary = summarize(restrictions.rules)
             val pending = pendingChanges.first()
+            val undoable = undoWindows.first().count { it.isOpenAt(alarms.now()) }
             val nextReevaluation = alarms.nextReevaluation(restrictions, pending)
             val serviceActive = isControlServiceEnabled()
             val essentials = withContext(ioDispatcher) { essentialApps.refresh() }
@@ -116,6 +119,7 @@ class SettingsViewModel(
                         chromeAddressBarRead = chromeAddressBarRead(),
                         manualBlockEnds = restrictions.manualBlocks.map { it.end },
                         pendingChangeDues = pending.map { LocalDateTime.ofInstant(it.dueAt, ZoneId.systemDefault()) },
+                        undoableChangeCount = undoable,
                         reasonPromptCount = restrictions.reasonPrompts.size,
                         minReasonLength = restrictions.minReasonLength,
                         essentialPackages = essentials.filterIsInstance<Target.App>().map { it.packageName }.toSet(),
