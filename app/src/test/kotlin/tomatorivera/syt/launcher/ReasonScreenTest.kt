@@ -157,14 +157,14 @@ class ReasonScreenTest {
     }
 
     @Test
-    fun saysThatItIsTooShort() = assertRejected("ver si", "Tiene que tener al menos 10 caracteres.")
+    fun saysThatItIsTooShort() = assertRejected("ver si", "El mínimo de caracteres es 10.")
 
     @Test
     fun saysThatItHasNoSpaces() = assertRejected("abcdefghijk", "Escribí una frase, con espacios.")
 
     @Test
     fun saysThatACharacterIsRepeated() =
-        assertRejected("ver los meeeeensajes", "No repitas un mismo carácter 5 veces o más seguidas.")
+        assertRejected("ver los meeeeensajes", "No repitas un mismo carácter muchas veces seguidas.")
 
     @Test
     fun saysThatACharacterTakesTooMuch() = assertRejected("ab ac ad ae af", "Un mismo carácter ocupa demasiado del texto.")

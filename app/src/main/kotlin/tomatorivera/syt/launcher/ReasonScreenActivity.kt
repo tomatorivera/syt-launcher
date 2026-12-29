@@ -46,7 +46,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
-import tomatorivera.syt.launcher.rules.MAX_REPEATED_CHARACTERS
 import tomatorivera.syt.launcher.rules.ReasonError
 import tomatorivera.syt.launcher.rules.Target
 
@@ -215,7 +214,7 @@ private fun errorText(error: ReasonError, minLength: Int): String =
     when (error) {
         ReasonError.TooShort -> stringResource(R.string.reason_error_too_short, minLength)
         ReasonError.NoSpaces -> stringResource(R.string.reason_error_no_spaces)
-        ReasonError.RepeatedCharacter -> stringResource(R.string.reason_error_repeated_character, MAX_REPEATED_CHARACTERS)
+        ReasonError.RepeatedCharacter -> stringResource(R.string.reason_error_repeated_character)
         ReasonError.DominantCharacter -> stringResource(R.string.reason_error_dominant_character)
         ReasonError.UsedToday -> stringResource(R.string.reason_error_used_today)
     }
