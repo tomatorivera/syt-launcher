@@ -1,9 +1,11 @@
 package tomatorivera.syt.launcher
 
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
@@ -21,7 +23,7 @@ private val app get() = ApplicationProvider.getApplicationContext<TestSytApplica
 @Config(application = TestSytApplication::class, qualifiers = "w400dp-h1600dp")
 class NotificationsSectionTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createEmptyComposeRule()
 
     private val installed = MutableStateFlow<List<InstalledApp>?>(null)
 
@@ -38,13 +40,16 @@ class NotificationsSectionTest {
             app.notificationRetention,
             announce = {},
         )
-        compose.setContent { Column { NotificationsSection(viewModel) } }
-        val none = app.getString(R.string.settings_notifications_all_normal)
-        compose.waitForIdle()
-        compose.onNodeWithText(none).assertDoesNotExist()
+        // Any activity of the app hosts it: the release build has no empty one.
+        ActivityScenario.launch(NotificationLevelsActivity::class.java).use { scenario ->
+            scenario.onActivity { it.setContent { Column { NotificationsSection(viewModel) } } }
+            val none = app.getString(R.string.settings_notifications_all_normal)
+            compose.waitForIdle()
+            compose.onNodeWithText(none).assertDoesNotExist()
 
-        installed.value = TestSytApplication.FAKE_APPS
+            installed.value = TestSytApplication.FAKE_APPS
 
-        waitFor(none)
+            waitFor(none)
+        }
     }
 }
