@@ -175,3 +175,7 @@ data class FilteredNotificationEntity(
 ) {
     override fun toString(): String = "FilteredNotificationEntity($packageName)"
 }
+
+/** The one row there is once the initial choice of which apps notify has been confirmed. */
+@Entity(tableName = "initial_notification_choice")
+data class InitialNotificationChoiceEntity(@PrimaryKey val id: Int, val madeAt: Long)

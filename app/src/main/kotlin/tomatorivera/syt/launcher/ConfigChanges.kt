@@ -27,6 +27,7 @@ import tomatorivera.syt.launcher.rules.AddReasonPrompt
 import tomatorivera.syt.launcher.rules.ChangeDecision
 import tomatorivera.syt.launcher.rules.ChangeKind
 import tomatorivera.syt.launcher.rules.ChangeRequest
+import tomatorivera.syt.launcher.rules.ClearNotificationLevel
 import tomatorivera.syt.launcher.rules.CreateManualBlock
 import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.DeleteRule
@@ -42,6 +43,7 @@ import tomatorivera.syt.launcher.rules.SetManualBlockEnd
 import tomatorivera.syt.launcher.rules.SetMinReasonLength
 import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.SetRuleActive
+import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.UNDO_WINDOW
 import tomatorivera.syt.launcher.rules.UndoDecision
 import tomatorivera.syt.launcher.rules.UndoWindow
@@ -122,6 +124,28 @@ class ConfigChanges(
         result
     }
 
+    /**
+     * Confirms the initial choice with [notifying] as the apps that go on notifying. It only hides, so it applies at
+     * once, leaving nothing to wait for or undo. False if it was already made.
+     */
+    suspend fun confirmInitialNotificationChoice(notifying: Set<Target.App>): Boolean = withContext(CHANGE_CONTEXT) {
+        applyDue()
+        val confirmed = lock.withLock {
+            database.withTransaction {
+                val levels = notifications.currentLevels().withInitialChoice(notifying)
+                if (levels != null) notifications.saveInitialChoice(levels)
+                levels != null
+            }
+        }
+        if (confirmed) {
+            log.info(LogComponent.Rules, "Initial notification choice confirmed with ${notifying.size} apps that notify")
+            onChanged(RescheduleReason.NotificationLevelsChanged)
+        } else {
+            log.warn(LogComponent.Rules, "Rejected the initial notification choice: it was already made")
+        }
+        confirmed
+    }
+
     /** Takes back the change of an undo window, at once. */
     suspend fun undo(id: Long): ChangeResult = withContext(CHANGE_CONTEXT) {
         applyDue()
@@ -158,7 +182,7 @@ class ConfigChanges(
             is AddReasonPrompt, is RemoveReasonPrompt, is SetMinReasonLength -> RescheduleReason.ReasonPromptsChanged
             is CreateManualBlock, is ExtendManualBlock, is DeleteManualBlock, is SetManualBlockEnd ->
                 RescheduleReason.ManualBlockChanged
-            is SetNotificationLevel -> RescheduleReason.NotificationLevelsChanged
+            is SetNotificationLevel, is ClearNotificationLevel -> RescheduleReason.NotificationLevelsChanged
         }
 
     private suspend fun decideAndWrite(request: ChangeRequest): Outcome =
@@ -268,6 +292,7 @@ class ConfigChanges(
             is RemoveReasonPrompt -> reasons.unmark(operation.target)
             is SetMinReasonLength -> reasons.setMinLength(operation.length)
             is SetNotificationLevel -> notifications.setLevel(operation.app, operation.level)
+            is ClearNotificationLevel -> notifications.clearLevel(operation.app)
             is CreateManualBlock -> return manualBlocks.store(operation.targets, operation.start, operation.end)
             is ExtendManualBlock -> manualBlocks.storeExtension(operation.blockId, operation.end)
             is RestoreRule -> rules.restore(operation.rule)

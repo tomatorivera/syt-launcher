@@ -12,6 +12,52 @@ enum class NotificationLevel {
     Ignored,
 }
 
+/**
+ * Where the notifications of each app go: the level [chosen] for it or, with none, the [default] one. That is Normal
+ * until the initial choice is confirmed and Filtered from then on. What a missing level means is decided only here.
+ */
+data class NotificationLevels(
+    /** The levels kept, those that differed from the default when they were set. */
+    val chosen: Map<Target.App, NotificationLevel> = emptyMap(),
+    val isInitialChoiceMade: Boolean = false,
+) {
+    val default: NotificationLevel
+        get() = if (isInitialChoiceMade) NotificationLevel.Filtered else NotificationLevel.Normal
+
+    fun of(app: Target.App): NotificationLevel = chosen[app] ?: default
+
+    /**
+     * The level a notification of [app] is treated with. The default only reaches the apps the user can choose a level
+     * for, those with a launcher icon ([appsWithIcon]): the system's parts without one stay Normal. [syt] is never
+     * hidden.
+     */
+    fun inEffect(app: Target.App, appsWithIcon: Set<Target.App>, syt: Target.App): NotificationLevel =
+        when {
+            app == syt -> NotificationLevel.Normal
+            else -> chosen[app] ?: if (app in appsWithIcon) default else NotificationLevel.Normal
+        }
+
+    /** Whether the notifications of some app may not stay in the panel. */
+    val canHideSome: Boolean
+        get() = isInitialChoiceMade || chosen.values.any { it != NotificationLevel.Normal }
+
+    fun with(app: Target.App, level: NotificationLevel): NotificationLevels =
+        copy(chosen = if (level == default) chosen - app else chosen + (app to level))
+
+    /** [app] back to having no level of its own. */
+    fun without(app: Target.App): NotificationLevels = copy(chosen = chosen - app)
+
+    /**
+     * The levels once the initial choice is confirmed with [notifying] as the apps that go on notifying. Those that
+     * already had a level keep it. Null if it was already made: it is made only once.
+     */
+    fun withInitialChoice(notifying: Set<Target.App>): NotificationLevels? {
+        if (isInitialChoiceMade) return null
+        val marked = (notifying - chosen.keys).associateWith { NotificationLevel.Normal }
+        return NotificationLevels(chosen + marked, isInitialChoiceMade = true)
+    }
+}
+
 /** What to do with a notification that is in Android's panel. */
 enum class NotificationAction {
     /** Leave it as it is. */

@@ -45,13 +45,13 @@ class NotificationLevelsViewModel(
         combine(apps.filterNotNull(), repository.levels, changes.pending) { installed, levels, pending ->
             val labels = installed.associate { Target.App(it.packageName) to it.label }
             val locked = lockedEntities(pending)
-            (labels.keys + levels.keys)
+            (labels.keys + levels.chosen.keys)
                 .filter { it.packageName != ownPackage }
                 .map {
                     AppNotificationLevel(
                         app = it,
                         label = labels[it] ?: it.packageName,
-                        level = levels[it] ?: NotificationLevel.Normal,
+                        level = levels.of(it),
                         isLocked = ChangedEntity.OfNotificationLevel(it) in locked,
                     )
                 }

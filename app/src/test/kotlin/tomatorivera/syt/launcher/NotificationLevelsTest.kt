@@ -37,7 +37,7 @@ private val INSTAGRAM = Target.App("com.instagram.android")
 private val app get() = ApplicationProvider.getApplicationContext<TestSytApplication>()
 
 private fun level(): NotificationLevel =
-    runBlocking { app.notificationRepository.levels.first()[INSTAGRAM] ?: Normal }
+    runBlocking { app.notificationRepository.levels.first().of(INSTAGRAM) }
 
 private fun pending() = runBlocking { app.configChanges.pending.first() }
 

@@ -56,9 +56,9 @@ class NotificationService : NotificationListenerService() {
         scope.launch { purgeExpired() }
         scope.launch {
             sytApplication.notificationRepository.levels.distinctUntilChanged().collect { current ->
-                levels = current
+                levels = current.chosen
                 // Without levels there is nothing to do with them, so they aren't even asked for.
-                if (current.isNotEmpty()) panel().forEach(::handle)
+                if (current.chosen.isNotEmpty()) panel().forEach(::handle)
             }
         }
     }

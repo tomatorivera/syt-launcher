@@ -15,13 +15,14 @@ import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.ConversationMessage
 import tomatorivera.syt.launcher.rules.NotificationLevel
+import tomatorivera.syt.launcher.rules.NotificationLevels
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.conversationText
 import tomatorivera.syt.launcher.rules.expiryCutoff
 import tomatorivera.syt.launcher.rules.mergeConversation
 
 /**
- * Stores where the notifications of each app go, an app without a row being [NotificationLevel.Normal], and the
+ * Stores where the notifications of each app go, as [NotificationLevels] describes it, and the
  * filtered notifications, whose title and text go nowhere but the database (RF-64). The link that opens each one is
  * only kept in memory, so it doesn't survive a restart, and only while the notification is stored.
  */
@@ -30,17 +31,32 @@ class NotificationRepository(
     private val clock: Clock,
     private val retentionDays: () -> Int,
 ) {
-    val levels: Flow<Map<Target.App, NotificationLevel>> = dao.observeLevels().map(::toLevels)
+    val levels: Flow<NotificationLevels> = dao.observeLevels().map(::toLevels)
 
     /** The levels now, for a change that reads and writes them in one transaction. */
-    suspend fun currentLevels(): Map<Target.App, NotificationLevel> = toLevels(dao.levels())
+    suspend fun currentLevels(): NotificationLevels = toLevels(dao.levels())
 
     suspend fun setLevel(app: Target.App, level: NotificationLevel) {
-        if (level == NotificationLevel.Normal) {
-            dao.deleteLevel(app.packageName)
-        } else {
+        if (app in currentLevels().with(app, level).chosen) {
             dao.saveLevel(NotificationLevelEntity(app.packageName, level.storedName))
+        } else {
+            clearLevel(app)
         }
+    }
+
+    suspend fun clearLevel(app: Target.App) = dao.deleteLevel(app.packageName)
+
+    /** Stores what the initial choice left, [levels]; in one transaction with reading what it was made on. */
+    suspend fun saveInitialChoice(levels: NotificationLevels) {
+        levels.chosen.forEach { (app, level) -> dao.saveLevel(NotificationLevelEntity(app.packageName, level.storedName)) }
+        dao.saveInitialChoice(InitialNotificationChoiceEntity(id = 1, madeAt = clock.instant().toEpochMilli()))
+    }
+
+    /** For the test build only: as if the initial choice had never been made. */
+    suspend fun forgetInitialChoice() {
+        dao.deleteInitialChoice()
+        // Without the choice they say nothing, and they would be kept by the next one.
+        dao.deleteLevelsAt(NotificationLevel.Normal.storedName)
     }
 
     // By notification key. Changed together with what is stored, one change at a time.
@@ -126,8 +142,15 @@ class NotificationRepository(
         if (links.isNotEmpty()) links.keys.retainAll(dao.filteredKeys().toSet())
     }
 
-    private fun toLevels(rows: List<NotificationLevelEntity>): Map<Target.App, NotificationLevel> =
-        rows.associate { Target.App(it.packageName) to notificationLevelOf(it.level) }
+    private fun toLevels(rows: List<NotificationLevelRow>): NotificationLevels =
+        NotificationLevels(
+            chosen = rows.mapNotNull { row ->
+                val packageName = row.packageName ?: return@mapNotNull null
+                val level = requireNotNull(row.level) { "A stored level of $packageName is empty" }
+                Target.App(packageName) to notificationLevelOf(level)
+            }.toMap(),
+            isInitialChoiceMade = rows.any { it.packageName == null },
+        )
 }
 
 /** How a level is written in the database and in stored operations. */

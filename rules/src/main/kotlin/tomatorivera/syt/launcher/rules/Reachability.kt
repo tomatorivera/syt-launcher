@@ -25,7 +25,8 @@ internal fun loosensSomeReachable(current: Restrictions, request: ChangeRequest,
             lengths.any { request.length < it }
         }
         is SetNotificationLevel -> {
-            val levels = alternatives.filterIsInstance<SetNotificationLevel>().filter { it.app == request.app }.map { it.level }
+            val levels = alternatives.filter { it.entity == request.entity }
+                .mapNotNull { current.after(it)?.notificationLevelOf(request.app) }
             (levels + current.notificationLevelOf(request.app)).any { request.level < it }
         }
         // They only add restrictions.
@@ -131,6 +132,7 @@ private fun Operation.ruleId(): Long? =
         is SetRuleActive -> ruleId
         is RestoreRule -> rule.id
         is AddReasonPrompt, is RemoveReasonPrompt, is SetMinReasonLength, is SetNotificationLevel,
+        is ClearNotificationLevel,
         is CreateManualBlock, is ExtendManualBlock, is DeleteManualBlock, is SetManualBlockEnd,
         -> null
     }

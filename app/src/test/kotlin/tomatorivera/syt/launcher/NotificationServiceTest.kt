@@ -45,6 +45,7 @@ import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.NotificationLevel.Filtered
 import tomatorivera.syt.launcher.rules.NotificationLevel.Ignored
 import tomatorivera.syt.launcher.rules.NotificationLevel.Normal
+import tomatorivera.syt.launcher.rules.NotificationLevels
 import tomatorivera.syt.launcher.rules.Target
 
 private const val WAIT_MS = 10_000L
@@ -554,7 +555,7 @@ class NotificationServiceTest {
         shadowOf(app.getSystemService(NotificationManager::class.java))
             .setNotificationListenerAccessGranted(ComponentName(app, NotificationService::class.java), true)
 
-        assertFalse(Notice.NotificationAccessOff in pendingNotices(app, DiagnosticLog.current, mapOf(Target.App(CHAT) to Filtered)))
+        assertFalse(Notice.NotificationAccessOff in pendingNotices(app, DiagnosticLog.current, NotificationLevels(mapOf(Target.App(CHAT) to Filtered))))
     }
 
     @Test

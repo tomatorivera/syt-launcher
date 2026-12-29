@@ -48,7 +48,7 @@ import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
 import tomatorivera.syt.launcher.rules.ManualBlock
 import tomatorivera.syt.launcher.rules.Rule
-import tomatorivera.syt.launcher.rules.NotificationLevel
+import tomatorivera.syt.launcher.rules.NotificationLevels
 import tomatorivera.syt.launcher.rules.Target
 
 class SettingsActivity : ComponentActivity() {
@@ -57,7 +57,7 @@ class SettingsActivity : ComponentActivity() {
     private var homeScreen by mutableStateOf(false)
 
     // Empty until they are read, off the main thread.
-    private var levels = emptyMap<Target.App, NotificationLevel>()
+    private var levels = NotificationLevels()
 
     private val notificationLevelsViewModel: NotificationLevelsViewModel by viewModels {
         viewModelFactory { initializer { sytApplication.notificationLevelsViewModel() } }

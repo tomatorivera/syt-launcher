@@ -250,7 +250,7 @@ class TestRulesReceiverTest {
         val level = { spec: String ->
             Intent(TestRulesReceiver.ACTION_SET_NOTIFICATION_LEVEL).putExtra(TestRulesReceiver.EXTRA_LEVEL, spec)
         }
-        val levels = { runBlocking { app.notificationRepository.levels.first() } }
+        val levels = { runBlocking { app.notificationRepository.levels.first().chosen } }
         fun send(spec: String, expected: String) {
             app.sendBroadcast(level(spec).setPackage(app.packageName))
             awaitUntil("no result for $spec") {

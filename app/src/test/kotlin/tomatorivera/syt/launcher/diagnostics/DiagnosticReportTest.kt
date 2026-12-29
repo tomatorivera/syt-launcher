@@ -40,6 +40,7 @@ class DiagnosticReportTest {
         domainTargets: Int = 0,
         chromeAddressBarRead: Boolean? = null,
         notificationLevels: Map<NotificationLevel, Int> = emptyMap(),
+        defaultNotificationLevel: NotificationLevel = NotificationLevel.Normal,
     ) = buildReport(
         ReportData(
             info,
@@ -50,6 +51,7 @@ class DiagnosticReportTest {
             nextReevaluation = nextReevaluation,
             rules = rules,
             notificationLevels = notificationLevels,
+            defaultNotificationLevel = defaultNotificationLevel,
             essentialPackages = essentialPackages,
             domainTargets = domainTargets,
             chromeAddressBarRead = chromeAddressBarRead,
@@ -63,6 +65,19 @@ class DiagnosticReportTest {
             fullLog = fullLog,
         ),
     )
+
+    @Test
+    fun saysWhichNotificationLevelTheAppsWithoutOneHave() {
+        assertTrue(report().contains("Nivel de notificación por defecto: Normal"))
+
+        val text = report(
+            notificationLevels = mapOf(NotificationLevel.Normal to 3),
+            defaultNotificationLevel = NotificationLevel.Filtered,
+        )
+
+        assertTrue(text.contains("Nivel de notificación por defecto: Filtrada"))
+        assertTrue(text.contains("Apps con notificaciones normales elegidas: 3"))
+    }
 
     @Test
     fun countsTheAppsByNotificationLevel() {

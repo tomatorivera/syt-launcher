@@ -9,10 +9,9 @@ data class Restrictions(
     val manualBlocks: List<ManualBlock> = emptyList(),
     val reasonPrompts: List<ReasonPrompt> = emptyList(),
     val minReasonLength: Int = DEFAULT_MIN_REASON_LENGTH,
-    /** The apps whose level is not [NotificationLevel.Normal]. */
-    val notificationLevels: Map<Target.App, NotificationLevel> = emptyMap(),
+    val notificationLevels: NotificationLevels = NotificationLevels(),
 ) {
-    fun notificationLevelOf(app: Target.App): NotificationLevel = notificationLevels[app] ?: NotificationLevel.Normal
+    fun notificationLevelOf(app: Target.App): NotificationLevel = notificationLevels.of(app)
 
     /** The rules that target [target] (a domain target also covers its subdomains), active or not. */
     fun rulesTargeting(target: Target): List<Rule> = rules.filter { it.targets.cover(target) }
