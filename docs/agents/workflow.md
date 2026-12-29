@@ -24,7 +24,7 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 ## 3. Implementation
 
 - The main session is the **orchestrator**. It doesn't write the feature code: it launches the implementers, runs the code review and decides what gets fixed.
-- Implementers are Sonnet subagents. Each one receives where the project context lives (`CLAUDE.md`, `CONTEXT.md`, `docs/`), the spec and its tickets, and these rules.
+- Implementers are Sonnet subagents, at most two at the same time. Each one receives where the project context lives (`CLAUDE.md`, `CONTEXT.md`, `docs/`), the spec and its tickets, and these rules.
 - One spec, one branch, one PR: the spec branch is created from the up-to-date `dev`: `<type>/<spec-issue-number>-<short-slug>`, e.g. `feat/14-block-during-rule`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`.
 - Tickets that don't block each other are implemented in parallel, one implementer per ticket, each in its own git worktree on a ticket branch created from the spec branch (`<spec-branch>-t<ticket-number>`). Blocked tickets wait until the tickets blocking them are integrated.
 - When a ticket is done, the orchestrator merges its ticket branch into the spec branch with a normal merge. Ticket branches are never pushed as PRs.
@@ -46,10 +46,12 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 ## 4b. Checks on the phone and merge
 
 - The orchestrator warns the user before using the phone and waits for their OK (the phone must be left alone). Then it delegates the command checks to a phone tester agent (Sonnet): with the phone connected, the tester installs the PR build with `./build.sh` and runs every check that works through commands: `adb logcat`, `adb shell` (`am crash`, `run-as`, `settings`, `cmd role`…), and the repo scripts. Before a check changes a phone setting (accessibility services, default launcher), the tester saves the current value and restores it afterwards. It never changes the time zone or the date, never reboots unless asked, and never runs `uiautomator dump` (it unbinds the accessibility services). The orchestrator stays responsible: it reviews the tester's evidence, investigates failures, and posts the results on the PR.
+- Every check on the phone, by command or by the user, is recorded in `docs/pruebas-manuales.md` (in Spanish): name, procedure, expected, result, and the commit of the installed build. Repeating a check updates its entry. No private data.
 - The user gets only a short list of the strictly manual checks (touching the screen, judging what it shows), and reports back.
 - The orchestrator merges the PR into `dev` with a merge commit (`gh pr merge --merge`) when: the must-fix items are fixed, CI is green, the command checks passed, and the user reported that the manual checks passed. Stacked PRs are merged in order, moving each child to `dev` (`gh pr edit --base dev`) once its parent is merged.
 - `dev` isn't GitHub's default branch, so `Closes #n` doesn't close anything when merging into it: after the merge, the orchestrator closes the spec and its tickets with `gh issue close`, with a comment linking the PR.
 - The implementers never merge.
+- If the phone isn't available, the user may allow merging into `dev` before the checks. The issues stay open until the checks pass.
 
 ## 5. dev → main
 
