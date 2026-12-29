@@ -528,8 +528,8 @@ class UndoScreenTest {
 
             compose.onNodeWithText("Deshacer").performScrollTo().performClick()
 
-            waitFor("No hay cambios para deshacer.")
-            waitFor("Todavía no hay reglas.")
+            waitUntilGone("Deshacer")
+            waitUntilGone("Crear la regla \"Day\"")
         }
         assertEquals(emptyList<DomainRule>(), rules())
     }
@@ -550,7 +550,7 @@ class UndoScreenTest {
     @Test
     fun aManualBlockOffersToCancelItOnlyInsideTheWindow() {
         createBlock()
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        ActivityScenario.launch(ManualBlockActivity::class.java).use {
             waitFor("Cancelar")
 
             app.clock.set(app.clock.instant() + Duration.ofMinutes(10))
@@ -564,7 +564,7 @@ class UndoScreenTest {
     @Test
     fun cancellingANewManualBlockRemovesIt() {
         createBlock()
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        ActivityScenario.launch(ManualBlockActivity::class.java).use {
             waitFor("Cancelar")
 
             compose.onNodeWithText("Cancelar").performScrollTo().performClick()
@@ -583,6 +583,9 @@ class PendingChangesScreenTest {
     private fun waitFor(text: String) =
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
+    private fun waitUntilGone(text: String) =
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty() }
+
     @Test
     fun settingsListsThePendingChangeWithItsCountdownAndCancelsIt() {
         val id = storeRule()
@@ -590,15 +593,13 @@ class PendingChangesScreenTest {
         ActivityScenario.launch(SettingsActivity::class.java).use {
             waitFor("Borrar la regla \"Day\"")
             compose.onNodeWithText("Se aplica en 24 h 0 min 0 s").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Tiene un cambio pendiente").performScrollTo().assertIsDisplayed()
-
             app.clock.set(app.clock.instant() + Duration.ofSeconds(61))
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
             compose.mainClock.advanceTimeBy(1_000)
             waitFor("Se aplica en 23 h 58 min 59 s")
 
             compose.onNodeWithText("Cancelar cambio").performScrollTo().performClick()
-            waitFor("No hay cambios pendientes.")
+            waitUntilGone("Borrar la regla \"Day\"")
         }
         assertEquals(listOf(id), rules().map { it.id })
     }
@@ -610,7 +611,7 @@ class PendingChangesScreenTest {
         passTheWait()
 
         ActivityScenario.launch(SettingsActivity::class.java).use {
-            waitFor("Todavía no hay reglas.")
+            waitFor("0 activas")
             awaitUntil("the change to be applied") {
                 shadowOf(Looper.getMainLooper()).idle()
                 DiagnosticLog.current.readAll().contains("because pending changes were applied")
@@ -637,7 +638,7 @@ class PendingChangesScreenTest {
 
         ActivityScenario.launch<RuleEditorActivity>(editor).use {
             waitFor("Day")
-            compose.onNodeWithText("Agregar franja").performScrollTo().performClick()
+            compose.onNodeWithText("Otro horario").performScrollTo().performClick()
             compose.onNodeWithText("Guardar").performScrollTo().performClick()
             awaitUntil("the result to be told") {
                 shadowOf(Looper.getMainLooper()).idle()

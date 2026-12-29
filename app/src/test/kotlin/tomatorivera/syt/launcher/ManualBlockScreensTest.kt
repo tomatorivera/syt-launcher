@@ -64,7 +64,7 @@ class NewManualBlockScreenTest {
         pickInstagram()
         compose.onNodeWithText("Hasta hoy a las 11:00, dentro de 1 h").performScrollTo().assertIsDisplayed()
 
-        compose.onNodeWithText("Iniciar bloqueo").performScrollTo().performClick()
+        compose.onNodeWithText("Bloquear").performScrollTo().performClick()
         compose.waitUntil(WAIT_MS) { storedBlocks().isNotEmpty() }
 
         assertEquals(listOf(ManualBlock(1, setOf(INSTAGRAM), at(10), at(11))), storedBlocks())
@@ -84,7 +84,7 @@ class NewManualBlockScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText("Sitio: youtube.com").performScrollTo().assertIsDisplayed()
 
-        compose.onNodeWithText("Iniciar bloqueo").performScrollTo().performClick()
+        compose.onNodeWithText("Bloquear").performScrollTo().performClick()
         compose.waitUntil(WAIT_MS) { storedBlocks().isNotEmpty() }
 
         assertEquals(setOf<Target>(INSTAGRAM, Target.Domain("youtube.com")), storedBlocks().single().targets)
@@ -92,7 +92,7 @@ class NewManualBlockScreenTest {
 
     @Test
     fun withoutAppsItShowsWhatIsMissingAndStoresNothing() {
-        compose.onNodeWithText("Iniciar bloqueo").performScrollTo().performClick()
+        compose.onNodeWithText("Bloquear").performScrollTo().performClick()
 
         compose.onNodeWithText("Falta elegir al menos una app o un sitio.").performScrollTo().assertIsDisplayed()
         assertEquals(emptyList<ManualBlock>(), storedBlocks())
@@ -103,7 +103,7 @@ class NewManualBlockScreenTest {
 @Config(application = TestSytApplication::class)
 class ManualBlocksSectionTest {
     @get:Rule
-    val compose = createAndroidComposeRule<SettingsActivity>()
+    val compose = createAndroidComposeRule<ManualBlockActivity>()
 
     private val clock get() = ApplicationProvider.getApplicationContext<TestSytApplication>().clock
     private val alarms get() = shadowOf(app.getSystemService(AlarmManager::class.java))
@@ -118,15 +118,6 @@ class ManualBlocksSectionTest {
         listOf("Cancelar", "Borrar", "Quitar", "Detener").forEach {
             assertEquals(it, 0, compose.onAllNodes(hasText(it)).fetchSemanticsNodes().size)
         }
-    }
-
-    @Test
-    fun newManualBlockOpensTheScreen() {
-        compose.onNodeWithText("Nuevo bloqueo manual").performScrollTo().performClick()
-
-        val started = shadowOf(compose.activity).nextStartedActivity
-        assertEquals(ManualBlockActivity::class.java.name, started.component?.className)
-        assertEquals(ManualBlock.NEW_ID, started.getLongExtra(ManualBlockActivity.EXTRA_BLOCK_ID, -1))
     }
 
     @Test

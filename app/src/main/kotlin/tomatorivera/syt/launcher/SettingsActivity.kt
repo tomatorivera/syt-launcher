@@ -44,9 +44,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
-import tomatorivera.syt.launcher.rules.DeleteManualBlock
 import tomatorivera.syt.launcher.rules.MIN_REASON_LENGTH_RANGE
-import tomatorivera.syt.launcher.rules.ManualBlock
 import tomatorivera.syt.launcher.rules.NotificationLevels
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.ui.rememberTimeFormatter
@@ -73,18 +71,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     private val changesViewModel: ChangesViewModel by viewModels {
-        viewModelFactory {
-            initializer {
-                val app = sytApplication
-                ChangesViewModel(
-                    app.configChanges,
-                    app.ruleRepository,
-                    app.installedApps,
-                    app.clock,
-                    announce = { app.announceChanges(it, app.clock.zone) },
-                )
-            }
-        }
+        viewModelFactory { initializer { sytApplication.changesViewModel() } }
     }
 
     private val manualBlocksViewModel: ManualBlocksViewModel by viewModels {
@@ -144,7 +131,6 @@ class SettingsActivity : ComponentActivity() {
                     wallpaperViewModel,
                     notificationLevelsViewModel,
                     onOpenCrashReport = ::openCrashReport,
-                    onEditManualBlock = ::editManualBlock,
                     onOpenAppInfo = { openSystemSettings(appInfoIntent(this)) },
                     onOpenPermission = { openSystemSettings(it.settingsIntent(this)) },
                 )
@@ -183,10 +169,6 @@ class SettingsActivity : ComponentActivity() {
 
     private fun openCrashReport() =
         startActivity(Intent(this, DiagnosticsActivity::class.java).putExtra(DiagnosticsActivity.EXTRA_SHOW_REPORT, true))
-
-    private fun editManualBlock(id: Long) {
-        startActivity(Intent(this, ManualBlockActivity::class.java).putExtra(ManualBlockActivity.EXTRA_BLOCK_ID, id))
-    }
 }
 
 @Composable
@@ -202,6 +184,22 @@ private fun RulesRow(viewModel: RulesViewModel) {
 }
 
 @Composable
+private fun ManualBlocksRow(viewModel: ManualBlocksViewModel) {
+    val blocks by viewModel.manualBlocks.collectAsState()
+    val context = LocalContext.current
+    val time = rememberTimeFormatter()
+    val loaded = blocks.orEmpty()
+    val state = when (loaded.size) {
+        0 -> null
+        1 -> loaded.single().end.format(time)
+        else -> stringResource(R.string.settings_manual_blocks_count, loaded.size)
+    }
+    SettingsRow(R.drawable.ic_ban, stringResource(R.string.settings_manual_blocks), state) {
+        context.startActivity(Intent(context, ManualBlockActivity::class.java))
+    }
+}
+
+@Composable
 private fun SettingsScreen(
     notices: List<Notice>,
     homeScreen: Boolean,
@@ -214,7 +212,6 @@ private fun SettingsScreen(
     wallpaperViewModel: WallpaperViewModel,
     notificationLevelsViewModel: NotificationLevelsViewModel,
     onOpenCrashReport: () -> Unit,
-    onEditManualBlock: (Long) -> Unit,
     onOpenAppInfo: () -> Unit,
     onOpenPermission: (SystemPermission) -> Unit,
 ) {
@@ -251,46 +248,13 @@ private fun SettingsScreen(
             UndoSection(changesViewModel)
             WallpaperSection(wallpaperViewModel)
             RulesRow(rulesViewModel)
-            ManualBlocksSection(manualBlocksViewModel, changesViewModel, onEditManualBlock)
+            ManualBlocksRow(manualBlocksViewModel)
             ReasonPromptsSection(reasonPromptsViewModel, onPickReasonTargets)
             NotificationsSection(notificationLevelsViewModel)
             HistorySection()
             DiagnosticsSection()
         }
     }
-}
-
-/**
- * The manual blocks in progress, each with its end and a way to extend it, and the way to start one. A block can only
- * be cancelled inside the undo window of its creation.
- */
-@Composable
-private fun ManualBlocksSection(viewModel: ManualBlocksViewModel, changes: ChangesViewModel, onEdit: (Long) -> Unit) {
-    val blocks by viewModel.manualBlocks.collectAsState()
-    val windows by changes.undoWindows.collectAsState()
-    val now = countdownNow(changes::now, ticking = windows.isNotEmpty())
-    val resources = LocalResources.current
-    val time = rememberTimeFormatter()
-    Text(
-        text = stringResource(R.string.settings_manual_blocks),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(top = 12.dp),
-    )
-    val loaded = blocks.orEmpty()
-    if (loaded.isEmpty()) Text(stringResource(R.string.settings_manual_blocks_empty))
-    loaded.forEach { block ->
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(block.targets.map { resources.targetText(it, viewModel.labels) }.sorted().joinToString())
-                Text(untilText(block.end, viewModel.isToday(block.end), resources, time), style = MaterialTheme.typography.bodySmall)
-            }
-            windows.firstOrNull { it.isOpenAt(now) && it.revert == DeleteManualBlock(block.id) }?.let { window ->
-                TextButton(onClick = { changes.undo(window) }) { Text(stringResource(R.string.settings_cancel_manual_block)) }
-            }
-            TextButton(onClick = { onEdit(block.id) }) { Text(stringResource(R.string.settings_extend_manual_block)) }
-        }
-    }
-    OutlinedButton(onClick = { onEdit(ManualBlock.NEW_ID) }) { Text(stringResource(R.string.settings_new_manual_block)) }
 }
 
 /** The targets that require a reason and the minimum length of one. */

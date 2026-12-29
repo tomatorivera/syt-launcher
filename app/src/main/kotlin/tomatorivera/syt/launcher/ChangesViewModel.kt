@@ -65,3 +65,12 @@ class ChangesViewModel(
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+/** What [ChangesViewModel] is made of, for the screens that use it. */
+fun SytApplication.changesViewModel() = ChangesViewModel(
+    configChanges,
+    ruleRepository,
+    installedApps,
+    clock,
+    announce = { announceChanges(it, clock.zone) },
+)

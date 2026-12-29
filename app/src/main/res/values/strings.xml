@@ -80,7 +80,6 @@
     <string name="editor_pending_change">Esta regla tiene un cambio pendiente. Cancelalo en Configuración o esperá a que se aplique para editarla.</string>
     <string name="settings_manual_blocks">Bloqueo manual</string>
     <string name="settings_manual_blocks_empty">No hay bloqueos manuales en curso.</string>
-    <string name="settings_new_manual_block">Nuevo bloqueo manual</string>
     <string name="settings_extend_manual_block">Extender</string>
     <string name="settings_reason_prompts">Pedido de razón</string>
     <string name="settings_reason_prompts_empty">Ninguna app ni sitio pide una razón.</string>
@@ -92,7 +91,7 @@
     <string name="manual_block_title">Bloqueo manual</string>
     <string name="manual_block_extend_title">Extender bloqueo manual</string>
     <string name="manual_block_end_time">Hora de fin</string>
-    <string name="manual_block_start">Iniciar bloqueo</string>
+    <string name="manual_block_start">Bloquear</string>
     <string name="manual_block_extend">Extender</string>
     <string name="manual_block_until_today">Hasta hoy a las %1$s</string>
     <string name="manual_block_until_tomorrow">Hasta mañana a las %1$s</string>
@@ -315,4 +314,12 @@
         <item quantity="many">%1$d activas</item>
         <item quantity="other">%1$d activas</item>
     </plurals>
+    <string name="manual_block_until">Hasta</string>
+    <string name="manual_block_in_progress">En curso</string>
+    <plurals name="manual_block_cancel_window">
+        <item quantity="one">Lo podés cancelar solo en el primer minuto.</item>
+        <item quantity="many">Lo podés cancelar solo en los primeros %1$d minutos.</item>
+        <item quantity="other">Lo podés cancelar solo en los primeros %1$d minutos.</item>
+    </plurals>
+    <string name="settings_manual_blocks_count">%1$d en curso</string>
 </resources>
