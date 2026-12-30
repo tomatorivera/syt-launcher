@@ -17,7 +17,7 @@ Al repetir una prueba se actualizan su resultado y su commit; una prueba nueva s
 | [N7](#n7-abrir-una-notificación-filtrada) | El link de una descarga de Chrome abre el selector de Android. Se acepta. |
 | [D7](#d7-rescatar-el-celular-con-rescuesh) | Falta probar que saque a syt de accesibilidad, ahora que el servicio existe. |
 | [P1](#p1-cambio-de-hora-o-de-zona-horaria) | No se prueba en el celular, por decisión del usuario. |
-| [P2](#p2-rediseño) | El rediseño (#83 y #84) va a obligar a repetir las pruebas de pantallas. |
+| [P2](#p2-rediseño) | La versión 1.0.0 salió con el rediseño sin probar en el celular. Hay que repetir las pruebas de pantallas. |
 
 ## Bloqueo
 
@@ -341,4 +341,4 @@ Al repetir una prueba se actualizan su resultado y su commit; una prueba nueva s
 ### P2. Rediseño
 - **Procedimiento:** recorrer todas las pantallas y compararlas con el diseño; repetir L1, L2 y L3.
 - **Esperado:** se ven como el diseño, con los íconos en blanco y negro y la hora en el formato de Android, y el launcher sigue igual de rápido.
-- **Resultado:** ⏳ En desarrollo (#83 y #84).
+- **Resultado:** ⏳ Publicado en la 1.0.0 (#83 y #84) con tests e imágenes de cada pantalla, sin probarlo en el celular, por decisión del usuario.
