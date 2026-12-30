@@ -1,4 +1,9 @@
-# SaveYourTime L
+![SaveYourTime L: ¿Para qué entrás?](assets/banner.png)
+
+[![Última versión](https://img.shields.io/github/v/release/tomatorivera/syt-launcher?label=versi%C3%B3n&labelColor=1a1a1a&color=ededed)](https://github.com/tomatorivera/syt-launcher/releases/latest)
+[![Android 13 o superior](https://img.shields.io/badge/Android-13%2B-ededed?logo=android&logoColor=white&labelColor=1a1a1a)](#instalar)
+[![Sin permiso de Internet](https://img.shields.io/badge/Internet-sin%20permiso-ededed?labelColor=1a1a1a)](#privacidad)
+[![Licencia GPL-3.0](https://img.shields.io/github/license/tomatorivera/syt-launcher?label=licencia&labelColor=1a1a1a&color=ededed)](LICENSE)
 
 Un launcher para Android que ayuda a usar menos el celular por impulso, sobre todo el scroll al despertar y antes de dormir. Bloquea apps y sitios en los horarios que elijas, o te pregunta para qué querés entrar. Visibiliza aquellos malos hábitos que llevamos a cabo de manera automática y agrega fricción a los mismos, en fin, conceptos que leí en libros.
 
