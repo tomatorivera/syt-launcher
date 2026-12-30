@@ -30,12 +30,13 @@ import tomatorivera.syt.launcher.rules.groupSummaryAction
 import tomatorivera.syt.launcher.rules.notificationAction
 
 /**
- * How long a group is left, after the last of it that arrived, before taking off the panel all of it that goes, at once.
- * SystemUI doesn't draw a group until 200 ms pass without news of it (Android 13, GroupCoalescer), but taking one of it
- * off draws the rest: so they leave together, before that. Android also drops with a summary what of its group it hasn't
- * posted yet, so this is what an app has to post the rest of a group after its summary: the longer, the safer.
+ * How long a group is left, after the last that arrived of what of it goes, before all of that is taken off the panel at
+ * once (#96). The aim is to do it before SystemUI draws the group: by its source for Android 13 (GroupCoalescer), it
+ * holds a group until 200 ms pass without news of it, 500 ms at most, and draws the rest of it if one of it is taken off
+ * meanwhile; not yet seen on a device. Android also drops with a summary what of its group it hasn't posted yet, so this
+ * is also what an app has to post the rest of a group after its summary: the longer, the safer.
  */
-private const val GROUP_WAIT_MS = 150L
+internal const val GROUP_WAIT_MS = 150L
 
 /**
  * Takes the notifications of the apps that are not Normal off Android's panel, storing those of the filtered ones.
@@ -50,7 +51,10 @@ class NotificationService : NotificationListenerService() {
     private var connection: CoroutineScope? = null
     private var levels = NotificationLevels()
 
-    /** One of a group, already stored if it has to be, that leaves the panel with the rest of it. */
+    /** One that arrived. */
+    private class Arrival(val at: Long)
+
+    /** A notification already stored if it has to be, ready to leave the panel. */
     private class Leaving(
         val posted: StatusBarNotification,
         val level: NotificationLevel,
@@ -58,14 +62,31 @@ class NotificationService : NotificationListenerService() {
         val arrivedAt: Long,
     )
 
-    // All by group key: the groups that had something besides their summary, the pending looks at groups, what is ready
-    // to leave with each one (by notification key), the summaries left for the others of their group and when each
-    // summary arrived.
-    private val groupsWithMembers = mutableSetOf<String>()
-    private val groupLooks = mutableMapOf<String, Job>()
-    private val leaving = mutableMapOf<String, MutableMap<String, Leaving>>()
-    private val heldSummaries = mutableSetOf<String>()
-    private val summaryArrivals = mutableMapOf<String, Long>()
+    private class Group {
+        /** Whether it had something besides its summary. */
+        var hasHadMembers = false
+        var look: Job? = null
+
+        /** What leaves with the group, by notification key. */
+        val leaving = mutableMapOf<String, Leaving>()
+
+        /** Whether its summary was left for the others of the group. */
+        var isSummaryHeld = false
+        var summaryArrivedAt: Long? = null
+
+        /** Once its summary is gone, a later one on its own is all the app sent. */
+        fun startOver() {
+            hasHadMembers = leaving.isNotEmpty()
+            isSummaryHeld = false
+            summaryArrivedAt = null
+        }
+    }
+
+    // By group key.
+    private val groups = mutableMapOf<String, Group>()
+
+    // The last that arrived of each notification, by its key.
+    private val latest = mutableMapOf<String, Arrival>()
 
     // In the order they arrived, so an update is never stored before what it replaces.
     private val order = Mutex()
@@ -73,7 +94,7 @@ class NotificationService : NotificationListenerService() {
     override fun onListenerConnected() {
         log.info(LogComponent.Notifications, "Notification listener connected")
         sytApplication.isNotificationListenerConnected = true
-        connection?.cancel()
+        reset()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         connection = scope
         scope.launch { purgeExpired() }
@@ -107,107 +128,120 @@ class NotificationService : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (levelOf(sbn) == NotificationLevel.Normal) return
-        val group = sbn.groupKey
+        latest -= sbn.key
+        val group = groups[sbn.groupKey] ?: return
+        group.leaving -= sbn.key
         if (sbn.isGroupSummary) {
-            // The group starts over: a later summary on its own is all the app sent.
-            groupsWithMembers -= group
-            heldSummaries -= group
-            summaryArrivals -= group
-        } else if (group in heldSummaries) {
-            // Its wait is over already: only the others of its group were keeping it.
-            lookAtGroup(group, afterMs = 0)
+            group.startOver()
+        } else if (group.isSummaryHeld) {
+            // With the wait too: what takes its place may not be posted yet.
+            lookAtGroup(sbn.groupKey)
         }
     }
 
     private fun stop() {
         sytApplication.isNotificationListenerConnected = false
+        reset()
+        levels = NotificationLevels()
+    }
+
+    /** Ends what is under way and forgets what has arrived. */
+    private fun reset() {
         connection?.cancel()
         connection = null
-        levels = NotificationLevels()
-        groupsWithMembers.clear()
-        groupLooks.clear()
-        leaving.clear()
-        heldSummaries.clear()
-        summaryArrivals.clear()
+        groups.clear()
+        latest.clear()
     }
 
     private fun levelOf(posted: StatusBarNotification): NotificationLevel =
         levels.inEffect(Target.App(posted.packageName), syt = Target.App(packageName))
 
     private fun handle(posted: StatusBarNotification) {
+        val arrival = Arrival(SystemClock.uptimeMillis())
+        latest[posted.key] = arrival
+        // What was ready to leave under its key is an older version.
+        groups[posted.groupKey]?.leaving?.remove(posted.key)
         val level = levelOf(posted)
         if (level == NotificationLevel.Normal) return
-        val arrivedAt = SystemClock.uptimeMillis()
-        val group = posted.groupKey
-        if (posted.isGroup) {
-            // What was ready to leave under its key is an older version: this one has to be stored first.
-            leaving[group]?.remove(posted.key)
-            lookAtGroup(group, afterMs = GROUP_WAIT_MS)
-        }
+        val action = notificationAction(level, posted.isClearable)
+        val isInGroup = posted.isGroup || posted.isGroupSummary
+        val group = if (isInGroup) groups.getOrPut(posted.groupKey) { Group() } else null
+        // What isn't leaving doesn't postpone the look.
+        if (group != null && action != NotificationAction.Keep) lookAtGroup(posted.groupKey)
         if (posted.isGroupSummary) {
-            summaryArrivals[group] = arrivedAt
+            group?.summaryArrivedAt = arrival.at
             return
         }
-        if (posted.isGroup) groupsWithMembers += group
-        val action = notificationAction(level, posted.isClearable)
+        group?.hasHadMembers = true
         if (action == NotificationAction.Keep) {
             log.debug(LogComponent.Notifications, "${describe(posted, level)}: left, it can't be dismissed")
             return
         }
         connection?.launch {
             order.withLock {
-                val isStored = action == NotificationAction.SaveAndRemove
-                // Left in the panel if it can't be stored, so it isn't lost.
-                if (isStored && !store(posted, describe(posted, level))) return@withLock
-                val ready = Leaving(posted, level, isStored, arrivedAt)
-                if (posted.isGroup) leaving.getOrPut(group) { mutableMapOf() }[posted.key] = ready else remove(ready)
+                val ready = readyToLeave(action, posted, level, arrival.at) ?: return@withLock
+                // Only the latest one may make its key leave: an older one could take a newer one off unsaved.
+                if (latest[posted.key] !== arrival) return@withLock
+                if (group == null) takeOffPanel(ready) else group.leaving[posted.key] = ready
             }
         }
     }
 
     // In place of the pending look, if any. The lock is taken after what arrived before it has been stored.
-    private fun lookAtGroup(group: String, afterMs: Long) {
+    private fun lookAtGroup(key: String) {
         val scope = connection ?: return
-        heldSummaries -= group
-        groupLooks.remove(group)?.cancel()
-        groupLooks[group] = scope.launch {
-            delay(afterMs)
-            order.withLock { takeOff(group) }
+        val group = groups[key] ?: return
+        group.isSummaryHeld = false
+        group.look?.cancel()
+        group.look = scope.launch {
+            delay(GROUP_WAIT_MS)
+            order.withLock { takeOff(key) }
         }
     }
 
-    /** Takes off the panel what of [group] is ready to leave and, if nothing else of it stays, its summary. */
-    private suspend fun takeOff(group: String) {
+    /** Takes off the panel what of the group [key] is ready to leave and, if nothing else of it stays, its summary. */
+    private suspend fun takeOff(key: String) {
+        val group = groups[key] ?: return
         // A level may have changed to Normal during the wait.
-        val gone = leaving.remove(group).orEmpty().filterValues { levelOf(it.posted) != NotificationLevel.Normal }
-        gone.values.forEach(::remove)
-        val ofGroup = panel().filter { it.groupKey == group }
+        val gone = group.leaving.filterValues { levelOf(it.posted) != NotificationLevel.Normal }
+        group.leaving.clear()
+        gone.values.forEach(::takeOffPanel)
+        val ofGroup = panel().filter { it.groupKey == key }
         val summary = ofGroup.firstOrNull { it.isGroupSummary } ?: return
         val level = levelOf(summary)
         if (level == NotificationLevel.Normal) return
         // Those just removed may still be listed.
-        val hasOthers = ofGroup.any { !it.isGroupSummary && it.key !in gone }
-        if (hasOthers) {
-            groupsWithMembers += group
-            heldSummaries += group
+        if (ofGroup.any { !it.isGroupSummary && it.key !in gone }) {
+            group.hasHadMembers = true
+            group.isSummaryHeld = true
         }
-        val action = groupSummaryAction(level, summary.isClearable, hasOthers, group in groupsWithMembers)
+        val action = groupSummaryAction(level, summary.isClearable, group.isSummaryHeld, group.hasHadMembers)
         if (action == NotificationAction.Keep) {
             log.debug(LogComponent.Notifications, "${describe(summary, level)}: left, it can't be removed yet")
             return
         }
-        val isStored = action == NotificationAction.SaveAndRemove
-        if (isStored && !store(summary, describe(summary, level))) return
-        remove(Leaving(summary, level, isStored, summaryArrivals[group] ?: SystemClock.uptimeMillis()))
+        val arrivedAt = group.summaryArrivedAt ?: SystemClock.uptimeMillis()
+        takeOffPanel(readyToLeave(action, summary, level, arrivedAt) ?: return)
     }
 
-    private fun remove(leaving: Leaving) {
-        val what = describe(leaving.posted, leaving.level)
+    /** Stores [posted] if [action] says so. Null if it couldn't be: it is left in the panel, so it isn't lost. */
+    private suspend fun readyToLeave(
+        action: NotificationAction,
+        posted: StatusBarNotification,
+        level: NotificationLevel,
+        arrivedAt: Long,
+    ): Leaving? {
+        val mustStore = action == NotificationAction.SaveAndRemove
+        if (mustStore && !store(posted, describe(posted, level))) return null
+        return Leaving(posted, level, isStored = mustStore, arrivedAt)
+    }
+
+    private fun takeOffPanel(one: Leaving) {
+        val what = describe(one.posted, one.level)
         try {
-            cancelNotification(leaving.posted.key)
-            val done = if (leaving.isStored) "stored and removed" else "removed"
-            log.info(LogComponent.Notifications, "$what: $done after ${SystemClock.uptimeMillis() - leaving.arrivedAt} ms")
+            cancelNotification(one.posted.key)
+            val done = if (one.isStored) "stored and removed" else "removed"
+            log.info(LogComponent.Notifications, "$what: $done after ${SystemClock.uptimeMillis() - one.arrivedAt} ms")
         } catch (e: SecurityException) {
             log.error(LogComponent.Notifications, "$what: not removed, access lost", e)
         }
