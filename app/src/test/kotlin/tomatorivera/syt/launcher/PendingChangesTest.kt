@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import android.app.Activity
 import android.app.AlarmManager
 import android.content.Intent
 import android.database.sqlite.SQLiteException
@@ -40,6 +41,7 @@ import tomatorivera.syt.launcher.data.SytDatabase
 import tomatorivera.syt.launcher.data.UndoWindowEntity
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.Access
+import tomatorivera.syt.launcher.rules.AddReasonPrompt
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.BlockDuringRule
 import tomatorivera.syt.launcher.rules.ChangeRequest
@@ -47,11 +49,13 @@ import tomatorivera.syt.launcher.rules.CreateManualBlock
 import tomatorivera.syt.launcher.rules.DeleteRule
 import tomatorivera.syt.launcher.rules.ExtendManualBlock
 import tomatorivera.syt.launcher.rules.ManualBlock
+import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.PendingChange
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Rule as DomainRule
 import tomatorivera.syt.launcher.rules.SaveRule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
+import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.SetRuleActive
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.TimeSlot
@@ -567,6 +571,68 @@ class UndoScreenTest {
     private fun createBlock() {
         val start = LocalDateTime.of(2026, 12, 15, 10, 0)
         submit(CreateManualBlock(setOf(INSTAGRAM), start, start.plusHours(2)))
+    }
+
+    /** The screen of a topic lists its own change, not that of another, and undoes it there. */
+    private fun <T : Activity> undoesOnItsScreen(screen: Class<T>, title: String, foreign: String) {
+        ActivityScenario.launch<T>(screen).use {
+            waitFor(title)
+            compose.onNodeWithText(foreign).assertDoesNotExist()
+
+            compose.onNodeWithContentDescription("Deshacer").performClick()
+
+            waitUntilGone(title)
+        }
+    }
+
+    @Test
+    fun theRulesScreenUndoesItsOwnChanges() {
+        submit(SaveRule(allDay()))
+        submit(SetNotificationLevel(INSTAGRAM, NotificationLevel.Ignored))
+
+        undoesOnItsScreen(
+            RulesActivity::class.java,
+            "Crear la regla \"Day\"",
+            "Pasar las notificaciones de Instagram a Ignorada",
+        )
+
+        assertEquals(emptyList<DomainRule>(), rules())
+    }
+
+    @Test
+    fun theNotificationLevelsScreenUndoesItsOwnChanges() {
+        submit(SaveRule(allDay()))
+        submit(SetNotificationLevel(INSTAGRAM, NotificationLevel.Ignored))
+
+        undoesOnItsScreen(
+            NotificationLevelsActivity::class.java,
+            "Pasar las notificaciones de Instagram a Ignorada",
+            "Crear la regla \"Day\"",
+        )
+
+        val level = runBlocking { app.notificationRepository.levels.first().of(INSTAGRAM) }
+        assertEquals(NotificationLevel.Normal, level)
+        assertEquals(1, rules().size)
+    }
+
+    @Test
+    fun theReasonPromptsScreenUndoesItsOwnChanges() {
+        submit(SaveRule(allDay()))
+        submit(AddReasonPrompt(INSTAGRAM))
+
+        undoesOnItsScreen(ReasonPromptsActivity::class.java, "Pedir razón para Instagram", "Crear la regla \"Day\"")
+
+        assertEquals(emptyList<Any>(), runBlocking { app.reasonRepository.currentPrompts() })
+    }
+
+    @Test
+    fun theManualBlockScreenUndoesItsOwnChanges() {
+        submit(SaveRule(allDay()))
+        createBlock()
+
+        undoesOnItsScreen(ManualBlockActivity::class.java, "Bloqueo manual de Instagram", "Crear la regla \"Day\"")
+
+        assertEquals(emptyList<ManualBlock>(), runBlocking { app.manualBlockRepository.manualBlocks.first() })
     }
 
     @Test
