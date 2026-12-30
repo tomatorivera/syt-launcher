@@ -12,6 +12,10 @@ Además, un cambio solo se aplica al instante si tampoco afloja sobre los estado
 
 Las combinaciones posibles crecen exponencialmente con los pendientes y los deshaceres, así que no se prueban una por una: lo que bloquea un objetivo en un minuto es lo más fuerte de lo que dice cada regla por separado (bloquear le gana a permitir, y permitir a negar fuera de franja), y cada pendiente o deshacer cambia una sola regla. Alcanza con saber qué versiones puede tener cada regla. La respuesta es exacta y no hay tope de cambios relacionados. Las reglas, los pedidos de razón y el mínimo no se afectan entre sí, así que cada uno se mira solo con los de su clase.
 
+Dentro del margen de un cambio que endureció, un pedido que afloja lo que rige se aplica al instante si no queda más flojo que el estado anterior a ese cambio, con la misma comparación y las mismas alternativas. Para eso pueden estar abiertos varios márgenes de una misma entidad: otro cambio que endurece no los reemplaza ni los alarga, y lo que se toma de vuelta no abre uno nuevo. Se cierran los que ya no tienen nada que devolver, los que devolverían algo más estricto en unas cosas y más flojo en otras que lo que quedó, y todos cuando se aplica un cambio que esperó. La pantalla ofrece deshacer solo el más viejo. No hace falta guardar nada nuevo: los márgenes ya guardan cómo revertir.
+
+Un pedido sobre algo con un cambio en espera toma su lugar en la misma transacción: si pide lo que rige, lo cancela; si pide lo que ya espera, no reinicia el plazo; si no, el nuevo espera sus 24 horas completas.
+
 Deshacer devuelve la entidad completa como estaba antes del cambio, aunque después se haya editado sin cambiar lo que bloquea (por ejemplo, las franjas de una regla desactivada). Si no, esa edición volvería con la regla y aflojaría sin esperar.
 
 Los plazos se guardan como instantes, no como hora local, para que un cambio de zona horaria no los acorte. Cambiar el reloj no se defiende (ADR 0001).
