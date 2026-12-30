@@ -1,5 +1,7 @@
 package tomatorivera.syt.launcher
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,8 +55,10 @@ private val ChangeRequest.topic: ChangeTopic
 /** Both sections, as the screen of one [topic] shows them above its own content. */
 @Composable
 fun TopicChanges(viewModel: ChangesViewModel, topic: ChangeTopic) {
-    PendingChanges(viewModel, topic)
-    UndoableChanges(viewModel, topic)
+    Column(Modifier.padding(bottom = 8.dp)) {
+        PendingChanges(viewModel, topic)
+        UndoableChanges(viewModel, topic)
+    }
 }
 
 /** The changes waiting to be applied, each with how long is left and a way to cancel it; only [topic]'s, when given. */
