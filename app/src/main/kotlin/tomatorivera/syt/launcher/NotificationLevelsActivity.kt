@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,8 +38,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.rules.NotificationLevel
+import tomatorivera.syt.launcher.rules.matching
 import tomatorivera.syt.launcher.ui.BackBar
+import tomatorivera.syt.launcher.ui.Hint
 import tomatorivera.syt.launcher.ui.ScreenTitle
+import tomatorivera.syt.launcher.ui.SearchField
 import tomatorivera.syt.launcher.ui.SytColors
 import tomatorivera.syt.launcher.ui.SytIcon
 import tomatorivera.syt.launcher.ui.SytLazyScreen
@@ -71,13 +75,22 @@ const val LEVELS_LIST_TAG = "levels_list"
 @Composable
 private fun NotificationLevelsScreen(viewModel: NotificationLevelsViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
+    val query = viewModel.query
+    val apps = remember(state?.apps, query) { state?.apps?.matching(query) { it.label } }
     SytLazyScreen(Modifier.testTag(LEVELS_LIST_TAG)) {
         item {
             BackBar(onBack)
             ScreenTitle(stringResource(R.string.settings_notifications), Modifier.padding(top = 12.dp, bottom = 14.dp))
             NotificationsSection(viewModel)
+            SearchField(
+                query,
+                viewModel::onQueryChange,
+                placeholder = stringResource(R.string.search_apps),
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+            if (apps?.isEmpty() == true) Hint(stringResource(R.string.search_no_results))
         }
-        items(state?.apps.orEmpty(), key = { it.app.packageName }) { app -> LevelRow(app, viewModel) }
+        items(apps.orEmpty(), key = { it.app.packageName }) { app -> LevelRow(app, viewModel) }
     }
 }
 

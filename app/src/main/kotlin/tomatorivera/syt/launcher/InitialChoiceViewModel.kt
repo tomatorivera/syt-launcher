@@ -1,5 +1,8 @@
 package tomatorivera.syt.launcher
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,6 +36,14 @@ class InitialChoiceViewModel(
     suggestions: () -> Set<Target.App>,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
+    /** What the list of apps is searched by. */
+    var query by mutableStateOf("")
+        private set
+
+    fun onQueryChange(value: String) {
+        query = value
+    }
+
     /**
      * The package names of the apps marked; it starts with the suggested ones. Saved, so what is marked stays if the
      * process is closed, and `null` until there is something to mark.

@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -22,8 +23,11 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import tomatorivera.syt.launcher.rules.NotificationLevel
+import tomatorivera.syt.launcher.rules.matching
+import tomatorivera.syt.launcher.ui.Hint
 import tomatorivera.syt.launcher.ui.ItemRow
 import tomatorivera.syt.launcher.ui.ScreenTitle
+import tomatorivera.syt.launcher.ui.SearchField
 import tomatorivera.syt.launcher.ui.SytButton
 import tomatorivera.syt.launcher.ui.SytButtonKind
 import tomatorivera.syt.launcher.ui.SytCheckbox
@@ -63,9 +67,11 @@ private fun InitialChoiceScreen(viewModel: InitialChoiceViewModel, onMade: () ->
     val choice by viewModel.choice.collectAsState()
     val isMade = choice?.isMade == true
     LaunchedEffect(isMade) { if (isMade) onMade() }
-    val apps = choice?.apps
+    val all = choice?.apps
+    val query = viewModel.query
+    val apps = remember(all, query) { all?.matching(query) { it.label } }
     SytLazyScreen(
-        bottom = apps?.let {
+        bottom = all?.let {
             {
                 SytButton(
                     stringResource(R.string.choice_confirm),
@@ -84,6 +90,13 @@ private fun InitialChoiceScreen(viewModel: InitialChoiceViewModel, onMade: () ->
                 color = SytColors.Secondary,
                 style = SytType.Body,
             )
+            SearchField(
+                query,
+                viewModel::onQueryChange,
+                placeholder = stringResource(R.string.search_apps),
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            if (apps?.isEmpty() == true) Hint(stringResource(R.string.search_no_results))
         }
         if (apps == null) {
             item { CircularProgressIndicator() }

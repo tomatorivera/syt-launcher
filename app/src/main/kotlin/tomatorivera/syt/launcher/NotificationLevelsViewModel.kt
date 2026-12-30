@@ -1,5 +1,8 @@
 package tomatorivera.syt.launcher
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +45,14 @@ class NotificationLevelsViewModel(
     private val retention: NotificationRetentionStore,
     private val announce: (List<ChangeResult>) -> Unit,
 ) : ViewModel() {
+    /** What the list of apps is searched by. */
+    var query by mutableStateOf("")
+        private set
+
+    fun onQueryChange(value: String) {
+        query = value
+    }
+
     /** How many days filtered notifications are kept. */
     val retentionDays: StateFlow<Int> get() = retention.days
 

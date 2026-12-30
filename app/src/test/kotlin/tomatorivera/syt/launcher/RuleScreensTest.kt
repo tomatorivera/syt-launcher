@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -31,6 +32,7 @@ import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,6 +45,7 @@ import tomatorivera.syt.launcher.rules.DoNotDisturbRule
 import tomatorivera.syt.launcher.rules.Rule as DomainRule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
 import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.ui.SEARCH_FIELD_TAG
 import tomatorivera.syt.launcher.rules.TimeSlot
 
 private val repository get() = ApplicationProvider.getApplicationContext<SytApplication>().ruleRepository
@@ -242,7 +245,7 @@ class AppPickerTest {
         val shown = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().mapNotNull { node ->
             node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
         }
-        val controls = setOf("Listo", "Sitio, por ejemplo youtube.com")
+        val controls = setOf("Listo", "Buscar app o escribir un sitio")
         assertEquals(listOf("chrome", "Instagram", "X"), shown.filter { it !in controls })
     }
 }
@@ -253,11 +256,22 @@ class AppPickerSitesTest {
     @get:Rule
     val compose = createAndroidComposeRule<AppPickerActivity>()
 
-    private fun addSite(text: String) {
+    private fun search(text: String) {
         // The chosen sites are listed with the apps, once those are read.
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Instagram")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Sitio, por ejemplo youtube.com").performTextReplacement(text)
-        compose.onNodeWithContentDescription("Agregar sitio").performClick()
+        compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextReplacement(text)
+    }
+
+    private fun addSite(text: String) {
+        search(text)
+        compose.onNodeWithText("Agregar sitio youtube.com").performClick()
+    }
+
+    private fun shows(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun result(): Set<Target>? {
+        compose.onNodeWithText("Listo").performClick()
+        return AppPickerActivity.targetsIn(shadowOf(compose.activity).resultIntent)
     }
 
     @Test
@@ -265,25 +279,32 @@ class AppPickerSitesTest {
         addSite("https://www.YouTube.com/feed")
 
         compose.onNodeWithText("Sitio: youtube.com").assertIsDisplayed()
-        compose.onNodeWithText("Listo").performClick()
-        val result = shadowOf(compose.activity).resultIntent
-        assertEquals(setOf<Target>(Target.Domain("youtube.com")), AppPickerActivity.targetsIn(result))
+        // The search is over once the site is added.
+        compose.onNodeWithText("Instagram").assertIsDisplayed()
+        assertEquals(setOf<Target>(Target.Domain("youtube.com")), result())
     }
 
     @Test
-    fun aTextThatIsNotADomainIsRejectedWithItsMessage() {
-        addSite("youtube")
+    fun aTextThatIsNotADomainOffersNoSite() {
+        search("youtube")
 
-        compose.onNodeWithText("Escribí el sitio completo, por ejemplo youtube.com.").assertIsDisplayed()
-        compose.onNodeWithText("Listo").performClick()
-        assertEquals(emptySet<Target>(), AppPickerActivity.targetsIn(shadowOf(compose.activity).resultIntent))
+        assertFalse(shows("Agregar sitio youtube"))
+        compose.onNodeWithText("No hay resultados.").assertIsDisplayed()
+        assertEquals(emptySet<Target>(), result())
     }
 
     @Test
-    fun textWithSpacesIsRejectedWithItsMessage() {
-        addSite("hola mundo")
+    fun theSearchNarrowsTheAppsAndKeepsWhatIsMarked() {
+        search("")
+        compose.onNodeWithText("Instagram").performClick()
 
-        compose.onNodeWithText("Un sitio solo puede tener letras, números, guiones y puntos.").assertIsDisplayed()
+        search("CHRÓ")
+        compose.onNodeWithText("chrome").assertIsDisplayed()
+        assertFalse(shows("Instagram"))
+
+        compose.onNodeWithContentDescription("Borrar la búsqueda").performClick()
+        compose.onNodeWithText("Instagram").assertIsDisplayed()
+        assertEquals(setOf<Target>(Target.App("com.instagram.android")), result())
     }
 
     @Test

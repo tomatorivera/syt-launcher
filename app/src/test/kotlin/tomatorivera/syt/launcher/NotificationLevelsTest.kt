@@ -8,6 +8,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
@@ -30,6 +33,7 @@ import tomatorivera.syt.launcher.rules.NotificationLevel.Normal
 import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.UNDO_WINDOW
+import tomatorivera.syt.launcher.ui.SEARCH_FIELD_TAG
 
 private const val WAIT_MS = 10_000L
 private val INSTAGRAM = Target.App("com.instagram.android")
@@ -169,6 +173,21 @@ class NotificationLevelsTest {
             }
             compose.waitUntil(WAIT_MS) { compose.onAllNodes(filtered and isNotEnabled()).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(filtered).assertIsNotEnabled()
+        }
+    }
+
+    @Test
+    fun theLevelsAreSearchedByName() {
+        ActivityScenario.launch(NotificationLevelsActivity::class.java).use {
+            val instagram = hasContentDescription("Filtrada para Instagram")
+            compose.waitUntil(WAIT_MS) { compose.onAllNodes(instagram).fetchSemanticsNodes().isNotEmpty() }
+
+            compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextReplacement("CHRÓ")
+
+            compose.onNodeWithText("chrome").assertExists()
+            compose.onNode(instagram).assertDoesNotExist()
+            compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextReplacement("zzz")
+            compose.onNodeWithText("No hay resultados.").assertExists()
         }
     }
 
