@@ -31,7 +31,7 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 - Every ticket has at least one commit, so the history shows each ticket's slice. Pushed branches are not rewritten: fixes are new commits, and changes from `dev` come in with a merge.
 - Implementers run `/implement` with their ticket. Use `/tdd` at the seams agreed in the spec.
 - Commits follow Conventional Commits, in English (`feat: ...`, `fix: ...`).
-- Before opening the PR, the full suite must pass locally on the spec branch: `./gradlew test`.
+- Before opening the PR, the full suite must pass locally on the spec branch: `./gradlew test lintDebug lintRelease`.
 - Open the PR against `dev` with `gh pr create`. The description includes `Closes #<spec>` and a `Closes #<ticket>` line for each ticket (so the code review finds the spec and its tickets), what changed, and how it was verified.
 
 ## 4. Code review
@@ -41,14 +41,14 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 - The orchestrator posts the findings as a PR comment (`gh pr comment`), with its own triage: what must be fixed before merge and what is accepted as is, with the reason. The orchestrator sets that criterion, not the implementer.
 - The orchestrator sends the must-fix items to the implementer that wrote the code (never a new agent). The implementer fixes them on the same branch, pushes, and replies to the review comment with what it fixed.
 - The orchestrator checks the implementer's report.
-- CI must be green: every PR against `dev` that changes more than documentation runs `.github/workflows/ci.yml`, with the unit tests, the integration tests (see [Tests](#tests)) and lint.
+- The full local suite, `./gradlew test lintDebug lintRelease`, must have passed on the PR's last commit that changes more than documentation. PRs don't run CI, so as not to spend its minutes: `.github/workflows/ci.yml` is only started by hand (`gh workflow run ci.yml --ref <branch>`).
 
 ## 4b. Checks on the phone and merge
 
 - The orchestrator warns the user before using the phone and waits for their OK (the phone must be left alone). Then it delegates the command checks to a phone tester agent (Sonnet): with the phone connected, the tester installs the PR build with `./build.sh` and runs every check that works through commands: `adb logcat`, `adb shell` (`am crash`, `run-as`, `settings`, `cmd role`…), and the repo scripts. Before a check changes a phone setting (accessibility services, default launcher), the tester saves the current value and restores it afterwards. It never changes the time zone or the date, never reboots unless asked, and never runs `uiautomator dump` (it unbinds the accessibility services). The orchestrator stays responsible: it reviews the tester's evidence, investigates failures, and posts the results on the PR.
 - Every check on the phone, by command or by the user, is recorded in `docs/pruebas-manuales.md` (in Spanish): name, procedure, expected, result, and the commit of the installed build. Repeating a check updates its entry. No private data.
 - The user gets only a short list of the strictly manual checks (touching the screen, judging what it shows), and reports back.
-- The orchestrator merges the PR into `dev` with a merge commit (`gh pr merge --merge`) when: the must-fix items are fixed, CI is green, the command checks passed, and the user reported that the manual checks passed. Stacked PRs are merged in order, moving each child to `dev` (`gh pr edit --base dev`) once its parent is merged.
+- The orchestrator merges the PR into `dev` with a merge commit (`gh pr merge --merge`) when: the must-fix items are fixed, the full local suite passed, the command checks passed, and the user reported that the manual checks passed. Stacked PRs are merged in order, moving each child to `dev` (`gh pr edit --base dev`) once its parent is merged.
 - `dev` isn't GitHub's default branch, so `Closes #n` doesn't close anything when merging into it: after the merge, the orchestrator closes the spec and its tickets with `gh issue close`, with a comment linking the PR.
 - The implementers never merge.
 - If the phone isn't available, the user may allow merging into `dev` before the checks. The issues stay open until the checks pass.
@@ -65,9 +65,9 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 
 | Kind | Where | Runs on |
 |---|---|---|
-| Unit | `rules` module (pure Kotlin) | PC and CI, `./gradlew test` |
-| Integration | `app` module, JVM tests with Robolectric that exercise Android components together (see `SettingsActivityTest`) | PC and CI, `./gradlew test` |
-| On device, by command | The phone tester agent (for the orchestrator), with `./build.sh`, `adb` and the scripts | Phone only; not in CI |
-| On device, manual | The user: only what needs the screen | Phone only; not in CI |
+| Unit | `rules` module (pure Kotlin) | PC and release, `./gradlew test` |
+| Integration | `app` module, JVM tests with Robolectric that exercise Android components together (see `SettingsActivityTest`) | PC and release, `./gradlew test` |
+| On device, by command | The phone tester agent (for the orchestrator), with `./build.sh`, `adb` and the scripts | Phone only |
+| On device, manual | The user: only what needs the screen | Phone only |
 
-CI runs `./gradlew test` on every PR against `dev` that changes more than documentation, and the release runs it again before publishing, so both unit and integration tests must run without a phone or emulator.
+The release runs `./gradlew test` before publishing, the only run outside the PC, so both unit and integration tests must run without a phone or emulator.
