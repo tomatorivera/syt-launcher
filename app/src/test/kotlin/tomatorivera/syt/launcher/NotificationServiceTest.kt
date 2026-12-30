@@ -646,6 +646,22 @@ class NotificationServiceTest {
     }
 
     @Test
+    fun theLogSaysHowFarApartTheArrivalsOfAGroupAre() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        post(summary(CHAT, 1))
+        goesBy(STEP_MS)
+        post(member(2))
+
+        await("the arrivals were not logged") {
+            val log = DiagnosticLog.current.readAll()
+            "level filtered, group summary: arrived in its group, first" in log &&
+                "level filtered: arrived in its group, $STEP_MS ms after the previous one" in log
+        }
+    }
+
+    @Test
     fun whatIsNotInAGroupLeavesAtOnce() {
         setLevel(CHAT, Filtered)
         connect()

@@ -73,6 +73,7 @@ class NotificationService : NotificationListenerService() {
         /** Whether its summary was left for the others of the group. */
         var isSummaryHeld = false
         var summaryArrivedAt: Long? = null
+        var lastArrivedAt: Long? = null
 
         /** Once its summary is gone, a later one on its own is all the app sent. */
         fun startOver() {
@@ -124,6 +125,7 @@ class NotificationService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (sbn.isGroup) logArrival(sbn)
         handle(sbn)
     }
 
@@ -151,6 +153,17 @@ class NotificationService : NotificationListenerService() {
         connection = null
         groups.clear()
         latest.clear()
+    }
+
+    /** To measure on the phone how far apart the parts of a group arrive. */
+    private fun logArrival(posted: StatusBarNotification) {
+        val level = levelOf(posted)
+        if (level == NotificationLevel.Normal) return
+        val group = groups.getOrPut(posted.groupKey) { Group() }
+        val now = SystemClock.uptimeMillis()
+        val since = group.lastArrivedAt?.let { "${now - it} ms after the previous one" } ?: "first"
+        group.lastArrivedAt = now
+        log.debug(LogComponent.Notifications, "${describe(posted, level)}: arrived in its group, $since")
     }
 
     private fun levelOf(posted: StatusBarNotification): NotificationLevel =
