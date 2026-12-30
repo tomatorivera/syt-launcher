@@ -213,7 +213,7 @@ bloqueado = regla "No molestar" con DND activo
 | RF-53 | _Eliminado en la versión 2.0._ Era el bloqueo de las pantallas de Ajustes de Android. Ver [ADR 0001](adr/0001-no-proteger-ajustes-de-android.md). |
 | RF-82 | **Margen para deshacer:** durante los 10 minutos posteriores a un cambio que endurece, incluido un bloqueo manual, se puede volver al estado anterior sin esperar 24 h: con "Deshacer" o eligiendo de nuevo, en su pantalla, algo que no quede más flojo que antes del cambio. Endurecer otra vez no cierra los márgenes abiertos ni los alarga, y se ofrece deshacer hasta el estado más viejo. Terminados los márgenes, o aplicado un cambio que afloja sobre lo mismo, aflojar vuelve a esperar 24 h. |
 | RF-83 | **Cambios mixtos:** si una edición afloja algo y endurece otra cosa (ej. mover una franja permitida de 13–14 a 14–15), se aplica completa a las 24 h. Mientras tanto rige la versión anterior. |
-| RF-84 | **Rescate desde la PC:** el script `rescue.sh` desactiva por `adb` solo el servicio de accesibilidad de esta app, sin tocar los de otras, y restaura el launcher de Motorola. No depende de que la app funcione y no borra datos. Se documenta en el README. |
+| RF-84 | **Rescate desde la PC:** el script `rescue.sh` desactiva por `adb` solo el servicio de accesibilidad de esta app, sin tocar los de otras, y restaura el launcher de Motorola. No depende de que la app funcione y no borra datos. Se documenta en [desarrollo.md](desarrollo.md). |
 
 ### 3.12 Escala de grises
 

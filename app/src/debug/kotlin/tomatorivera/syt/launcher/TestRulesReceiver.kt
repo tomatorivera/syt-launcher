@@ -22,7 +22,7 @@ import tomatorivera.syt.launcher.rules.validateManualBlock
 
 /**
  * Test build only: loads and clears rules, manual blocks and reason prompts, sets notification levels, confirms and forgets the
- * initial notification choice and ages filtered notifications, from `adb shell am broadcast` (see "Pruebas por comando" in the README).
+ * initial notification choice and ages filtered notifications, from `adb shell am broadcast` (see "Pruebas por comando" in docs/desarrollo.md).
  * The manifest protects it with `android.permission.DUMP`, which `adb shell` has and ordinary apps don't.
  */
 class TestRulesReceiver : BroadcastReceiver() {

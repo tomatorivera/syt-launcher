@@ -137,7 +137,7 @@
     <string name="settings_rules_browsers_note">Los sitios solo se controlan en Chrome. Bloqueá los otros navegadores como apps.</string>
     <string name="picker_done">Listo</string>
     <string name="control_service_name">SaveYourTime L: servicio de control</string>
-    <string name="control_service_description">Detecta qué app pasa a primer plano para mostrar la pantalla de bloqueo cuando una regla la bloquea. No lee el contenido de las pantallas.</string>
+    <string name="control_service_description">Detecta qué app pasa a primer plano para bloquearla o pedir una razón. En Chrome lee la barra de direcciones para reconocer los sitios elegidos. No lee nada más de lo que hay en pantalla.</string>
     <string name="block_title">%1$s está bloqueada</string>
     <string name="block_title_site">%1$s está bloqueado</string>
     <string name="block_open_new_tab">Abrir pestaña nueva</string>

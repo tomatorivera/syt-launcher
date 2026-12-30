@@ -31,7 +31,7 @@ import tomatorivera.syt.launcher.rules.notificationAction
 
 /**
  * How long a group is left, after the last that arrived of what of it goes, before all of that is taken off the panel at
- * once (#96). The aim is to do it before SystemUI draws the group: by its source for Android 13 (GroupCoalescer), it
+ * once. The aim is to do it before SystemUI draws the group: by its source for Android 13 (GroupCoalescer), it
  * holds a group until 200 ms pass without news of it, 500 ms at most, and draws the rest of it if one of it is taken off
  * meanwhile. On a moto g52, the messages of WhatsApp Business leave with no icon seen. Android also drops with a summary
  * what of its group it hasn't posted yet, so this is also what an app has to post the rest of a group after its summary:
