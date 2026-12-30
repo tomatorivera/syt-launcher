@@ -74,15 +74,23 @@ fun Context.announceChanges(results: List<ChangeResult>, zone: ZoneId) {
         ChangeResult.Locked in results -> getString(R.string.change_locked)
         ChangeResult.Missing in results -> getString(R.string.change_missing)
         ChangeResult.Expired in results -> getString(R.string.change_expired)
+        ChangeResult.Cancelled in results -> getString(R.string.change_cancelled)
         delayed != null -> {
             val due = LocalDateTime.ofInstant(delayed.dueAt, zone)
             getString(R.string.change_delayed, due.format(DATE_FORMAT), due.format(timeFormatter()))
         }
-        results.any { it is ChangeResult.Undoable } -> {
-            val minutes = UNDO_WINDOW.toMinutes().toInt()
-            resources.getQuantityString(R.plurals.change_applied_undoable, minutes, minutes)
-        }
-        else -> getString(R.string.change_applied)
+        else -> appliedText(results)
     }
     Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
+}
+
+private fun Context.appliedText(results: List<ChangeResult>): String {
+    val undoable = results.filterIsInstance<ChangeResult.Undoable>()
+    val cancelledWait = ChangeResult.AppliedCancellingWait in results || undoable.any { it.cancelledWait }
+    if (undoable.isEmpty()) {
+        return getString(if (cancelledWait) R.string.change_applied_cancelling_wait else R.string.change_applied)
+    }
+    val minutes = UNDO_WINDOW.toMinutes().toInt()
+    val text = if (cancelledWait) R.plurals.change_applied_undoable_cancelling_wait else R.plurals.change_applied_undoable
+    return resources.getQuantityString(text, minutes, minutes)
 }

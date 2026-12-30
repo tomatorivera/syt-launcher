@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -51,7 +52,7 @@ import tomatorivera.syt.launcher.rules.ConversationMessage
 private const val INSTAGRAM = "com.instagram.android"
 private const val X = "com.twitter.android"
 
-/** The third page of the launcher. The clock of [TestSytApplication] starts at 10:00 on 2026-12-15, in UTC. */
+/** The first page of the launcher, left of the home page. The clock of [TestSytApplication] starts at 10:00 on 2026-12-15, in UTC. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestSytApplication::class, qualifiers = "w400dp-h1600dp")
 class FilteredNotificationsTest {
@@ -84,15 +85,15 @@ class FilteredNotificationsTest {
         scenario = ActivityScenario.launch(LauncherActivity::class.java)
     }
 
-    private fun swipeLeft() {
-        compose.onNodeWithTag(LAUNCHER_PAGER_TAG).performTouchInput { swipeLeft() }
+    /** Towards the filtered notifications, which are left of the home page. */
+    private fun swipeToFiltered() {
+        compose.onNodeWithTag(LAUNCHER_PAGER_TAG).performTouchInput { swipeRight() }
         compose.waitForIdle()
     }
 
     private fun openList() {
         open()
-        swipeLeft()
-        swipeLeft()
+        swipeToFiltered()
     }
 
     private fun shows(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
@@ -182,13 +183,25 @@ class FilteredNotificationsTest {
         save("a", INSTAGRAM, "Old", "one")
         app.clock.set(app.clock.instant().plus(Duration.ofDays(7)))
         open()
-        swipeLeft()
         assertEquals("read before its page was shown", listOf("Old"), stored())
 
-        swipeLeft()
+        swipeToFiltered()
 
         waitForText("No hay notificaciones filtradas.")
         assertTrue(stored().isEmpty())
+    }
+
+    @Test
+    fun theFilteredOnesAreLeftOfTheHomePageAndAllAppsRightOfIt() {
+        open()
+        swipeToFiltered()
+        waitForText("No hay notificaciones filtradas.")
+
+        compose.onNodeWithTag(LAUNCHER_PAGER_TAG).performTouchInput { swipeLeft() }
+        compose.waitUntil(5_000) { !shows("No hay notificaciones filtradas.") }
+        compose.onNodeWithTag(LAUNCHER_PAGER_TAG).performTouchInput { swipeLeft() }
+
+        waitForText("Instagram")
     }
 
     @Test

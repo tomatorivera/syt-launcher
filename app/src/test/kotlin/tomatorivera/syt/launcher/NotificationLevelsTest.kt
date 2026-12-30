@@ -1,15 +1,18 @@
 package tomatorivera.syt.launcher
 
 import android.os.Looper
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import java.time.Duration
@@ -30,6 +33,8 @@ import tomatorivera.syt.launcher.rules.NotificationLevel.Normal
 import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.UNDO_WINDOW
+import tomatorivera.syt.launcher.rules.undoableEntries
+import tomatorivera.syt.launcher.ui.SEARCH_FIELD_TAG
 
 private const val WAIT_MS = 10_000L
 private val INSTAGRAM = Target.App("com.instagram.android")
@@ -45,23 +50,31 @@ private fun windows() = runBlocking { app.configChanges.undoWindows.first() }
 
 private fun submit(level: NotificationLevel) = runBlocking { app.configChanges.submit(SetNotificationLevel(INSTAGRAM, level)) }
 
-private fun undoLast() {
-    windows().lastOrNull()?.let { runBlocking { app.configChanges.undo(it.id) } }
+private fun undoOffered() {
+    undoableEntries(windows()).singleOrNull()?.let { runBlocking { app.configChanges.undo(it.id) } }
 }
 
 private fun cancelPending() {
     pending().forEach { runBlocking { app.configChanges.cancel(it.id) } }
 }
 
-/** What the levels should do, written apart from how they do it. */
-private data class Expected(val level: NotificationLevel = Normal, val undoTo: NotificationLevel? = null, val pending: NotificationLevel? = null) {
+/**
+ * What the levels should do while no time passes, written apart from how they do it. [before] are the levels there were
+ * right before each step that hid more and can still be taken back, the oldest first.
+ */
+private data class Expected(
+    val level: NotificationLevel = Normal,
+    val before: List<NotificationLevel> = emptyList(),
+    val pending: NotificationLevel? = null,
+) {
+    // Only the margins of what shows more than now are of any use.
+    private fun at(next: NotificationLevel) = Expected(next, before.filter { next > it })
+
     fun after(action: NotificationLevel?, undo: Boolean): Expected = when {
-        action != null && pending != null -> this
-        // Less visible applies at once, and only the last such step can be undone.
-        action != null && action > level -> Expected(action, undoTo = level)
-        action != null && action < level -> copy(pending = action)
-        action != null -> this
-        undo && pending == null && undoTo != null -> Expected(undoTo)
+        action != null && action > level -> Expected(action, before + level)
+        action != null && action < level -> if (before.any { action >= it }) at(action) else copy(pending = action)
+        action != null -> copy(pending = null)
+        undo && pending == null && before.isNotEmpty() -> at(before.first())
         undo -> this
         else -> copy(pending = null)
     }
@@ -79,7 +92,7 @@ class NotificationLevelsTest {
         assertEquals(ChangeResult.Undoable(app.clock.instant() + UNDO_WINDOW), submit(Ignored))
         assertEquals(Ignored, level())
 
-        undoLast()
+        undoOffered()
 
         assertEquals(Normal, level())
     }
@@ -125,7 +138,7 @@ class NotificationLevelsTest {
             sequence.forEachIndexed { index, (_, action, undo) ->
                 when {
                     action != null -> submit(action)
-                    undo -> undoLast()
+                    undo -> undoOffered()
                     else -> cancelPending()
                 }
                 expected = expected.after(action, undo)
@@ -157,6 +170,8 @@ class NotificationLevelsTest {
             // The screen follows the database a moment later.
             compose.waitUntil(WAIT_MS) { compose.onAllNodes(filtered and isSelected()).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(filtered).assertIsSelected()
+            // Past its margin, or showing it again would not wait.
+            app.clock.set(app.clock.instant() + UNDO_WINDOW)
 
             compose.onNode(hasContentDescription("Normal para Instagram")).performClick()
 
@@ -167,8 +182,29 @@ class NotificationLevelsTest {
             compose.waitUntil(WAIT_MS) {
                 compose.onAllNodes(hasText(app.getString(R.string.settings_rule_pending))).fetchSemanticsNodes().isNotEmpty()
             }
-            compose.waitUntil(WAIT_MS) { compose.onAllNodes(filtered and isNotEnabled()).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNode(filtered).assertIsNotEnabled()
+            // The level in force cancels the wait.
+            compose.onNode(filtered).assertIsEnabled().performClick()
+            awaitUntil("the wait was not cancelled") {
+                shadowOf(Looper.getMainLooper()).idle()
+                pending().isEmpty()
+            }
+        }
+    }
+
+    @Test
+    fun theLevelsAreSearchedByName() {
+        ActivityScenario.launch(NotificationLevelsActivity::class.java).use {
+            val instagram = hasContentDescription("Filtrada para Instagram")
+            compose.waitUntil(WAIT_MS) { compose.onAllNodes(instagram).fetchSemanticsNodes().isNotEmpty() }
+
+            compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextReplacement("CHRÓ")
+            // It keeps its name for TalkBack with something written.
+            compose.onNodeWithTag(SEARCH_FIELD_TAG).assert(hasText("Buscar app"))
+
+            compose.onNodeWithText("chrome").assertExists()
+            compose.onNode(instagram).assertDoesNotExist()
+            compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextReplacement("zzz")
+            compose.onNodeWithText("No hay resultados.").assertExists()
         }
     }
 
@@ -185,8 +221,10 @@ class NotificationLevelsTest {
         }
         ActivityScenario.launch(NotificationLevelsActivity::class.java).use {
             val ignored = hasContentDescription("Ignorada para Instagram")
+            compose.waitUntil(WAIT_MS) { compose.onAllNodes(ignored and isSelected()).fetchSemanticsNodes().isNotEmpty() }
+            // What waits is listed on top, to be cancelled there.
             compose.waitUntil(WAIT_MS) {
-                compose.onAllNodes(ignored and isSelected() and isNotEnabled()).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(hasContentDescription("Cancelar cambio")).fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNode(hasText(app.getString(R.string.settings_rule_pending))).performScrollTo()
         }

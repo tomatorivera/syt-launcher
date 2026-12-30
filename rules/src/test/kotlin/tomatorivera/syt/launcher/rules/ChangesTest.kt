@@ -33,12 +33,15 @@ class ChangesTest {
     }
 
     @Test
-    fun whatHasAPendingChangeRejectsAnyOtherRequest() {
-        val waiting = listOf(pending(DeleteRule(1)))
+    fun whatHasAPendingChangeTakesAnotherRequestInItsPlace() {
+        val delete = pending(DeleteRule(1))
+        val waiting = listOf(delete)
 
-        assertEquals(ChangeDecision.Locked, decide(current, SetRuleActive(1, false), waiting))
-        assertEquals(ChangeDecision.Locked, decide(current, SaveRule(work.copy(name = "Job")), waiting))
-        assertEquals(ChangeDecision.Locked, decide(current, DeleteRule(1), waiting))
+        assertEquals(ChangeDecision.Delay, decide(current, SetRuleActive(1, false), waiting))
+        assertEquals(ChangeDecision.CancelPending, decide(current, SaveRule(work), waiting))
+        assertEquals(ChangeDecision.Keep(delete), decide(current, DeleteRule(1), waiting))
+        assertEquals(waiting, pendingReplacedBy(SetRuleActive(1, false), waiting))
+        assertEquals(emptyList<PendingChange>(), pendingReplacedBy(SetRuleActive(2, false), waiting))
     }
 
     @Test
@@ -84,10 +87,7 @@ class ChangesTest {
         assertEquals(ChangeDecision.Apply(ChangeKind.Neutral), decide(marked, AddReasonPrompt(instagram), emptyList()))
         assertEquals(ChangeDecision.Missing, decide(marked, RemoveReasonPrompt(Target.App("a.b")), emptyList()))
         assertEquals(ChangeDecision.Missing, decide(marked, SetMinReasonLength(5), emptyList()))
-        assertEquals(
-            ChangeDecision.Locked,
-            decide(marked, SetMinReasonLength(200), listOf(pending(SetMinReasonLength(50)))),
-        )
+        assertEquals(tightening, decide(marked, SetMinReasonLength(200), listOf(pending(SetMinReasonLength(50)))))
     }
 
     @Test
@@ -119,7 +119,10 @@ class ChangesTest {
         assertEquals(UndoDecision.Apply, decideUndo(changed, window, emptyList(), now + Duration.ofSeconds(599)))
         assertEquals(UndoDecision.Expired, decideUndo(changed, window, emptyList(), now + Duration.ofMinutes(10)))
         assertEquals(UndoDecision.Locked, decideUndo(changed, window, listOf(pending(DeleteRule(1))), now))
-        assertEquals(UndoDecision.Missing, decideUndo(Restrictions(emptyList()), window, emptyList(), now))
+        // A deleted rule comes back; a manual block that is gone does not.
+        assertEquals(RestoreRule(work), undoOperation(Restrictions(emptyList()), window))
+        val extended = UndoWindow(2, ExtendManualBlock(4, LocalDateTime.of(2026, 12, 15, 12, 0)), SetManualBlockEnd(4, LocalDateTime.of(2026, 12, 15, 11, 0)), now + UNDO_WINDOW)
+        assertEquals(UndoDecision.Missing, decideUndo(Restrictions(emptyList()), extended, emptyList(), now))
     }
 
     @Test
@@ -234,14 +237,15 @@ class ChangesTest {
         }
 
     @Test
-    fun aChangeClosesTheUndoOfWhatItChangesUnlessItRestrictsTheSame() {
+    fun whatWaitedAndARemovalThatRestrictsTheSameCloseTheWindowsOfWhatTheyChange() {
         val windows = listOf(window(SaveRule(work.copy(slots = listOf(slot(8, 18)))), current))
+        fun closed(operation: Operation, applied: Applied) = windowsClosedBy(operation, current, applied, windows, emptyList())
 
-        assertEquals(windows, windowsClosedBy(SaveRule(work.copy(name = "Job")), ChangeKind.Tightening, windows))
-        assertEquals(windows, windowsClosedBy(SetRuleActive(1, false), ChangeKind.Loosening, windows))
-        assertEquals(windows, windowsClosedBy(DeleteRule(1), ChangeKind.Neutral, windows))
-        assertEquals(emptyList<UndoWindow>(), windowsClosedBy(SaveRule(work.copy(name = "Job")), ChangeKind.Neutral, windows))
-        assertEquals(emptyList<UndoWindow>(), windowsClosedBy(DeleteRule(2), ChangeKind.Loosening, windows))
+        assertEquals(windows, closed(SetRuleActive(1, false), Applied.AfterWaiting))
+        assertEquals(windows, closed(DeleteRule(1), Applied.Neutral))
+        assertEquals(emptyList<UndoWindow>(), closed(SaveRule(work.copy(name = "Job")), Applied.Tightening))
+        assertEquals(emptyList<UndoWindow>(), closed(SaveRule(work.copy(name = "Job")), Applied.Neutral))
+        assertEquals(emptyList<UndoWindow>(), closed(DeleteRule(2), Applied.AfterWaiting))
     }
 
     @Test

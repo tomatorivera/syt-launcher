@@ -48,11 +48,15 @@ class RulesActivity : ComponentActivity() {
         viewModelFactory { initializer { sytApplication.rulesViewModel() } }
     }
 
+    private val changesViewModel: ChangesViewModel by viewModels {
+        viewModelFactory { initializer { sytApplication.changesViewModel() } }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableSytEdgeToEdge()
         setContent {
-            SytTheme { RulesScreen(viewModel, onBack = ::finish, onEditRule = ::editRule) }
+            SytTheme { RulesScreen(viewModel, changesViewModel, onBack = ::finish, onEditRule = ::editRule) }
         }
     }
 
@@ -68,7 +72,12 @@ class RulesActivity : ComponentActivity() {
 }
 
 @Composable
-private fun RulesScreen(viewModel: RulesViewModel, onBack: () -> Unit, onEditRule: (Long) -> Unit) {
+private fun RulesScreen(
+    viewModel: RulesViewModel,
+    changesViewModel: ChangesViewModel,
+    onBack: () -> Unit,
+    onEditRule: (Long) -> Unit,
+) {
     val rules by viewModel.rules.collectAsState()
     val pending by viewModel.pendingChanges.collectAsState()
     val now = countdownNow(viewModel::now, ticking = pending.isNotEmpty())
@@ -83,6 +92,7 @@ private fun RulesScreen(viewModel: RulesViewModel, onBack: () -> Unit, onEditRul
             )
         }
         ScreenTitle(stringResource(R.string.settings_rules), Modifier.padding(top = 12.dp, bottom = 8.dp))
+        TopicChanges(changesViewModel, ChangeTopic.Rules)
         Hint(stringResource(R.string.settings_rules_browsers_note), Modifier.padding(bottom = 12.dp))
         // While loading it shows the empty message too, so the screen below doesn't jump when the rules arrive.
         val loaded = rules.orEmpty()
@@ -123,7 +133,6 @@ private fun RuleRow(rule: Rule, pending: String?, onClick: () -> Unit, onActiveC
             checked = rule.isActive,
             onCheckedChange = onActiveChange,
             modifier = Modifier.semantics { contentDescription = rule.name },
-            enabled = pending == null,
         )
     }
 }

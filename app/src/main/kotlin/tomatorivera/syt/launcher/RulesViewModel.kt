@@ -27,9 +27,7 @@ class RulesViewModel(
     val rules: StateFlow<List<Rule>?> =
         repository.rules.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
-    /**
-     * The pending change of each rule that has one, which can't be changed until it is applied or cancelled.
-     */
+    /** The pending change of each rule that has one. */
     val pendingChanges: StateFlow<Map<Long, PendingChange>> = changes.pending
         .map { pending ->
             pending.mapNotNull { change -> (change.request.entity as? ChangedEntity.OfRule)?.let { it.ruleId to change } }.toMap()
@@ -39,8 +37,11 @@ class RulesViewModel(
     /** The current time, for how long is left. */
     fun now(): Instant = clock.instant()
 
+    /** Flipping a switch whose change already waits chooses the value in force again, which cancels the wait. */
     fun setActive(rule: Rule, isActive: Boolean) {
-        submit(SetRuleActive(rule.id, isActive))
+        val waiting = pendingChanges.value[rule.id]?.request
+        val wanted = if (waiting == SetRuleActive(rule.id, isActive)) rule.isActive else isActive
+        submit(SetRuleActive(rule.id, wanted))
     }
 
     private fun submit(request: ChangeRequest) {

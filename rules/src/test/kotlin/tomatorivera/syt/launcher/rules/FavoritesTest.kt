@@ -29,4 +29,12 @@ class FavoritesTest {
         assertEquals(favorites, movedFavorite(favorites, "b", -1, setOf("a", "c")))
         assertEquals(favorites, movedFavorite(favorites, "z", 1, all))
     }
+
+    @Test
+    fun pickingKeepsTheOrderAddsAtTheEndAndKeepsWhatWasNotOffered() {
+        val favorites = listOf("a", "gone", "b")
+
+        assertEquals(listOf("gone", "b", "c"), pickedFavorites(favorites, listOf("c", "b"), shown = setOf("a", "b")))
+        assertEquals(favorites, pickedFavorites(favorites, listOf("a", "b"), shown = setOf("a", "b")))
+    }
 }

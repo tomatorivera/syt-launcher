@@ -58,10 +58,10 @@ Los términos del proyecto (objetivo, regla, franja, razón, ingreso, cambio que
 | ID | Requisito |
 |---|---|
 | RF-01 | La app se registra como launcher (pantalla de inicio) de Android. |
-| RF-02 | El launcher tiene tres pantallas navegables por deslizamiento horizontal: **Principal → Todas las apps → Notificaciones filtradas**. |
+| RF-02 | El launcher tiene tres pantallas navegables por deslizamiento horizontal: **Notificaciones filtradas → Principal → Todas las apps**, y abre en Principal: el dedo hacia la derecha muestra las filtradas y hacia la izquierda, las apps. El botón de inicio vuelve a Principal. |
 | RF-03 | El botón de inicio de Android siempre vuelve a la pantalla Principal. |
 | RF-04 | Existe una pantalla de **Configuración**, accesible desde la pantalla Principal mediante un gesto deliberado (ej. pulsación larga sobre la hora). Mientras no exista el launcher (fase 1), se abre desde el ícono de la app. |
-| RF-90 | La Configuración muestra arriba los avisos y los cambios pendientes o que se pueden deshacer, y debajo una fila por tema con su estado. Reglas, bloqueo manual, pedido de razón, favoritas, fondo, niveles de notificación, historial y diagnóstico tienen cada uno su pantalla. |
+| RF-90 | La Configuración muestra arriba los avisos y los cambios pendientes o que se pueden deshacer, y debajo una fila por tema con su estado. Reglas, bloqueo manual, pedido de razón, favoritas, fondo, niveles de notificación, historial y diagnóstico tienen cada uno su pantalla. Reglas, bloqueo manual, pedido de razón y niveles muestran arriba sus propios cambios en espera y los que se pueden deshacer. Elegir apps y sitios, niveles de notificación y la elección inicial tienen un campo para buscar por nombre, sin distinguir mayúsculas ni acentos; al elegir objetivos, el mismo campo agrega un sitio si lo escrito es un dominio. Favoritas tiene un "+" que abre el selector de apps. El launcher sigue sin buscador (RF-14). |
 
 ### 3.2 Fondo de pantalla
 
@@ -209,9 +209,9 @@ bloqueado = regla "No molestar" con DND activo
 |---|---|
 | RF-50 | **Cambios que aflojan con retraso:** todo cambio que reduce alguna restricción queda pendiente durante 24 h antes de aplicarse. Ejemplos: borrar o desactivar una regla, sacar objetivos, achicar franjas de bloqueo, ampliar franjas permitidas, crear otra regla "Permitir solo en" que sume horario a un objetivo, quitar el pedido de razón, bajar el mínimo de caracteres o pasar una app a un nivel de notificación más visible. |
 | RF-51 | Los cambios que endurecen restricciones se aplican al instante. Los cambios estéticos también: no se consideran restricciones. |
-| RF-52 | Los cambios pendientes se ven en una lista con cuenta regresiva y pueden cancelarse en cualquier momento. |
+| RF-52 | Los cambios pendientes se ven en una lista con cuenta regresiva y pueden cancelarse en cualquier momento. Los controles siguen activos: elegir el valor vigente cancela la espera y elegir otro la reemplaza. |
 | RF-53 | _Eliminado en la versión 2.0._ Era el bloqueo de las pantallas de Ajustes de Android. Ver [ADR 0001](adr/0001-no-proteger-ajustes-de-android.md). |
-| RF-82 | **Margen para deshacer:** durante los 10 minutos posteriores a un cambio que endurece, incluido un bloqueo manual, se puede volver al estado anterior sin esperar 24 h. |
+| RF-82 | **Margen para deshacer:** durante los 10 minutos posteriores a un cambio que endurece, incluido un bloqueo manual, se puede volver al estado anterior sin esperar 24 h: con "Deshacer" o eligiendo de nuevo, en su pantalla, algo que no quede más flojo que antes del cambio. Endurecer otra vez no cierra los márgenes abiertos ni los alarga, y se ofrece deshacer hasta el estado más viejo. Terminados los márgenes, o aplicado un cambio que afloja sobre lo mismo, aflojar vuelve a esperar 24 h. |
 | RF-83 | **Cambios mixtos:** si una edición afloja algo y endurece otra cosa (ej. mover una franja permitida de 13–14 a 14–15), se aplica completa a las 24 h. Mientras tanto rige la versión anterior. |
 | RF-84 | **Rescate desde la PC:** el script `rescue.sh` desactiva por `adb` solo el servicio de accesibilidad de esta app, sin tocar los de otras, y restaura el launcher de Motorola. No depende de que la app funcione y no borra datos. Se documenta en el README. |
 

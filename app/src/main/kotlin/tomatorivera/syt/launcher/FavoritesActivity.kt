@@ -2,7 +2,9 @@ package tomatorivera.syt.launcher
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -40,15 +42,28 @@ class FavoritesActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableSytEdgeToEdge()
-        setContent { SytTheme { FavoritesScreen(viewModel, onBack = ::finish) } }
+        setContent {
+            SytTheme {
+                val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                    AppPickerActivity.targetsIn(result.data)?.let(viewModel::onPicked)
+                }
+                FavoritesScreen(
+                    viewModel,
+                    onBack = ::finish,
+                    onAdd = { picker.launch(AppPickerActivity.favoritesIntent(this, viewModel.current())) },
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun FavoritesScreen(viewModel: FavoritesViewModel, onBack: () -> Unit) {
+private fun FavoritesScreen(viewModel: FavoritesViewModel, onBack: () -> Unit, onAdd: () -> Unit) {
     val favorites by viewModel.favorites.collectAsState()
     SytScreen {
-        BackBar(onBack)
+        BackBar(onBack) {
+            SytIconButton(R.drawable.ic_plus, stringResource(R.string.settings_add_favorites), onAdd, tint = SytColors.Blue)
+        }
         ScreenTitle(stringResource(R.string.settings_favorites), Modifier.padding(top = 12.dp, bottom = 16.dp))
         if (favorites.isEmpty()) Hint(stringResource(R.string.settings_favorites_empty))
         favorites.forEachIndexed { index, app ->

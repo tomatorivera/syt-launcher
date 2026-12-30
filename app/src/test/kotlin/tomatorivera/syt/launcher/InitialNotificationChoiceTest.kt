@@ -15,6 +15,7 @@ import tomatorivera.syt.launcher.rules.NotificationLevel.Ignored
 import tomatorivera.syt.launcher.rules.NotificationLevel.Normal
 import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.UNDO_WINDOW
 
 private val INSTAGRAM = Target.App("com.instagram.android")
 private val TWITTER = Target.App("com.twitter.android")
@@ -77,6 +78,7 @@ class InitialNotificationChoiceTest {
     @Test
     fun whatWasWaitingBeforeItStillApplies() {
         submit(TWITTER, Ignored)
+        app.clock.set(app.clock.instant() + UNDO_WINDOW)
         submit(TWITTER, Normal)
 
         confirm(INSTAGRAM)

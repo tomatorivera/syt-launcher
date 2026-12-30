@@ -68,6 +68,11 @@
         <item quantity="one">Aplicado; podés deshacerlo durante %1$d minuto</item>
         <item quantity="other">Aplicado; podés deshacerlo durante %1$d minutos</item>
     </plurals>
+    <plurals name="change_applied_undoable_cancelling_wait">
+        <item quantity="one">Aplicado y se canceló el cambio en espera; podés deshacerlo durante %1$d minuto</item>
+        <item quantity="other">Aplicado y se canceló el cambio en espera; podés deshacerlo durante %1$d minutos</item>
+    </plurals>
+    <string name="change_cancelled">Se canceló el cambio en espera.</string>
     <string name="change_expired">No se pudo: ya pasó el margen para deshacer.</string>
     <string name="settings_undo_change">Deshacer</string>
     <string name="settings_cancel_manual_block">Cancelar</string>
@@ -75,10 +80,11 @@
     <string name="undo_locked">Cancelá primero el cambio pendiente.</string>
     <string name="change_unknown_rule">borrada</string>
     <string name="change_applied">Aplicado</string>
+    <string name="change_applied_cancelling_wait">Aplicado; se canceló el cambio en espera.</string>
     <string name="change_delayed">Queda pendiente: se aplica el %1$s a las %2$s</string>
     <string name="change_locked">No se pudo: ya tiene un cambio pendiente.</string>
     <string name="change_missing">No se pudo: ya no existe.</string>
-    <string name="editor_pending_change">Esta regla tiene un cambio pendiente. Cancelalo en Configuración o esperá a que se aplique para editarla.</string>
+    <string name="editor_pending_change">Esta regla tiene un cambio en espera. Guardarla como está lo cancela; otro cambio lo reemplaza.</string>
     <string name="settings_manual_blocks">Bloqueo manual</string>
     <string name="settings_manual_blocks_empty">No hay bloqueos manuales en curso.</string>
     <string name="settings_extend_manual_block">Extender</string>
@@ -121,12 +127,13 @@
     <string name="cause_do_not_disturb">No molestar está activo</string>
     <string name="error_slot_without_days">En la franja %1$d, elegí al menos un día.</string>
     <string name="picker_title">Apps y sitios</string>
-    <string name="picker_site_label">Sitio, por ejemplo youtube.com</string>
-    <string name="picker_add_site">Agregar sitio</string>
+    <string name="picker_search">Buscar app o escribir un sitio</string>
+    <string name="search_apps">Buscar app</string>
+    <string name="search_clear">Borrar la búsqueda</string>
+    <string name="search_no_results">No hay resultados.</string>
+    <string name="picker_add_site">Agregar sitio %1$s</string>
+    <string name="settings_add_favorites">Agregar favoritas</string>
     <string name="target_site">Sitio: %1$s</string>
-    <string name="domain_error_blank">Escribí el sitio.</string>
-    <string name="domain_error_invalid_characters">Un sitio solo puede tener letras, números, guiones y puntos.</string>
-    <string name="domain_error_not_a_full_domain">Escribí el sitio completo, por ejemplo youtube.com.</string>
     <string name="settings_rules_browsers_note">Los sitios solo se controlan en Chrome. Bloqueá los otros navegadores como apps.</string>
     <string name="picker_done">Listo</string>
     <string name="control_service_name">SaveYourTime L: servicio de control</string>
@@ -182,7 +189,7 @@
     <string name="launcher_remove_favorite">Quitar de favoritas</string>
     <string name="launcher_app_info">Información de la app</string>
     <string name="settings_favorites">Favoritas</string>
-    <string name="settings_favorites_empty">No hay favoritas. Se agregan con una pulsación larga sobre una app en el launcher.</string>
+    <string name="settings_favorites_empty">No hay favoritas. Se agregan con el + o con una pulsación larga sobre una app en el launcher.</string>
     <string name="settings_favorite_up_of">Subir %1$s</string>
     <string name="settings_favorite_down_of">Bajar %1$s</string>
     <string name="launcher_app_blocked">Bloqueada</string>
@@ -343,6 +350,7 @@
         <item quantity="other">Lo podés cancelar solo en los primeros %1$d minutos.</item>
     </plurals>
     <string name="settings_manual_blocks_count">%1$d en curso</string>
+    <string name="settings_keep_reason_prompt_of">Mantener el pedido de razón de %1$s</string>
     <string name="settings_remove_reason_prompt_of">Quitar %1$s</string>
     <string name="reason_min_down">Bajar el mínimo</string>
     <string name="reason_min_up">Subir el mínimo</string>

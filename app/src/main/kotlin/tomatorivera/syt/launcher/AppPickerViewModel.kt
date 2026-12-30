@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,17 +12,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.data.InstalledApps
+import tomatorivera.syt.launcher.data.launcherApps
 import tomatorivera.syt.launcher.data.selectableApps
-import tomatorivera.syt.launcher.rules.DomainError
 import tomatorivera.syt.launcher.rules.DomainParse
 import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.SearchIndex
 import tomatorivera.syt.launcher.rules.parseDomain
 
-/** The apps and sites of a rule or manual block being chosen. It asks the domain what a valid site is. */
+/**
+ * The apps and sites of a rule or manual block being chosen, or with [appsOnly] the favorite apps, which may be any app
+ * but syt ([ownPackage]). It asks the domain what a valid site is.
+ */
 class AppPickerViewModel(
     initiallySelected: Set<Target>,
     private val installedApps: InstalledApps,
     private val essentialApps: EssentialApps,
+    private val ownPackage: String,
+    val appsOnly: Boolean = false,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     /** `null` while loading. */
@@ -31,43 +38,54 @@ class AppPickerViewModel(
     var selected by mutableStateOf(initiallySelected)
         private set
 
-    /** What the user is typing as a site. */
-    var siteText by mutableStateOf("")
+    /** What the user is searching for, or typing as a site. */
+    var query by mutableStateOf("")
         private set
 
-    /** Why [siteText] was not added, until it changes. */
-    var siteError by mutableStateOf<DomainError?>(null)
-        private set
+    private val appIndex by derivedStateOf { apps?.let { list -> SearchIndex(list) { it.label } } }
 
-    /** The chosen sites, in the order they are listed. */
-    val sites: List<Target.Domain> get() = selected.filterIsInstance<Target.Domain>().sortedBy { it.name }
+    /** The apps the search leaves; `null` while loading. */
+    val shownApps: List<InstalledApp>? by derivedStateOf { appIndex?.matching(query) }
+
+    /** The site the query names, when it is one that isn't chosen yet: it is offered before anything else. */
+    val offeredSite: Target.Domain? by derivedStateOf { typedSite()?.takeIf { it !in selected } }
+
+    /** The chosen sites the search leaves, in the order they are listed. */
+    val shownSites: List<Target.Domain> by derivedStateOf {
+        val sites = selected.filterIsInstance<Target.Domain>().sortedBy { it.name }
+        // A pasted address also finds its site.
+        val typed = typedSite()
+        val named = SearchIndex(sites) { it.name }.matching(query)
+        sites.filter { it == typed || it in named }
+    }
 
     init {
         viewModelScope.launch {
             apps = withContext(ioDispatcher) {
-                selectableApps(installedApps.list(), essentialApps.refresh())
+                if (appsOnly) {
+                    launcherApps(installedApps.list(), ownPackage, favorites = emptyList())
+                } else {
+                    selectableApps(installedApps.list(), essentialApps.refresh())
+                }
             }
         }
     }
+
+    private fun typedSite(): Target.Domain? =
+        if (appsOnly) null else (parseDomain(query) as? DomainParse.Valid)?.domain
 
     fun toggle(target: Target) {
         selected = if (target in selected) selected - target else selected + target
     }
 
-    fun onSiteTextChange(value: String) {
-        siteText = value
-        siteError = null
+    fun onQueryChange(value: String) {
+        query = value
     }
 
-    /** Adds the typed site, normalized, or says why it can't be. */
-    fun addSite() {
-        when (val parsed = parseDomain(siteText)) {
-            is DomainParse.Valid -> {
-                selected = selected + parsed.domain
-                siteText = ""
-                siteError = null
-            }
-            is DomainParse.Invalid -> siteError = parsed.error
-        }
+    /** Chooses the offered site and clears the search. */
+    fun addOfferedSite() {
+        val site = offeredSite ?: return
+        selected = selected + site
+        query = ""
     }
 }

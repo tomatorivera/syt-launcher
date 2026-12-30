@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -28,6 +29,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowActivity
+import tomatorivera.syt.launcher.rules.Target
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestSytApplication::class)
@@ -82,6 +85,35 @@ class FavoritesTest {
 
             swipe(toAllApps = true)
             waitFor("Instagram")
+        }
+    }
+
+    @Test
+    fun settingsAddsFavoritesThroughThePickerAnyAppButSytIncluded() {
+        add("com.instagram.android")
+        ActivityScenario.launch(FavoritesActivity::class.java).use { scenario ->
+            waitFor("Instagram")
+            compose.onNodeWithContentDescription("Agregar favoritas").performClick()
+            compose.waitForIdle()
+            var picker: ShadowActivity.IntentForResult? = null
+            scenario.onActivity { picker = shadowOf(it).nextStartedActivityForResult }
+            val started = requireNotNull(picker)
+            assertEquals(
+                setOf<Target>(Target.App("com.instagram.android")),
+                AppPickerActivity.targetsIn(started.intent),
+            )
+
+            ActivityScenario.launchActivityForResult<AppPickerActivity>(started.intent).use { chosen ->
+                waitFor("chrome")
+                compose.onNodeWithText(app.apps.single { it.packageName == app.packageName }.label).assertDoesNotExist()
+                compose.onNodeWithText("chrome").performClick()
+                compose.onNodeWithText("Listo").performClick()
+                scenario.onActivity {
+                    shadowOf(it).receiveResult(started.intent, Activity.RESULT_OK, chosen.result.resultData)
+                }
+            }
+
+            compose.waitUntil(5_000) { stored() == listOf("com.instagram.android", "com.android.chrome") }
         }
     }
 
