@@ -1,6 +1,7 @@
 package tomatorivera.syt.launcher
 
 import android.os.Looper
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -197,6 +198,8 @@ class NotificationLevelsTest {
             compose.waitUntil(WAIT_MS) { compose.onAllNodes(instagram).fetchSemanticsNodes().isNotEmpty() }
 
             compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextReplacement("CHRÓ")
+            // It keeps its name for TalkBack with something written.
+            compose.onNodeWithTag(SEARCH_FIELD_TAG).assert(hasText("Buscar app"))
 
             compose.onNodeWithText("chrome").assertExists()
             compose.onNode(instagram).assertDoesNotExist()

@@ -37,7 +37,8 @@ fun SearchField(
     TextField(
         value = query,
         onValueChange = onQueryChange,
-        placeholder = { Text(placeholder) },
+        // A label and not a placeholder: it stays as the field's name, also for TalkBack, once something is written.
+        label = { Text(placeholder) },
         leadingIcon = { SytIcon(R.drawable.ic_search, size = 20.dp) },
         trailingIcon = if (query.isEmpty()) {
             null
