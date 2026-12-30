@@ -28,9 +28,9 @@ Fix the cause, don't hide the symptom, and don't write a justification for a wor
 
 ## Recurring problems become lint rules
 
-When the same mistake shows up again (in a code review, in CI, or as something an agent keeps getting wrong), turn it into an automated check instead of only writing it down:
+When the same mistake shows up again (in a code review, in the build, or as something an agent keeps getting wrong), turn it into an automated check instead of only writing it down:
 
-1. Prefer a check the build already runs, so it fails in CI:
+1. Prefer a check the build already runs, so it fails there:
    - **Android Lint** (`./gradlew lint`) for anything Android-specific: manifest, resources, API usage, the `app` module. Custom checks live in their own lint module.
    - A Kotlin static analysis tool such as **detekt**, with custom rules, for Kotlin code in any module, including architecture rules (e.g. "nothing in `rules` imports `android.*`").
 2. If a tool isn't set up yet, propose it as a ticket instead of adding it in the middle of unrelated work.

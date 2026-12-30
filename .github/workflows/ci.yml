@@ -1,11 +1,9 @@
-# Corre en cada PR contra dev: tests unitarios (rules) y de integración (app, con Robolectric), y lint.
-# No repite lo que ya se probó: el PR de dev a main lleva lo mismo, y release.yml corre los tests antes de publicar.
+# Solo a mano: tests unitarios (rules) y de integración (app, con Robolectric), y lint, en una máquina limpia.
+# Los PR no lo corren para no gastar minutos: los tests se corren en la PC antes de integrar, y release.yml los repite
+# antes de publicar.
 name: CI
 
 on:
-  pull_request:
-    branches: [dev]
-    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 concurrency:
