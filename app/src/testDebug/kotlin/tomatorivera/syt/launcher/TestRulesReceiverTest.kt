@@ -1,5 +1,9 @@
 package tomatorivera.syt.launcher
 
+import tomatorivera.syt.launcher.data.FilteredNotificationEntity
+import java.time.Instant
+import java.time.Duration
+import android.os.Looper
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import java.time.DayOfWeek
@@ -17,6 +21,8 @@ import org.robolectric.annotation.Config
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
 import tomatorivera.syt.launcher.rules.DoNotDisturbRule
+import tomatorivera.syt.launcher.rules.NotificationLevel
+import tomatorivera.syt.launcher.rules.NotificationLevels
 import tomatorivera.syt.launcher.rules.RuleError
 import tomatorivera.syt.launcher.rules.RuleType
 import tomatorivera.syt.launcher.rules.SlotRule
@@ -195,6 +201,117 @@ class TestRulesReceiverTest {
 
         sendBlockCommand(TestRulesReceiver.ACTION_CLEAR_MANUAL_BLOCKS)
         awaitUntil("the manual blocks to be deleted") { storedBlocks().isEmpty() }
+    }
+
+    private fun markedTargets() = runBlocking { app.reasonRepository.prompts.first() }.map { it.target }
+
+    private fun sendReasonCommand(action: String, configure: Intent.() -> Unit, expected: String) {
+        app.sendBroadcast(Intent(action).setPackage(app.packageName).apply(configure))
+        shadowOf(Looper.getMainLooper()).idle()
+        awaitUntil("the command to answer: $expected") { logged("Test command $action: $expected") }
+    }
+
+    @Test
+    fun broadcastsReasonPromptsAndTheMinimumLength() {
+        sendReasonCommand(
+            TestRulesReceiver.ACTION_ADD_REASON_PROMPT,
+            { putExtra(TestRulesReceiver.EXTRA_TARGETS, "com.instagram.android,site:youtube.com") },
+            "reason prompt saved for 2 targets",
+        )
+        assertEquals(listOf(Target.App("com.instagram.android"), Target.Domain("youtube.com")), markedTargets())
+
+        sendReasonCommand(
+            TestRulesReceiver.ACTION_SET_MIN_REASON_LENGTH,
+            { putExtra(TestRulesReceiver.EXTRA_LENGTH, 20) },
+            "minimum reason length 20",
+        )
+        assertEquals(20, runBlocking { app.reasonRepository.minLength.first() })
+
+        sendReasonCommand(TestRulesReceiver.ACTION_CLEAR_REASON_PROMPTS, {}, "reason prompts removed")
+        assertEquals(emptyList<Target>(), markedTargets())
+    }
+
+    @Test
+    fun anEssentialTargetOrAMinimumOutOfRangeIsRejected() {
+        sendReasonCommand(
+            TestRulesReceiver.ACTION_ADD_REASON_PROMPT,
+            { putExtra(TestRulesReceiver.EXTRA_TARGETS, app.packageName) },
+            "invalid reason prompt: essential target",
+        )
+        sendReasonCommand(
+            TestRulesReceiver.ACTION_SET_MIN_REASON_LENGTH,
+            { putExtra(TestRulesReceiver.EXTRA_LENGTH, 5) },
+            "invalid minimum length: 5",
+        )
+        assertEquals(emptyList<Target>(), markedTargets())
+    }
+
+    @Test
+    fun broadcastsSetTheNotificationLevelAtOnceButNotSytsOwn() {
+        val level = { spec: String ->
+            Intent(TestRulesReceiver.ACTION_SET_NOTIFICATION_LEVEL).putExtra(TestRulesReceiver.EXTRA_LEVEL, spec)
+        }
+        val levels = { runBlocking { app.notificationRepository.levels.first().chosen } }
+        fun send(spec: String, expected: String) {
+            app.sendBroadcast(level(spec).setPackage(app.packageName))
+            awaitUntil("no result for $spec") {
+                shadowOf(Looper.getMainLooper()).idle()
+                logged("${TestRulesReceiver.ACTION_SET_NOTIFICATION_LEVEL}: $expected")
+            }
+        }
+
+        send("com.android.shell;filtered", "notification level of com.android.shell set to filtered")
+        assertEquals(mapOf(Target.App("com.android.shell") to NotificationLevel.Filtered), levels())
+        send("com.android.shell;normal", "notification level of com.android.shell set to normal")
+        send("${app.packageName};ignored", "invalid notification level: syt itself")
+        send("com.android.shell;loud", "invalid notification level: unreadable")
+
+        assertEquals(emptyMap<Target.App, NotificationLevel>(), levels())
+    }
+
+    @Test
+    fun broadcastsConfirmTheInitialNotificationChoiceOnceAndForgetIt() {
+        val levels = { runBlocking { app.notificationRepository.levels.first() } }
+        fun send(action: String, apps: String?, expected: String) {
+            val intent = Intent(action).setPackage(app.packageName)
+            apps?.let { intent.putExtra(TestRulesReceiver.EXTRA_APPS, it) }
+            app.sendBroadcast(intent)
+            awaitUntil("no result for $action $apps") {
+                shadowOf(Looper.getMainLooper()).idle()
+                logged("$action: $expected")
+            }
+        }
+        val confirm = TestRulesReceiver.ACTION_CONFIRM_NOTIFICATION_CHOICE
+
+        send(confirm, "com.whatsapp, com.android.deskclock", "initial choice made with 2 apps that notify")
+        assertEquals(NotificationLevel.Normal, levels().of(Target.App("com.whatsapp")))
+        assertEquals(NotificationLevel.Filtered, levels().of(Target.App("com.instagram.android")))
+        send(confirm, "com.instagram.android", "invalid initial choice: already made")
+        send(confirm, null, "invalid initial choice: unreadable")
+
+        send(TestRulesReceiver.ACTION_FORGET_NOTIFICATION_CHOICE, null, "initial choice forgotten")
+        assertEquals(NotificationLevels(), levels())
+    }
+
+    @Test
+    fun broadcastsMakeNotificationsOlderSoTheyExpire() {
+        val now = app.clock.instant()
+        runBlocking {
+            for ((key, age) in listOf("recent" to Duration.ZERO, "older" to Duration.ofDays(5))) {
+                val postedAt = now.minus(age).toEpochMilli()
+                app.notificationRepository.saveFiltered(FilteredNotificationEntity(key, "com.android.shell", key, "", postedAt, postedAt))
+            }
+        }
+        val age = Intent(TestRulesReceiver.ACTION_AGE_NOTIFICATIONS).putExtra(TestRulesReceiver.EXTRA_DAYS, 3)
+
+        app.sendBroadcast(age.setPackage(app.packageName))
+
+        awaitUntil("no result") {
+            shadowOf(Looper.getMainLooper()).idle()
+            logged("${TestRulesReceiver.ACTION_AGE_NOTIFICATIONS}: 2 notifications made 3 days older")
+        }
+        val left = runBlocking { app.notificationRepository.filtered(Instant.EPOCH).first() }
+        assertEquals(listOf("recent"), left.map { it.key })
     }
 
     private fun logged(text: String) = DiagnosticLog.current.readAll().contains(text)

@@ -40,7 +40,7 @@ Rango horario diario, que puede cruzar la medianoche.
 _Avoid_: Horario, intervalo
 
 **Restricciones** (`Restrictions`):
-Conjunto de reglas (y, en fases siguientes, bloqueos manuales y pedidos de razón) que el motor evalúa para decidir si un objetivo está permitido o bloqueado.
+Conjunto de reglas, bloqueos manuales y pedidos de razón que el motor evalúa para decidir si un objetivo está permitido o bloqueado.
 
 **Intento bloqueado** (`BlockedAttempt`):
 Cada vez que se muestra la pantalla de bloqueo: queda registrado con el objetivo, la hora y la causa.
@@ -66,17 +66,38 @@ _Avoid_: Motivo (es la causa de un bloqueo)
 Llegada a un objetivo después de más de 5 minutos fuera de él. Volver antes continúa el mismo ingreso. Con la pantalla apagada se considera que el usuario está fuera.
 _Avoid_: Apertura, sesión
 
+### Historial
+
+**Historial** (`WeekHistory`):
+Las razones escritas y la cantidad de intentos bloqueados de cada día, semana por semana (de lunes a domingo). Es de solo lectura.
+_Avoid_: Estadísticas, registro (el log es el de diagnóstico)
+
 ### Notificaciones
 
 **Nivel de notificación** (`NotificationLevel`):
-Destino fijo de las notificaciones de una app, independiente de sus bloqueos. De más a menos visible: **Normal** (`Normal`) queda en el panel de Android, **Filtrada** (`Filtered`) solo aparece en la pantalla de filtradas e **Ignorada** (`Ignored`) se descarta.
+Destino fijo de las notificaciones de una app, independiente de sus bloqueos. De más a menos visible: **Normal** (`Normal`) queda en el panel de Android, **Filtrada** (`Filtered`) solo aparece en la pantalla de filtradas e **Ignorada** (`Ignored`) se descarta. Una app sin nivel elegido está en el que rige por defecto: **Normal** hasta la elección inicial y **Filtrada** desde entonces (solo las apps con ícono de inicio; el resto y syt quedan en Normal). Desde la elección inicial, un nivel elegido se guarda aunque sea el que rige por defecto, y se conserva si la app pierde el ícono.
 _Avoid_: Prioridad, importancia
+
+**Elección inicial** (`InitialChoice`):
+La única vez que el usuario marca de una vez qué apps notifican. Al confirmarla, el nivel por defecto pasa a ser Filtrada. Los niveles ya elegidos se conservan y no se puede repetir ni anular.
+_Avoid_: Configuración inicial, asistente (es solo uno de los lugares donde se ofrece)
+
+**Plazo de las filtradas** (`NotificationRetention`):
+Días que se conserva una notificación filtrada, contados desde que syt la guardó; una actualización de la misma notificación lo reinicia. Cumplido el plazo se borra. No es una restricción: cambiarlo se aplica al instante.
+_Avoid_: Vencimiento de la notificación (la hora que se muestra es la de publicación)
 
 ### Launcher
 
 **Favorita** (`Favorite`):
 App que el usuario eligió mostrar en la pantalla Principal, en el orden que él define.
 _Avoid_: App fijada, acceso directo
+
+**Uso del día** (`DayUsage`):
+Tiempo de uso y desbloqueos desde la medianoche local, que la pantalla Principal muestra.
+_Avoid_: Estadísticas, tiempo en pantalla
+
+**Fondo** (`Wallpaper`):
+Lo que la app muestra detrás de su texto: el fondo de pantalla del sistema o una imagen propia, oscurecido por el **velo** (`veil`).
 
 ### Cambios de configuración
 

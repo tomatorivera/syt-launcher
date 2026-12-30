@@ -6,7 +6,7 @@
     <string name="settings_crash_notice">La app se cerró inesperadamente — ver reporte</string>
     <string name="settings_diagnostics">Diagnóstico</string>
     <string name="settings_full_log">Incluir el log completo</string>
-    <string name="settings_generate_report">Generar reporte</string>
+    <string name="settings_generate_report">Reporte</string>
     <string name="settings_clear_log">Borrar log</string>
     <string name="settings_clear_log_title">¿Borrar el log?</string>
     <string name="settings_clear_log_message">Se borran el log, los crashes guardados y los reportes generados.</string>
@@ -25,11 +25,16 @@
     <string name="settings_delete_rule">Borrar</string>
     <string name="settings_delete_rule_confirm">Borrar</string>
     <string name="settings_delete_rule_title">¿Borrar la regla?</string>
-    <string name="settings_delete_rule_message">Se borra la regla \"%1$s\". Las apps dejan de estar bloqueadas por ella.</string>
+    <string name="settings_delete_rule_message">Se borra la regla \"%1$s\". Si eso afloja un bloqueo, la regla sigue en pie hasta que el cambio se aplique.</string>
     <string name="rule_type_allow_only">Permitir solo en</string>
     <string name="rule_type_block_during">Bloquear en</string>
     <string name="rule_type_do_not_disturb">No molestar</string>
     <string name="slot_summary">%1$s–%2$s, %3$s</string>
+    <string name="slot_allow_only">Solo de %1$s a %2$s</string>
+    <string name="slot_allow_only_days">%1$s, %2$s</string>
+    <string name="rule_change_deactivates">Se desactiva en %1$s</string>
+    <string name="rule_change_deletes">Se borra en %1$s</string>
+    <string name="rule_change_applies">Cambia en %1$s</string>
     <string name="slot_every_day">todos los días</string>
     <string name="slot_days_range">%1$s a %2$s</string>
     <string-array name="day_abbreviations">
@@ -41,14 +46,52 @@
         <item>sáb</item>
         <item>dom</item>
     </string-array>
+    <string name="settings_cancel_change">Cancelar cambio</string>
+    <string name="settings_rule_pending">Tiene un cambio pendiente</string>
+    <string name="pending_change_applies_in">Se aplica en %1$s</string>
+    <string name="countdown_hours">%1$d h %2$d min %3$d s</string>
+    <string name="countdown_minutes">%1$d min %2$d s</string>
+    <string name="change_create_rule">Crear la regla \"%1$s\"</string>
+    <string name="change_edit_rule">Editar la regla \"%1$s\"</string>
+    <string name="change_delete_rule">Borrar la regla \"%1$s\"</string>
+    <string name="change_activate_rule">Activar la regla \"%1$s\"</string>
+    <string name="change_deactivate_rule">Desactivar la regla \"%1$s\"</string>
+    <string name="change_add_reason_prompt">Pedir razón para %1$s</string>
+    <string name="change_remove_reason_prompt">Dejar de pedir razón para %1$s</string>
+    <plurals name="change_min_reason_length">
+        <item quantity="one">Cambiar el mínimo de la razón a %1$d carácter</item>
+        <item quantity="other">Cambiar el mínimo de la razón a %1$d caracteres</item>
+    </plurals>
+    <string name="change_create_manual_block">Bloqueo manual de %1$s</string>
+    <string name="change_extend_manual_block">Extender un bloqueo manual hasta las %1$s</string>
+    <plurals name="change_applied_undoable">
+        <item quantity="one">Aplicado; podés deshacerlo durante %1$d minuto</item>
+        <item quantity="other">Aplicado; podés deshacerlo durante %1$d minutos</item>
+    </plurals>
+    <string name="change_expired">No se pudo: ya pasó el margen para deshacer.</string>
+    <string name="settings_undo_change">Deshacer</string>
+    <string name="settings_cancel_manual_block">Cancelar</string>
+    <string name="undo_time_left">Quedan %1$s</string>
+    <string name="undo_locked">Cancelá primero el cambio pendiente.</string>
+    <string name="change_unknown_rule">borrada</string>
+    <string name="change_applied">Aplicado</string>
+    <string name="change_delayed">Queda pendiente: se aplica el %1$s a las %2$s</string>
+    <string name="change_locked">No se pudo: ya tiene un cambio pendiente.</string>
+    <string name="change_missing">No se pudo: ya no existe.</string>
+    <string name="editor_pending_change">Esta regla tiene un cambio pendiente. Cancelalo en Configuración o esperá a que se aplique para editarla.</string>
     <string name="settings_manual_blocks">Bloqueo manual</string>
     <string name="settings_manual_blocks_empty">No hay bloqueos manuales en curso.</string>
-    <string name="settings_new_manual_block">Nuevo bloqueo manual</string>
     <string name="settings_extend_manual_block">Extender</string>
+    <string name="settings_reason_prompts">Pedido de razón</string>
+    <string name="settings_reason_prompts_empty">Ninguna app ni sitio pide una razón.</string>
+    <string name="settings_pick_reason_targets">Elegir apps y sitios que piden razón</string>
+    <string name="settings_min_reason_length">Mínimo de caracteres</string>
+    <string name="settings_min_reason_length_error">Tiene que ser un número entre %1$d y %2$d.</string>
+    <string name="settings_save_min_reason_length">Guardar mínimo</string>
     <string name="manual_block_title">Bloqueo manual</string>
     <string name="manual_block_extend_title">Extender bloqueo manual</string>
     <string name="manual_block_end_time">Hora de fin</string>
-    <string name="manual_block_start">Iniciar bloqueo</string>
+    <string name="manual_block_start">Bloquear</string>
     <string name="manual_block_extend">Extender</string>
     <string name="manual_block_until_today">Hasta hoy a las %1$s</string>
     <string name="manual_block_until_tomorrow">Hasta mañana a las %1$s</string>
@@ -60,14 +103,12 @@
     <string name="manual_block_error_end_not_in_the_future">La hora de fin tiene que ser futura.</string>
     <string name="manual_block_error_end_too_far">Un bloqueo manual no puede durar más de 24 horas.</string>
     <string name="manual_block_error_end_not_later">La nueva hora de fin tiene que ser posterior a la actual.</string>
-    <string name="editor_title">Regla</string>
     <string name="editor_name">Nombre</string>
-    <string name="editor_type">Tipo</string>
     <string name="editor_apps">Apps y sitios</string>
     <string name="editor_choose_apps">Elegir apps y sitios</string>
-    <string name="editor_slots">Franjas</string>
+    <string name="editor_slots">Horario</string>
     <string name="editor_do_not_disturb_hint">Mientras No molestar está activo</string>
-    <string name="editor_add_slot">Agregar franja</string>
+    <string name="editor_add_slot">Otro horario</string>
     <string name="editor_remove_slot">Quitar</string>
     <string name="editor_save">Guardar</string>
     <string name="editor_time_ok">Aceptar</string>
@@ -79,7 +120,7 @@
     <string name="cause_manual_block">Bloqueo manual</string>
     <string name="cause_do_not_disturb">No molestar está activo</string>
     <string name="error_slot_without_days">En la franja %1$d, elegí al menos un día.</string>
-    <string name="picker_title">Elegir apps y sitios</string>
+    <string name="picker_title">Apps y sitios</string>
     <string name="picker_site_label">Sitio, por ejemplo youtube.com</string>
     <string name="picker_add_site">Agregar sitio</string>
     <string name="target_site">Sitio: %1$s</string>
@@ -103,6 +144,22 @@
     <string name="block_releases_dnd_date">Se libera al desactivar No molestar y no antes del %1$s a las %2$s</string>
     <string name="block_no_release">No se libera en la próxima semana</string>
     <string name="block_home">Volver al inicio</string>
+    <!-- What the block screen shows next to its icons; the sentences above are what is read out. -->
+    <string name="block_no_release_shown">No en la próxima semana</string>
+    <string name="block_releases_dnd_shown">Al desactivar No molestar</string>
+    <string name="block_moment_tomorrow">mañana %1$s</string>
+    <string name="block_moment_date">%1$s %2$s</string>
+    <string name="block_moment_after_dnd">No molestar, desde %1$s</string>
+    <string name="reason_title">¿Para qué entrás a %1$s?</string>
+    <string name="reason_label">Tu razón</string>
+    <string name="reason_counter">%1$d/%2$d</string>
+    <string name="reason_error_too_short">El mínimo de caracteres es %1$d.</string>
+    <string name="reason_error_no_spaces">Escribí una frase, con espacios.</string>
+    <string name="reason_error_repeated_character">No repitas un mismo carácter muchas veces seguidas.</string>
+    <string name="reason_error_dominant_character">Un mismo carácter ocupa demasiado del texto.</string>
+    <string name="reason_error_used_today">Ya usaste esa razón hoy.</string>
+    <string name="reason_enter">Entrar</string>
+    <string name="reason_save_failed">No se pudo guardar la razón. Probá de nuevo.</string>
     <string name="settings_service_off">El servicio de control está desactivado: no se bloquea nada.</string>
     <string name="settings_service_restricted_hint">Como la app no viene de la Play Store, primero permití la "configuración restringida" desde la info de la app (menú de tres puntos) y después activá el servicio.</string>
     <string name="settings_service_restricted">Configuración restringida</string>
@@ -110,5 +167,204 @@
     <string name="settings_battery_optimized">Android puede detener el control para ahorrar batería.</string>
     <string name="settings_battery_hint">Si SaveYourTime L no queda fuera de la optimización de batería, Android puede dejar de avisarle cuándo empieza un bloqueo.</string>
     <string name="settings_battery_request">Excluir de la optimización</string>
+    <string name="diagnostics_rule_only_essentials">No bloquea: sus objetivos son apps esenciales.</string>
+    <string name="diagnostics_blocks_failed">No se pudieron leer los bloqueos. El detalle está en el log.</string>
     <string name="settings_open_failed">No se pudo abrir esa pantalla de Android.</string>
+    <string name="launcher_open_settings">Abrir configuración</string>
+    <string name="settings_home_screen">Pantalla de inicio</string>
+    <string name="launcher_usage_time">%1$d h %2$d min de uso hoy</string>
+    <plurals name="launcher_unlocks">
+        <item quantity="one">%1$d desbloqueo</item>
+        <item quantity="other">%1$d desbloqueos</item>
+    </plurals>
+    <string name="launcher_app_menu">Más opciones</string>
+    <string name="launcher_add_favorite">Agregar a favoritas</string>
+    <string name="launcher_remove_favorite">Quitar de favoritas</string>
+    <string name="launcher_app_info">Información de la app</string>
+    <string name="settings_favorites">Favoritas</string>
+    <string name="settings_favorites_empty">No hay favoritas. Se agregan con una pulsación larga sobre una app en el launcher.</string>
+    <string name="settings_favorite_up_of">Subir %1$s</string>
+    <string name="settings_favorite_down_of">Bajar %1$s</string>
+    <string name="launcher_app_blocked">Bloqueada</string>
+    <string name="launcher_all_apps">Tus apps</string>
+    <string name="launcher_notice_service_off">Bloqueo apagado. Activar el servicio</string>
+    <string name="launcher_notice_notification_access_off">Filtrado apagado. Dar acceso</string>
+    <string name="launcher_notice_battery_optimized">Control en riesgo. Revisar batería</string>
+    <string name="launcher_notice_crash">La app se cerró sola. Ver reporte</string>
+    <string name="settings_wallpaper">Fondo</string>
+    <string name="settings_wallpaper_system">Fondo del sistema.</string>
+    <string name="settings_wallpaper_own">Imagen propia.</string>
+    <string name="settings_wallpaper_choose">Elegir</string>
+    <string name="settings_wallpaper_use_system">Del sistema</string>
+    <string name="settings_wallpaper_failed">No se pudo usar esa imagen. Queda el fondo anterior.</string>
+    <string name="settings_wallpaper_veil">Oscurecer</string>
+    <string name="settings_wallpaper_veil_percent">%1$d %%</string>
+    <string name="settings_wallpaper_veil_description">Velo oscuro</string>
+    <string name="settings_notifications">Notificaciones</string>
+    <string name="settings_notifications_all_normal">Todas las apps están en Normal.</string>
+    <string name="settings_notifications_all_filtered">Todas las apps están en Filtrada: ninguna notifica.</string>
+    <string name="settings_notifications_initial_choice">Elegir qué apps notifican</string>
+    <string name="choice_title">¿Qué apps te notifican?</string>
+    <string name="choice_explanation">Las marcadas siguen llegando como siempre. Las demás pasan a Filtrada, igual que las que instales después. Se confirma una sola vez: después, sumar una app tarda 24 h.</string>
+    <string name="choice_kept">%1$s (%2$s)</string>
+    <string name="choice_confirm">Confirmar</string>
+    <string name="settings_notifications_silence_hint">Silenciá en los ajustes de Android las apps Filtradas o Ignoradas: si no, una notificación puede sonar o verse un instante antes de sacarla.</string>
+    <string name="settings_notifications_retention">Borrar las filtradas después de</string>
+    <plurals name="settings_notifications_retention_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="many">%1$d días</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
+    <string name="filtered_title">Notificaciones filtradas</string>
+    <string name="filtered_empty">No hay notificaciones filtradas.</string>
+    <string name="filtered_open">Abrir</string>
+    <string name="filtered_no_text">Sin texto.</string>
+    <string name="filtered_app_gone">%1$s ya no está instalada o no se puede abrir.</string>
+    <string name="filtered_discard_one">Descartar la notificación de %1$s</string>
+    <string name="filtered_item_header">%1$s, %2$s</string>
+    <string name="filtered_discard_all">Descartar todas</string>
+    <string name="filtered_discard_all_question">¿Descartar todas las notificaciones filtradas?</string>
+    <string name="filtered_cancel">Cancelar</string>
+    <string name="filtered_message_without_text">(mensaje sin texto)</string>
+    <string name="notification_level_normal">Normal</string>
+    <string name="notification_level_filtered">Filtrada</string>
+    <string name="notification_level_ignored">Ignorada</string>
+    <string name="notification_level_of">%1$s para %2$s</string>
+    <string name="change_set_notification_level">Pasar las notificaciones de %1$s a %2$s</string>
+    <string name="notification_service_name">SaveYourTime L: notificaciones</string>
+    <string name="settings_notification_access_off">Sin acceso a las notificaciones: las apps Filtradas e Ignoradas siguen llegando.</string>
+    <string name="settings_notification_access_hint">Como la app no viene de la Play Store, puede que primero tengas que permitir la "configuración restringida" desde la info de la app (menú de tres puntos).</string>
+    <string name="settings_notification_access_give">Dar acceso</string>
+    <string name="history_title">Historial</string>
+    <string name="history_previous_week">Anterior</string>
+    <string name="history_next_week">Siguiente</string>
+    <string name="history_week">%1$s a %2$s</string>
+    <string name="history_moment">%1$s, %2$s</string>
+    <string-array name="month_abbreviations">
+        <item>ene</item>
+        <item>feb</item>
+        <item>mar</item>
+        <item>abr</item>
+        <item>may</item>
+        <item>jun</item>
+        <item>jul</item>
+        <item>ago</item>
+        <item>sep</item>
+        <item>oct</item>
+        <item>nov</item>
+        <item>dic</item>
+    </string-array>
+    <string name="history_today">hoy %1$s</string>
+    <string name="history_yesterday">ayer %1$s</string>
+    <string name="history_all_targets">Todos</string>
+    <string name="history_blocked_attempts">Intentos bloqueados</string>
+    <string name="history_reasons">Razones</string>
+    <string name="history_reasons_empty">No hay razones en esta semana.</string>
+    <string name="history_reason_header">%1$s, %2$s</string>
+
+    <string name="permission_accessibility">Servicio de control</string>
+    <string name="permission_accessibility_purpose">Accesibilidad: detecta qué app o sitio está en pantalla para bloquearlo o pedir una razón.</string>
+    <string name="permission_battery">Exclusión de la optimización de batería</string>
+    <string name="permission_battery_purpose">Evita que Android detenga el control y no avise cuándo empieza un bloqueo.</string>
+    <string name="permission_home_screen">Pantalla de inicio</string>
+    <string name="permission_home_screen_purpose">Hace que el botón de inicio abra el launcher.</string>
+    <string name="permission_notifications">Acceso a notificaciones</string>
+    <string name="permission_notifications_purpose">Para sacar del panel las notificaciones de las apps Filtradas e Ignoradas.</string>
+    <string name="permission_missing">Falta</string>
+    <string name="permission_not_running">Otorgado, sin conectar</string>
+    <string name="permission_active">Activo</string>
+    <string name="permission_open_setting">Abrir ajuste</string>
+
+    <string name="diagnostics_permissions">Permisos</string>
+    <string name="diagnostics_rules">Reglas activas ahora</string>
+    <string name="diagnostics_rules_empty">Ninguna regla está bloqueando ahora.</string>
+    <string name="diagnostics_blocks">Bloqueado ahora</string>
+    <string name="diagnostics_blocks_empty">No hay nada bloqueado ahora.</string>
+    <string name="diagnostics_block_cause">Motivo: %1$s</string>
+    <string name="diagnostics_report">Log</string>
+    <string name="diagnostics_open_wizard">Abrir el asistente de permisos</string>
+    <string name="wizard_title">Permisos</string>
+    <string name="wizard_skip">Saltear</string>
+    <string name="wizard_choose_title">Notificaciones</string>
+    <string name="wizard_choose_purpose">Marcá qué apps te notifican. Las demás quedan en la pantalla de filtradas.</string>
+    <string name="wizard_choose_apps">Elegir apps</string>
+    <string name="wizard_done">No quedan pasos. El estado de cada permiso está en Diagnóstico.</string>
+    <string name="wizard_close">Cerrar</string>
+    <string name="diagnostics_log">Últimas entradas del log</string>
+    <string name="diagnostics_log_empty">No hay entradas.</string>
+    <string name="diagnostics_all_levels">Todos los niveles</string>
+    <string name="diagnostics_all_components">Todos los componentes</string>
+    <string name="diagnostics_show_trace">Tocar para ver el detalle</string>
+    <string name="back">Volver</string>
+    <string name="rules_with_do_not_disturb">Con No molestar</string>
+    <string name="editor_type_block">Bloquear</string>
+    <string name="editor_type_allow">Permitir</string>
+    <string name="editor_change_start">Cambiar el inicio</string>
+    <string name="editor_change_end">Cambiar el fin</string>
+    <string-array name="day_letters">
+        <item>L</item>
+        <item>M</item>
+        <item>M</item>
+        <item>J</item>
+        <item>V</item>
+        <item>S</item>
+        <item>D</item>
+    </string-array>
+    <string-array name="day_names">
+        <item>lunes</item>
+        <item>martes</item>
+        <item>miércoles</item>
+        <item>jueves</item>
+        <item>viernes</item>
+        <item>sábado</item>
+        <item>domingo</item>
+    </string-array>
+    <plurals name="targets_apps">
+        <item quantity="one">%1$d app</item>
+        <item quantity="many">%1$d apps</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <plurals name="targets_sites">
+        <item quantity="one">%1$d sitio</item>
+        <item quantity="many">%1$d sitios</item>
+        <item quantity="other">%1$d sitios</item>
+    </plurals>
+    <string name="targets_both">%1$s y %2$s</string>
+    <plurals name="settings_rules_active">
+        <item quantity="one">%1$d activa</item>
+        <item quantity="many">%1$d activas</item>
+        <item quantity="other">%1$d activas</item>
+    </plurals>
+    <string name="manual_block_until">Hasta</string>
+    <string name="manual_block_in_progress">En curso</string>
+    <plurals name="manual_block_cancel_window">
+        <item quantity="one">Lo podés cancelar solo en el primer minuto.</item>
+        <item quantity="many">Lo podés cancelar solo en los primeros %1$d minutos.</item>
+        <item quantity="other">Lo podés cancelar solo en los primeros %1$d minutos.</item>
+    </plurals>
+    <string name="settings_manual_blocks_count">%1$d en curso</string>
+    <string name="settings_remove_reason_prompt_of">Quitar %1$s</string>
+    <string name="reason_min_down">Bajar el mínimo</string>
+    <string name="reason_min_up">Subir el mínimo</string>
+    <string name="settings_wallpaper_row_own">Imagen propia</string>
+    <string name="settings_wallpaper_row_system">Del sistema</string>
+    <string name="settings_home_screen_active">Activa</string>
+    <string name="settings_home_screen_inactive">No activa</string>
+    <string name="notification_legend_normal">Notifica</string>
+    <string name="notification_legend_filtered">Se filtra</string>
+    <string name="notification_legend_ignored">Se ignora</string>
+    <string name="settings_notifications_row">Apps que notifican</string>
+    <string name="settings_notifications_choice_pending">Falta elegir</string>
+    <string name="settings_notifications_retention_row">Borrar filtradas</string>
+    <string name="wizard_progress">Paso %1$d de %2$d</string>
+    <plurals name="settings_diagnostics_missing">
+        <item quantity="one">Falta %1$d</item>
+        <item quantity="many">Faltan %1$d</item>
+        <item quantity="other">Faltan %1$d</item>
+    </plurals>
+    <string name="diagnostics_share_report">Compartir el reporte</string>
+    <string name="permission_activate">Activar</string>
+    <string name="settings_section_blocking">Bloqueo</string>
+    <string name="settings_section_launcher">Launcher</string>
+    <string name="settings_section_activity">Notificaciones y actividad</string>
 </resources>

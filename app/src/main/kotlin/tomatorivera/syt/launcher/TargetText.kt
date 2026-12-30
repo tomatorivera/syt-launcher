@@ -20,3 +20,10 @@ fun Resources.domainErrorText(error: DomainError): String =
             DomainError.NotAFullDomain -> R.string.domain_error_not_a_full_domain
         },
     )
+
+/** How the log names a target: the package of an app, or the domain marked as a site. */
+val Target.logName: String
+    get() = when (this) {
+        is Target.App -> packageName
+        is Target.Domain -> "site $name"
+    }

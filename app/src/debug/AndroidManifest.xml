@@ -9,8 +9,16 @@
             <intent-filter>
                 <action android:name="tomatorivera.syt.launcher.ADD_RULE" />
                 <action android:name="tomatorivera.syt.launcher.CLEAR_RULES" />
+                <action android:name="tomatorivera.syt.launcher.REQUEST_DELETE_RULES" />
                 <action android:name="tomatorivera.syt.launcher.ADD_MANUAL_BLOCK" />
                 <action android:name="tomatorivera.syt.launcher.CLEAR_MANUAL_BLOCKS" />
+                <action android:name="tomatorivera.syt.launcher.ADD_REASON_PROMPT" />
+                <action android:name="tomatorivera.syt.launcher.CLEAR_REASON_PROMPTS" />
+                <action android:name="tomatorivera.syt.launcher.SET_MIN_REASON_LENGTH" />
+                <action android:name="tomatorivera.syt.launcher.SET_NOTIFICATION_LEVEL" />
+                <action android:name="tomatorivera.syt.launcher.AGE_NOTIFICATIONS" />
+                <action android:name="tomatorivera.syt.launcher.CONFIRM_NOTIFICATION_CHOICE" />
+                <action android:name="tomatorivera.syt.launcher.FORGET_NOTIFICATION_CHOICE" />
             </intent-filter>
         </receiver>
     </application>

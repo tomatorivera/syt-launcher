@@ -9,6 +9,7 @@ enum class LogComponent {
     Rules,
     Accessibility,
     BlockScreen,
+    ReasonScreen,
     Notifications,
     Alarms,
     Database,

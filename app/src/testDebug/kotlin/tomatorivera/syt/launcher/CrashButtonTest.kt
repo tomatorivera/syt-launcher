@@ -9,8 +9,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+// Tall enough for the whole list: a lazy list only composes what fits on the screen.
+@Config(qualifiers = "w400dp-h2000dp")
 class CrashButtonTest {
 
     @get:Rule
@@ -18,7 +21,7 @@ class CrashButtonTest {
 
     @Test
     fun theTestBuildHasTheCrashButton() {
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use {
             compose.onNodeWithText("Provocar un crash (solo prueba)").performScrollTo().assertIsDisplayed()
         }
     }

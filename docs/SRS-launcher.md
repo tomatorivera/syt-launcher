@@ -61,6 +61,7 @@ Los términos del proyecto (objetivo, regla, franja, razón, ingreso, cambio que
 | RF-02 | El launcher tiene tres pantallas navegables por deslizamiento horizontal: **Principal → Todas las apps → Notificaciones filtradas**. |
 | RF-03 | El botón de inicio de Android siempre vuelve a la pantalla Principal. |
 | RF-04 | Existe una pantalla de **Configuración**, accesible desde la pantalla Principal mediante un gesto deliberado (ej. pulsación larga sobre la hora). Mientras no exista el launcher (fase 1), se abre desde el ícono de la app. |
+| RF-90 | La Configuración muestra arriba los avisos y los cambios pendientes o que se pueden deshacer, y debajo una fila por tema con su estado. Reglas, bloqueo manual, pedido de razón, favoritas, fondo, niveles de notificación, historial y diagnóstico tienen cada uno su pantalla. |
 
 ### 3.2 Fondo de pantalla
 
@@ -68,15 +69,16 @@ Los términos del proyecto (objetivo, regla, franja, razón, ingreso, cambio que
 |---|---|
 | RF-05 | El usuario puede elegir entre usar el fondo del sistema o una imagen propia, seleccionada con el selector de fotos de Android. |
 | RF-06 | El texto sobre el fondo debe mantenerse legible (ej. velo oscuro configurable). |
+| RF-89 | Las horas que se muestran siguen el formato de Android (12 o 24 h) en toda la app; el log y el reporte usan 24 h. Los íconos que reemplazan palabras tienen descripción para accesibilidad. |
 
 ### 3.3 Pantalla Principal
 
 | ID | Requisito |
 |---|---|
-| RF-07 | Muestra arriba la **hora actual**. |
-| RF-08 | Muestra la **cantidad de desbloqueos del día**. |
-| RF-09 | Muestra el **tiempo de uso del día** (horas y minutos). |
-| RF-10 | Debajo, muestra como **lista de texto** las apps marcadas como favoritas por el usuario, en el orden que él defina. |
+| RF-07 | Muestra arriba la **hora actual**, grande. |
+| RF-08 | Muestra la **cantidad de desbloqueos del día**, como ícono y número. |
+| RF-09 | Muestra el **tiempo de uso del día** (horas y minutos), como ícono y número. |
+| RF-10 | Abajo, muestra en grande y **solo con su nombre** las apps marcadas como favoritas por el usuario, en el orden que él defina. |
 | RF-11 | Las estadísticas se calculan desde la medianoche local. |
 
 ### 3.4 Pantalla Todas las apps
@@ -86,9 +88,9 @@ Los términos del proyecto (objetivo, regla, franja, razón, ingreso, cambio que
 | RF-12 | Lista todas las apps instaladas que no son favoritas. |
 | RF-13 | Orden alfabético fijo. **No** se ordena por uso reciente ni frecuencia. |
 | RF-14 | **No** hay búsqueda ni filtro. |
-| RF-15 | Solo texto, sin íconos. |
+| RF-15 | Cada app se muestra con su ícono en blanco y negro y su nombre. |
 | RF-16 | _Eliminado en la versión 2.0._ Era un retraso antes de abrir una app; las razones ya cumplen esa función. |
-| RF-76 | Las apps con un bloqueo activo se muestran en su lugar de siempre con el texto atenuado, tanto en esta pantalla como en la Principal. |
+| RF-76 | Las apps con un bloqueo activo se muestran en su lugar de siempre en gris y con un candado, tanto en esta pantalla como en la Principal. |
 | RF-77 | La pulsación larga sobre una app, en esta pantalla o en la Principal, abre un menú con "Agregar a favoritas" (o "Quitar") e "Información de la app", que abre la pantalla de Android desde donde se desinstala. El orden de las favoritas se cambia en Configuración. |
 
 ### 3.5 Notificaciones
@@ -97,13 +99,13 @@ Los términos del proyecto (objetivo, regla, franja, razón, ingreso, cambio que
 
 | Nivel | Panel de Android | Pantalla de filtradas | Uso previsto |
 |---|---|---|---|
-| **Normal** (por defecto) | Sí | No | WhatsApp, llamadas, apps útiles |
-| **Filtrada** | No | Sí, en silencio | Instagram, Facebook, X |
+| **Normal** | Sí | No | WhatsApp, llamadas, apps útiles |
+| **Filtrada** (por defecto) | No | Sí, en silencio | Instagram, Facebook, X |
 | **Ignorada** | No | No | Pinterest, promociones |
 
 | ID | Requisito |
 |---|---|
-| RF-17 | El usuario asigna un nivel a cada app desde Configuración. Por defecto, todas son "Normal". El nivel es fijo: no cambia según los bloqueos. |
+| RF-17 | El usuario asigna un nivel a cada app desde Configuración. El nivel es fijo: no cambia según los bloqueos. Por defecto las apps son "Filtradas": solo notifican las que el usuario pasa a "Normal". El valor por defecto empieza a regir cuando el usuario confirma la **elección inicial** (en el asistente, después de dar el acceso, o en la sección Notificaciones), en la que marca qué apps notifican; vienen marcadas las de teléfono, mensajes, Ajustes de Android y reloj. Se confirma una sola vez, se aplica al instante y conserva los niveles ya elegidos; hasta entonces las apps sin nivel elegido son "Normales". Alcanza a las apps con ícono de inicio, incluidas las que se instalen después; los componentes del sistema sin ícono y syt quedan en "Normal". |
 | RF-18 | Las notificaciones de apps "Filtradas" se eliminan del panel de Android y se guardan en la base local. |
 | RF-19 | Las notificaciones de apps "Ignoradas" se eliminan del panel de Android y **no** se guardan. |
 | RF-20 | Las notificaciones persistentes que el sistema no permite cancelar se dejan intactas. |
@@ -112,7 +114,7 @@ Los términos del proyecto (objetivo, regla, franja, razón, ingreso, cambio que
 
 | ID | Requisito |
 |---|---|
-| RF-21 | Muestra las notificaciones filtradas guardadas, de la más reciente a la más antigua, con app, título, texto y hora. |
+| RF-21 | Muestra las notificaciones filtradas guardadas, de la más reciente a la más antigua, con ícono de la app, app, hora, título y texto. |
 | RF-22 | Permite descartar una notificación o todas. |
 | RF-23 | Tocar una notificación abre su contenido exacto si el enlace sigue disponible; si no (ej. después de reiniciar el celular), abre la app de origen. En ambos casos **se aplican los bloqueos y el pedido de razón**. |
 | RF-24 | Las notificaciones guardadas se eliminan solas después de un plazo configurable (por defecto, 7 días). |
@@ -199,14 +201,14 @@ bloqueado = regla "No molestar" con DND activo
 | ID | Requisito |
 |---|---|
 | RF-48 | Pantalla (dentro de Configuración) con el historial de razones, filtrable por objetivo y por semana. |
-| RF-49 | Muestra la cantidad de intentos de usar objetivos bloqueados por día. Los intentos se registran desde la fase 1 y se conservan sin límite de tiempo. |
+| RF-49 | Muestra la cantidad de intentos de usar objetivos bloqueados por día. Los intentos se registran desde la fase 1 y se conservan sin límite de tiempo. También muestra los intentos de la semana de cada objetivo, y tocar uno filtra por él. |
 
 ### 3.11 Protección contra autoboicot
 
 | ID | Requisito |
 |---|---|
 | RF-50 | **Cambios que aflojan con retraso:** todo cambio que reduce alguna restricción queda pendiente durante 24 h antes de aplicarse. Ejemplos: borrar o desactivar una regla, sacar objetivos, achicar franjas de bloqueo, ampliar franjas permitidas, crear otra regla "Permitir solo en" que sume horario a un objetivo, quitar el pedido de razón, bajar el mínimo de caracteres o pasar una app a un nivel de notificación más visible. |
-| RF-51 | Los cambios que endurecen restricciones se aplican al instante. Los cambios estéticos y la escala de grises también: no se consideran restricciones. |
+| RF-51 | Los cambios que endurecen restricciones se aplican al instante. Los cambios estéticos también: no se consideran restricciones. |
 | RF-52 | Los cambios pendientes se ven en una lista con cuenta regresiva y pueden cancelarse en cualquier momento. |
 | RF-53 | _Eliminado en la versión 2.0._ Era el bloqueo de las pantallas de Ajustes de Android. Ver [ADR 0001](adr/0001-no-proteger-ajustes-de-android.md). |
 | RF-82 | **Margen para deshacer:** durante los 10 minutos posteriores a un cambio que endurece, incluido un bloqueo manual, se puede volver al estado anterior sin esperar 24 h. |
@@ -215,11 +217,7 @@ bloqueado = regla "No molestar" con DND activo
 
 ### 3.12 Escala de grises
 
-| ID | Requisito |
-|---|---|
-| RF-54 | El usuario puede definir franjas horarias en las que la pantalla pasa a escala de grises. |
-| RF-55 | Requiere otorgar una sola vez, vía ADB, el permiso `WRITE_SECURE_SETTINGS`. Si no está otorgado, la función se muestra deshabilitada con las instrucciones. |
-| RF-56 | La escala de grises también puede vincularse a DND activo (opcional). |
+_Eliminada (RF-54, RF-55 y RF-56)._ Si hace falta, se activa desde Android.
 
 ### 3.13 Registro de errores y diagnóstico
 
@@ -252,7 +250,7 @@ Objetivo: que el usuario, sin conocimientos de Android, pueda reportar cualquier
 | ID | Requisito |
 |---|---|
 | RF-69 | Botón **"Generar reporte"** que arma un único texto con: versión de la app y fecha de compilación, modelo del dispositivo, versión de Android, estado de permisos y servicios, configuración resumida (reglas, sin datos personales), último crash (si existe) y las últimas N líneas del log. |
-| RF-70 | El reporte se puede **copiar al portapapeles** (para pegarlo en el chat) o **compartir como archivo** `.txt` mediante el menú de compartir de Android. Esto no requiere permiso de Internet. |
+| RF-70 | El reporte se puede **copiar al portapapeles** (para pegarlo en el chat) o **compartir como archivo** `.txt` mediante el menú de compartir de Android. Esto no requiere permiso de Internet. Un ícono en Diagnóstico lo arma, si hace falta, y lo comparte. |
 | RF-71 | Opción para incluir en el reporte el log completo en vez de las últimas líneas. |
 | RF-72 | Botón para borrar el log. |
 
@@ -270,7 +268,7 @@ Ver [ADR 0005](adr/0005-main-publica-la-version-diaria.md).
 
 | ID | Requisito |
 |---|---|
-| RF-85 | Existen dos versiones que pueden estar instaladas a la vez, con datos separados: la **diaria** ("syt") y la de **prueba** ("syt dev"). En la de prueba, el retraso de 24 h (RF-50) dura 1 minuto. |
+| RF-85 | Existen dos versiones que pueden estar instaladas a la vez, con datos separados: la **diaria** ("SaveYourTime L") y la de **prueba** ("syt dev"). En la de prueba, el retraso de 24 h (RF-50) dura 1 minuto. |
 | RF-86 | Cada merge a `main` corre los tests, compila la versión diaria firmada y la publica como Release en GitHub con número de versión. Si los tests fallan, no se publica nada. |
 | RF-87 | El script `install.sh` baja el último Release y lo instala en el celular por USB. |
 | RF-88 | Sin cable, la versión diaria se puede instalar o actualizar bajando el APK del Release desde el navegador del celular. |
@@ -299,12 +297,10 @@ Ver [ADR 0005](adr/0005-main-publica-la-version-diaria.md).
 |---|---|---|
 | Categoría `HOME` en el manifest | Ser launcher | Elegir la app como inicio predeterminado |
 | `QUERY_ALL_PACKAGES` | Listar apps instaladas | Automático (sideload) |
-| `PACKAGE_USAGE_STATS` | Desbloqueos y tiempo de uso | Manual: Ajustes → Acceso a uso |
 | `AccessibilityService` | Detectar la app en primer plano, leer la URL de Chrome | Manual: habilitar configuración restringida + Accesibilidad |
 | `NotificationListenerService` | Filtrar notificaciones (fase 3) | Manual: Ajustes → Acceso a notificaciones |
 | `RECEIVE_BOOT_COMPLETED` | Reprogramar alarmas al reiniciar | Automático |
 | `USE_EXACT_ALARM` | Cambios de franja puntuales (ver `docs/adr/0007`) | Automático en Android 13 |
-| `WRITE_SECURE_SETTINGS` | Escala de grises | Una vez vía `adb shell pm grant` |
 
 El estado de DND se lee sin ningún permiso especial, a confirmar en el dispositivo durante la fase 1.
 
@@ -348,7 +344,7 @@ El primer arranque incluye un asistente que guía el otorgamiento de cada permis
 | **1. Control** | Publicación desde `main`, scripts, log, crashes y reporte; Configuración básica, servicio de accesibilidad, motor de reglas, pantalla de bloqueo, Chrome, razones, DND y, al final de la fase, cambios con retraso | RF-04, RF-25 a RF-28, RF-32 a RF-43, RF-46, RF-47, RF-50 a RF-52, RF-57 a RF-64, RF-69 a RF-75, RF-78 a RF-88 |
 | **2. Launcher** | Navegación, fondo, pantalla Principal con estadísticas, favoritas, Todas las apps | RF-01 a RF-15, RF-76, RF-77 |
 | **3. Notificaciones** | Listener, niveles por app, pantalla de filtradas | RF-17 a RF-24 |
-| **4. Extras** | Historial, pantalla de diagnóstico completa, escala de grises | RF-48, RF-49, RF-54 a RF-56, RF-65 a RF-68 |
+| **4. Extras** | Historial, pantalla de diagnóstico completa | RF-48, RF-49, RF-65 a RF-68 |
 
 Durante la fase 1 se sigue usando el launcher actual: el servicio de control funciona con cualquiera. Hasta que exista la pantalla de diagnóstico, "Generar reporte" está en Configuración.
 
@@ -378,4 +374,4 @@ Durante la fase 1 se sigue usando el launcher actual: el servicio de control fun
 | Se pierde la clave de firma y no se puede actualizar la app | Guardar una copia fuera del repo |
 | StayFree, que también usa accesibilidad, bloquea las mismas apps y confunde las pruebas | No ponerle límites sobre las apps que se prueban |
 | Android detiene el servicio por batería | Excluir la app de la optimización de batería en el asistente inicial |
-| El tiempo de uso no coincide con Bienestar digital | Aceptado; se documenta como aproximación |
+| El tiempo de uso no coincide con Bienestar digital | Aceptado como aproximación: syt cuenta por su cuenta, sin permiso de Acceso a uso, y no suma lo que pasa mientras Android tiene cerrado su proceso |

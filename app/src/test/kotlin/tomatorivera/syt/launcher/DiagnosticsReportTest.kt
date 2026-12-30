@@ -1,17 +1,23 @@
 package tomatorivera.syt.launcher
 
+import androidx.lifecycle.ViewModelProvider
+import android.net.Uri
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
+import android.os.Looper
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -27,12 +33,15 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.Shadows.shadowOf
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 
 @RunWith(RobolectricTestRunner::class)
-class SettingsReportTest {
+// Tall enough for the whole list: a lazy list only composes what fits on the screen.
+@Config(qualifiers = "w400dp-h2000dp")
+class DiagnosticsReportTest {
 
     @get:Rule
     val compose = createEmptyComposeRule()
@@ -54,10 +63,8 @@ class SettingsReportTest {
     }
 
     private val log get() = DiagnosticLog.current
-    private val notice = "La app se cerró inesperadamente — ver reporte"
-
     private fun generateReport() {
-        compose.onNodeWithText("Generar reporte").performScrollTo().performClick()
+        compose.onNode(hasText("Reporte") and hasClickAction()).performClick()
         compose.waitUntil(timeoutMillis = 5_000) {
             onAllNodesWithTextCount("Copiar") > 0
         }
@@ -73,7 +80,7 @@ class SettingsReportTest {
     @Test
     fun copiesAReportWithTheSectionsToTheClipboard() {
         log.info(LogComponent.App, "something happened")
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use {
             generateReport()
             compose.onNodeWithText("Copiar").performScrollTo().performClick()
         }
@@ -88,16 +95,32 @@ class SettingsReportTest {
     }
 
     @Test
+    fun theReportStatesEveryPermissionAndItsState() {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use {
+            generateReport()
+            compose.onNodeWithText("Copiar").performScrollTo().performClick()
+        }
+
+        listOf(
+            "Servicio de control: Falta",
+            "Exclusión de la optimización de batería: Falta",
+            "Pantalla de inicio: Falta",
+            "Reglas: 0 (0 activas)",
+        ).forEach { assertTrue(it, clipboardText().contains(it)) }
+    }
+
+    @Test
     fun theReportHasTheLast500LinesUnlessTheFullLogIsChosen() {
         repeat(600) { log.info(LogComponent.App, "entry $it") }
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use {
             generateReport()
             compose.onNodeWithText("Copiar").performScrollTo().performClick()
             assertTrue(clipboardText().contains("== Log ==\nModo: últimas 500 líneas"))
             assertTrue(clipboardText().contains("entry 599\n"))
             assertFalse(clipboardText().contains("entry 0\n"))
 
-            compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).performScrollTo().performClick()
+            compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToNode(hasTestTag(FULL_LOG_TAG))
+            compose.onNodeWithTag(FULL_LOG_TAG).performClick()
             generateReport()
             compose.onNodeWithText("Copiar").performScrollTo().performClick()
         }
@@ -109,7 +132,7 @@ class SettingsReportTest {
     @Test
     fun includesTheLastCrashInFull() {
         log.recordCrash(Thread.currentThread(), IllegalStateException("kaboom"))
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use {
             generateReport()
             compose.onNodeWithText("Copiar").performScrollTo().performClick()
         }
@@ -119,7 +142,7 @@ class SettingsReportTest {
 
     @Test
     fun sharesTheReportAsATextFile() {
-        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use { scenario ->
             generateReport()
             compose.onNodeWithText("Compartir").performScrollTo().performClick()
             compose.waitUntil(timeoutMillis = 5_000) { sharedIntent(scenario) != null }
@@ -138,20 +161,62 @@ class SettingsReportTest {
         }
     }
 
-    private fun sharedIntent(scenario: ActivityScenario<SettingsActivity>): Intent? {
+    @Test
+    fun theHeaderSharesAReportThatIsNotGeneratedYet() {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use { scenario ->
+            compose.onNodeWithContentDescription("Compartir el reporte").performClick()
+            compose.waitUntil(timeoutMillis = 5_000) { sharedIntent(scenario) != null }
+
+            assertEquals("text/plain", sharedIntent(scenario)?.type)
+        }
+    }
+
+    private fun sharedText(intent: Intent?): String? {
+        val uri = intent?.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) ?: return null
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        return app.contentResolver.openInputStream(uri)?.use { it.reader().readText() }
+    }
+
+    @Test
+    fun theHeaderSharesANewReportAlsoWhenOneIsShown() {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use { scenario ->
+            generateReport()
+            log.info(LogComponent.App, "written after the report")
+
+            // The preview had the list scrolled to it.
+            compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToIndex(0)
+            compose.onNodeWithContentDescription("Compartir el reporte").performClick()
+            compose.waitUntil(timeoutMillis = 5_000) { sharedIntent(scenario) != null }
+
+            assertTrue(sharedText(sharedIntent(scenario))!!.contains("written after the report"))
+        }
+    }
+
+    @Test
+    fun aShareAskedForWhileAReportIsGeneratedHappensWhenItIsReady() {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                val viewModel = ViewModelProvider(it)[ReportViewModel::class.java]
+                viewModel.generateReport()
+                viewModel.shareNewReport()
+            }
+
+            compose.waitUntil(timeoutMillis = 5_000) { sharedIntent(scenario) != null }
+        }
+    }
+
+    private fun sharedIntent(scenario: ActivityScenario<DiagnosticsActivity>): Intent? {
         var chooser: Intent? = null
         scenario.onActivity { chooser = shadowOf(it).peekNextStartedActivity() }
         return chooser?.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
     }
 
     @Test
-    fun theCrashNoticeGoesAwayAfterGeneratingTheReportAndTappingItGeneratesIt() {
+    fun generatingTheReportMarksTheCrashAsSeen() {
         log.recordCrash(Thread.currentThread(), RuntimeException("boom"))
-        ActivityScenario.launch(SettingsActivity::class.java).use {
-            compose.onNodeWithText(notice).assertIsDisplayed().performClick()
-            compose.waitUntil(timeoutMillis = 5_000) { onAllNodesWithTextCount("Copiar") > 0 }
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use {
+            generateReport()
 
-            compose.onNodeWithText(notice).assertDoesNotExist()
             assertFalse(log.hasUnseenCrash)
         }
     }
@@ -160,15 +225,15 @@ class SettingsReportTest {
     fun cancellingTheClearDialogChangesNothing() {
         log.info(LogComponent.App, "keep me")
         log.recordCrash(Thread.currentThread(), RuntimeException("boom"))
-        ActivityScenario.launch(SettingsActivity::class.java).use {
-            compose.onNodeWithText("Borrar log").performScrollTo().performClick()
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use {
+            compose.onNodeWithText("Borrar log").performClick()
             compose.onNodeWithText("¿Borrar el log?").assertIsDisplayed()
             compose.onNodeWithText("Cancelar").performClick()
 
             compose.onNodeWithText("¿Borrar el log?").assertDoesNotExist()
             assertTrue(log.readAll().contains("keep me"))
             assertNotNull(log.readLastCrash())
-            compose.onNodeWithText(notice).performScrollTo().assertIsDisplayed()
+            assertTrue(log.hasUnseenCrash)
         }
     }
 
@@ -176,16 +241,17 @@ class SettingsReportTest {
     fun confirmingTheClearDialogDeletesTheLogAndTheCrashes() {
         log.info(LogComponent.App, "old problem")
         log.recordCrash(Thread.currentThread(), RuntimeException("boom"))
-        ActivityScenario.launch(SettingsActivity::class.java).use {
-            compose.onNodeWithText("Borrar log").performScrollTo().performClick()
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use {
+            compose.onNodeWithText("Borrar log").performClick()
             compose.onNodeWithText("Borrar").performClick()
-            // The notice goes away in the same step in which the view model logs that it finished clearing.
-            compose.waitUntil(timeoutMillis = 5_000) { onAllNodesWithTextCount(notice) == 0 }
+            compose.waitUntil(timeoutMillis = 5_000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                log.readAll().contains("Log cleared")
+            }
 
             assertNull(log.readLastCrash())
             assertFalse(log.readAll().contains("old problem"))
-            assertTrue(log.readAll().contains("Log cleared"))
-            compose.onNodeWithText(notice).assertDoesNotExist()
+            assertFalse(log.hasUnseenCrash)
         }
     }
 
@@ -194,7 +260,7 @@ class SettingsReportTest {
 
     @Test
     fun aShareStartedBeforeARotationIsStillDeliveredToTheNewActivity() {
-        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use { scenario ->
             generateReport()
             compose.onNodeWithText("Compartir").performScrollTo().performClick()
             scenario.recreate()
@@ -207,7 +273,7 @@ class SettingsReportTest {
     @Test
     fun aFailureWritingTheReportFileIsShownAndDoesNotCrash() {
         reportsDirectory().writeText("not a folder")
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use {
             generateReport()
             compose.onNodeWithText("Compartir").performScrollTo().performClick()
             compose.waitUntil(timeoutMillis = 5_000) { onAllNodesWithTextCount("No se pudo compartir el reporte.") > 0 }
@@ -219,22 +285,25 @@ class SettingsReportTest {
     @Test
     fun aReportTooBigForTheClipboardPointsToShare() {
         repeat(2_000) { log.info(LogComponent.App, "a long line of log ".repeat(5) + it) }
-        ActivityScenario.launch(SettingsActivity::class.java).use {
-            compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).performScrollTo().performClick()
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use {
+            compose.onNodeWithTag(DIAGNOSTICS_LIST_TAG).performScrollToNode(hasTestTag(FULL_LOG_TAG))
+            compose.onNodeWithTag(FULL_LOG_TAG).performClick()
             generateReport()
             compose.onNodeWithText("Copiar").performScrollTo().performClick()
 
-            compose.onNodeWithText("El reporte es demasiado grande para copiarlo. Usá Compartir.").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("El reporte es demasiado grande para copiarlo. Usá Compartir.").assertIsDisplayed()
         }
     }
 
     @Test
     fun onlyTheLatestSharedReportIsKept() {
-        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use { scenario ->
             repeat(2) {
                 generateReport()
                 compose.onNodeWithText("Compartir").performScrollTo().performClick()
                 compose.waitUntil(timeoutMillis = 5_000) { sharedIntent(scenario) != null }
+                // Taken off the queue, so the next round waits for its own share and not for this one.
+                scenario.onActivity { shadowOf(it).nextStartedActivity }
             }
         }
 
@@ -243,13 +312,13 @@ class SettingsReportTest {
 
     @Test
     fun clearingTheLogAlsoDeletesTheSharedReports() {
-        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use { scenario ->
             generateReport()
             compose.onNodeWithText("Compartir").performScrollTo().performClick()
             compose.waitUntil(timeoutMillis = 5_000) { sharedIntent(scenario) != null }
             assertEquals(1, reportsDirectory().listFiles().orEmpty().size)
 
-            compose.onNodeWithText("Borrar log").performScrollTo().performClick()
+            compose.onNodeWithText("Borrar log").performClick()
             compose.onNodeWithText("Borrar").performClick()
             compose.waitUntil(timeoutMillis = 5_000) { reportsDirectory().listFiles().orEmpty().isEmpty() }
         }

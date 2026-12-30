@@ -4,11 +4,9 @@ import android.content.Intent
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -67,17 +65,6 @@ class BatteryOptimizationNoticeTest {
             scenario.moveToState(Lifecycle.State.RESUMED)
 
             compose.onNodeWithText(notice).assertDoesNotExist()
-        }
-    }
-
-    @Test
-    fun theReportStatesTheBatteryOptimization() {
-        setIgnoring(false)
-        ActivityScenario.launch(SettingsActivity::class.java).use {
-            compose.onNodeWithText("Generar reporte").performScrollTo().performClick()
-            compose.waitUntil(5_000) {
-                compose.onAllNodes(hasText("Optimización de batería: activa para syt", substring = true)).fetchSemanticsNodes().isNotEmpty()
-            }
         }
     }
 }

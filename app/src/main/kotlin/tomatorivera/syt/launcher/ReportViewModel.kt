@@ -1,6 +1,5 @@
 package tomatorivera.syt.launcher
 
-import android.content.ActivityNotFoundException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,55 +7,46 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.io.IOException
+import java.time.LocalDateTime
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tomatorivera.syt.launcher.diagnostics.AppInfo
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
+import tomatorivera.syt.launcher.diagnostics.PermissionReport
 import tomatorivera.syt.launcher.diagnostics.ReportData
 import tomatorivera.syt.launcher.diagnostics.ReportFiles
 import tomatorivera.syt.launcher.diagnostics.buildReport
 import tomatorivera.syt.launcher.diagnostics.summarize
+import tomatorivera.syt.launcher.rules.NotificationLevel
+import tomatorivera.syt.launcher.rules.PendingChange
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.UndoWindow
 
-/** State of the Settings screen. It decides nothing: it shows the log's state and forwards the user's actions. */
-class SettingsViewModel(
+/** State of the report and the log settings of the Diagnostics screen. It decides nothing: it forwards the user's actions. */
+class ReportViewModel(
     private val log: DiagnosticLog,
     private val appInfo: AppInfo,
     private val reportFiles: ReportFiles,
     private val restrictionsFlow: Flow<Restrictions>,
     private val alarms: AlarmScheduler,
+    private val pendingChanges: Flow<List<PendingChange>>,
+    private val undoWindows: Flow<List<UndoWindow>>,
     private val essentialApps: EssentialApps,
-    private val isControlServiceEnabled: () -> Boolean,
-    private val isIgnoringBatteryOptimizations: () -> Boolean,
+    private val readPermissions: () -> List<PermissionReport>,
     private val doNotDisturbActive: () -> Boolean,
     private val chromeAddressBarRead: () -> Boolean?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    /** Whether the control service is on; read again each time Settings comes back to the foreground. */
-    var controlServiceEnabled by mutableStateOf(isControlServiceEnabled())
-        private set
-
-    /** Whether syt is excluded from the battery optimization; read again together with [controlServiceEnabled]. */
-    var ignoringBatteryOptimizations by mutableStateOf(isIgnoringBatteryOptimizations())
-        private set
-
-    fun refreshPlatformState() {
-        controlServiceEnabled = isControlServiceEnabled()
-        ignoringBatteryOptimizations = isIgnoringBatteryOptimizations()
-    }
-
     var verbose by mutableStateOf(log.isVerbose)
-        private set
-
-    var hasUnseenCrash by mutableStateOf(log.hasUnseenCrash)
         private set
 
     var includeFullLog by mutableStateOf(false)
@@ -79,6 +69,15 @@ class SettingsViewModel(
         includeFullLog = enabled
     }
 
+    // Asked for and not done yet: it is left for the report being generated.
+    private var shareWhenReady = false
+
+    /** Generates a new report and shares it; if one is being generated, that one is shared when it is ready. */
+    fun shareNewReport() {
+        shareWhenReady = true
+        generateReport()
+    }
+
     fun generateReport() {
         if (generatingReport) return
         generatingReport = true
@@ -88,23 +87,30 @@ class SettingsViewModel(
             val full = includeFullLog
             val restrictions = restrictionsFlow.first()
             val summary = summarize(restrictions.rules)
-            val nextReevaluation = alarms.nextReevaluation(restrictions)
-            val serviceActive = isControlServiceEnabled()
+            val pending = pendingChanges.first()
+            val undoable = undoWindows.first().count { it.isOpenAt(alarms.now()) }
+            val nextReevaluation = alarms.nextReevaluation(restrictions, pending)
+            val permissions = readPermissions()
             val essentials = withContext(ioDispatcher) { essentialApps.refresh() }
             report = withContext(ioDispatcher) {
                 val text = buildReport(
                     ReportData(
                         appInfo = appInfo,
                         verbose = log.isVerbose,
-                        controlServiceActive = serviceActive,
+                        permissions = permissions,
                         exactAlarmsAllowed = alarms.canScheduleExactAlarms,
-                        batteryOptimizationIgnored = isIgnoringBatteryOptimizations(),
                         doNotDisturbActive = doNotDisturbActive(),
                         nextReevaluation = nextReevaluation,
                         rules = summary,
                         domainTargets = restrictions.domains.size,
                         chromeAddressBarRead = chromeAddressBarRead(),
                         manualBlockEnds = restrictions.manualBlocks.map { it.end },
+                        pendingChangeDues = pending.map { LocalDateTime.ofInstant(it.dueAt, ZoneId.systemDefault()) },
+                        undoableChangeCount = undoable,
+                        reasonPromptCount = restrictions.reasonPrompts.size,
+                        minReasonLength = restrictions.minReasonLength,
+                        notificationLevels = restrictions.notificationLevels.chosen.values.groupingBy { it }.eachCount(),
+                        defaultNotificationLevel = restrictions.notificationLevels.default,
                         essentialPackages = essentials.filterIsInstance<Target.App>().map { it.packageName }.toSet(),
                         lastCrash = log.readLastCrash(),
                         logLines = if (full) log.readAllLines() else log.readLastLines(REPORT_LINES),
@@ -114,8 +120,16 @@ class SettingsViewModel(
                 log.markCrashesSeen()
                 text
             }
-            hasUnseenCrash = false
             generatingReport = false
+            if (shareWhenReady) {
+                // With the full log chosen or not since it started, it is not the report that was asked for.
+                if (full != includeFullLog) {
+                    generateReport()
+                } else {
+                    shareWhenReady = false
+                    report?.let(::shareReport)
+                }
+            }
         }
     }
 
@@ -166,12 +180,7 @@ class SettingsViewModel(
         message = R.string.settings_report_share_failed
     }
 
-    fun onSettingsOpenFailed(error: ActivityNotFoundException) {
-        log.error(LogComponent.Settings, "Could not open an Android settings screen", error)
-        message = R.string.settings_open_failed
-    }
-
-    fun clearLog() {
+    fun clearLog(onCleared: () -> Unit) {
         viewModelScope.launch {
             withContext(ioDispatcher) {
                 log.clear()
@@ -179,8 +188,8 @@ class SettingsViewModel(
             }
             report = null
             message = null
-            hasUnseenCrash = false
             log.info(LogComponent.Settings, "Log cleared")
+            onCleared()
         }
     }
 

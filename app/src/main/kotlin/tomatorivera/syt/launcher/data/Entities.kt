@@ -63,6 +63,9 @@ data class BlockedAttemptEntity(
 )
 data class BlockedAttemptCauseEntity(val attemptId: Long, val ruleId: Long, val ruleName: String)
 
+/** The target and time of an attempt, for the history. */
+data class BlockedAttemptTimeRow(val kind: String, val value: String, val at: String)
+
 data class BlockedAttemptWithCauses(
     @Embedded val attempt: BlockedAttemptEntity,
     @Relation(parentColumn = "id", entityColumn = "attemptId") val causes: List<BlockedAttemptCauseEntity>,
@@ -99,3 +102,80 @@ data class ManualBlockWithTargets(
     foreignKeys = [ForeignKey(BlockedAttemptEntity::class, ["id"], ["attemptId"], onDelete = ForeignKey.CASCADE)],
 )
 data class BlockedAttemptManualCauseEntity(val attemptId: Long, val manualBlockId: Long, val end: String)
+
+/**
+ * A change that waits to be applied. [operation] is written by `OperationCodec`; [requestedAt] and [dueAt] are epoch
+ * milliseconds, so a change of time zone doesn't shorten the wait.
+ */
+@Entity(tableName = "pending_changes")
+data class PendingChangeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val operation: String,
+    val requestedAt: Long,
+    val dueAt: Long,
+)
+
+/**
+ * A tightening change that can still be undone until [expiresAt] (epoch milliseconds). [request] is what was asked and
+ * [revert] the operation that undoes it, both written by `OperationCodec`.
+ */
+@Entity(tableName = "undo_windows")
+data class UndoWindowEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val request: String,
+    val revert: String,
+    val expiresAt: Long,
+)
+
+/** A target marked to require a reason: [kind] is `app` (the value is a package name) or `domain`. */
+@Entity(tableName = "reason_prompts", primaryKeys = ["kind", "value"])
+data class ReasonPromptEntity(val kind: String, val value: String)
+
+/**
+ * A reason the user wrote. [at] is the local date and time in ISO-8601. It has no foreign key to the prompt: reasons
+ * are kept forever, also after the mark is removed.
+ */
+@Entity(tableName = "reasons")
+data class ReasonEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val kind: String,
+    val value: String,
+    val text: String,
+    val at: String,
+)
+
+/** The settings of the reason prompts, in the single row whose [id] is [ReasonSettingsEntity.ROW]. */
+@Entity(tableName = "reason_settings")
+data class ReasonSettingsEntity(@PrimaryKey val id: Int, val minLength: Int) {
+    companion object {
+        const val ROW = 0
+    }
+}
+
+/** An app whose notifications don't stay in the panel: [level] is `filtered` or `ignored`. */
+@Entity(tableName = "notification_levels")
+data class NotificationLevelEntity(@PrimaryKey val packageName: String, val level: String)
+
+/**
+ * A notification taken off the panel to be read later, one per notification [key]: an update replaces it, except that
+ * one of a chat keeps its earlier messages. [postedAt] is in epoch milliseconds. [title], [text] and [messages] are
+ * private: they stay in the database, so this class never prints them.
+ */
+@Entity(tableName = "filtered_notifications")
+data class FilteredNotificationEntity(
+    @PrimaryKey val key: String,
+    val packageName: String,
+    val title: String,
+    val text: String,
+    val postedAt: Long,
+    // When syt stored it, which its retention counts from. The default only serves the migration that adds it.
+    @ColumnInfo(defaultValue = "0") val storedAt: Long,
+    // The messages [text] shows, encoded; empty for one without messages.
+    @ColumnInfo(defaultValue = "") val messages: String = "",
+) {
+    override fun toString(): String = "FilteredNotificationEntity($packageName)"
+}
+
+/** The one row there is once the initial choice of which apps notify has been confirmed. */
+@Entity(tableName = "initial_notification_choice")
+data class InitialNotificationChoiceEntity(@PrimaryKey val id: Int, val madeAt: Long)

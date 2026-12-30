@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tomatorivera.syt.launcher.rules.BlockDuringRule
+import tomatorivera.syt.launcher.rules.NotificationLevel
 import tomatorivera.syt.launcher.rules.RuleType
 import tomatorivera.syt.launcher.rules.Target
 
@@ -28,30 +29,37 @@ class DiagnosticReportTest {
         lastCrash: String? = null,
         lines: List<String> = listOf("line 1", "line 2"),
         fullLog: Boolean = false,
-        serviceActive: Boolean = false,
+        permissions: List<PermissionReport> = emptyList(),
         exactAlarms: Boolean = true,
-        batteryIgnored: Boolean = true,
         doNotDisturbActive: Boolean = false,
         nextReevaluation: LocalDateTime? = null,
         rules: RulesSummary = RulesSummary(emptyMap<RuleType, Int>(), 0),
         essentialPackages: Set<String> = emptySet(),
         manualBlockEnds: List<LocalDateTime> = emptyList(),
+        reasonPromptCount: Int = 0,
         domainTargets: Int = 0,
         chromeAddressBarRead: Boolean? = null,
+        notificationLevels: Map<NotificationLevel, Int> = emptyMap(),
+        defaultNotificationLevel: NotificationLevel = NotificationLevel.Normal,
     ) = buildReport(
         ReportData(
             info,
             verbose = true,
-            controlServiceActive = serviceActive,
+            permissions = permissions,
             exactAlarmsAllowed = exactAlarms,
-            batteryOptimizationIgnored = batteryIgnored,
             doNotDisturbActive = doNotDisturbActive,
             nextReevaluation = nextReevaluation,
             rules = rules,
+            notificationLevels = notificationLevels,
+            defaultNotificationLevel = defaultNotificationLevel,
             essentialPackages = essentialPackages,
             domainTargets = domainTargets,
             chromeAddressBarRead = chromeAddressBarRead,
             manualBlockEnds = manualBlockEnds,
+            pendingChangeDues = emptyList(),
+            undoableChangeCount = 0,
+            reasonPromptCount = reasonPromptCount,
+            minReasonLength = 50,
             lastCrash = lastCrash,
             logLines = lines,
             fullLog = fullLog,
@@ -59,8 +67,31 @@ class DiagnosticReportTest {
     )
 
     @Test
+    fun saysWhichNotificationLevelTheAppsWithoutOneHave() {
+        assertTrue(report().contains("Nivel de notificación por defecto: Normal"))
+
+        val text = report(
+            notificationLevels = mapOf(NotificationLevel.Normal to 3),
+            defaultNotificationLevel = NotificationLevel.Filtered,
+        )
+
+        assertTrue(text.contains("Nivel de notificación por defecto: Filtrada"))
+        assertTrue(text.contains("Apps con notificaciones normales elegidas: 3"))
+    }
+
+    @Test
+    fun countsTheAppsByNotificationLevel() {
+        val text = report(notificationLevels = mapOf(NotificationLevel.Filtered to 2, NotificationLevel.Ignored to 1))
+
+        assertTrue(text.contains("Apps con notificaciones filtradas: 2"))
+        assertTrue(text.contains("Apps con notificaciones ignoradas: 1"))
+    }
+
+    @Test
     fun countsTheDomainTargetsWithoutNamingThem() {
         assertTrue(report(domainTargets = 3).contains("Sitios como objetivo: 3"))
+        assertTrue(report(reasonPromptCount = 2).contains("Objetivos con pedido de razón: 2"))
+        assertTrue(report().contains("Mínimo de caracteres de la razón: 50"))
     }
 
     @Test
@@ -109,16 +140,12 @@ class DiagnosticReportTest {
     }
 
     @Test
-    fun showsTheBatteryOptimizationState() {
-        assertTrue(report(batteryIgnored = true).contains("Optimización de batería: desactivada para syt"))
-        assertTrue(report(batteryIgnored = false).contains("Optimización de batería: activa para syt"))
-    }
+    fun listsEveryPermissionWithItsState() {
+        val permissions = listOf(PermissionReport("Servicio de control", "Falta"), PermissionReport("Pantalla de inicio", "Activo"))
 
-    @Test
-    fun showsTheServiceStateAndVerboseMode() {
-        assertTrue(report().contains("Servicio de control: desactivado"))
-        assertTrue(report(serviceActive = true).contains("Servicio de control: activo"))
-        assertTrue(report().contains("Modo detallado: sí"))
+        val text = report(permissions = permissions)
+
+        assertTrue(text.contains("== Permisos y servicios ==\nServicio de control: Falta\nPantalla de inicio: Activo\n"))
     }
 
     @Test
