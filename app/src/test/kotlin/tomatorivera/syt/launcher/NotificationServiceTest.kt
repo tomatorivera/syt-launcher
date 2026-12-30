@@ -332,10 +332,16 @@ class NotificationServiceTest {
         service.onNotificationRemoved(posted)
     }
 
-    /** Lets the wait before looking at a summary go by. */
-    private fun summaryWaitGoesBy() {
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+    private fun goesBy(millis: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
     }
+
+    /** Lets the wait before taking a group off the panel go by. */
+    private fun summaryWaitGoesBy() = goesBy(2_000)
+
+    /** Waits until those titled [titles] are stored, without letting time go by. */
+    private fun awaitStored(vararg titles: String) =
+        await("$titles were not stored") { stored().map { it.title }.containsAll(titles.toList()) }
 
     @Test
     fun theLogSaysHowLongEachOneStayedInThePanel() {
@@ -357,14 +363,165 @@ class NotificationServiceTest {
 
         post(summary(CHAT, 1))
         assertEquals(setOf(1), panel())
-        val message = post(member(2))
-        await("the message was not removed") { panel() == setOf(1) }
-        service.onNotificationRemoved(message)
-        assertEquals("the summary did not wait", setOf(1), panel())
+        post(member(2))
+        awaitStored("One message")
         summaryWaitGoesBy()
 
-        await("the summary was not removed") { panel().isEmpty() }
+        await("they were not removed") { panel().isEmpty() }
         assertEquals(listOf("One message"), stored().map { it.title })
+    }
+
+    @Test
+    fun aSummaryThatComesAfterItsGroupIsNotStored() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        post(member(2))
+        post(summary(CHAT, 1))
+        awaitStored("One message")
+        assertEquals("they did not wait", setOf(1, 2), panel())
+        goesBy(150)
+
+        await("they were not removed at once") { panel().isEmpty() }
+        assertEquals(listOf("One message"), stored().map { it.title })
+    }
+
+    @Test
+    fun aBurstLeavesAllAtOnceAfterTheLastOfIt() {
+        setLevel(CHAT, Filtered)
+        connect()
+        val ids = (2..6).toList()
+
+        post(summary(CHAT, 1))
+        ids.forEach { id ->
+            goesBy(100)
+            post(member(id, title = "Message $id"))
+        }
+        awaitStored(*ids.map { "Message $it" }.toTypedArray())
+        goesBy(100)
+        assertEquals("they left while more were coming", (1..6).toSet(), panel())
+        goesBy(50)
+
+        await("they were not removed") { panel().isEmpty() }
+        assertEquals(ids.map { "Message $it" }.toSet(), stored().map { it.title }.toSet())
+    }
+
+    @Test
+    fun aSecondMessageInAKnownGroupLeavesWithTheUpdatedSummary() {
+        setLevel(CHAT, Filtered)
+        connect()
+        val first = post(member(2, title = "First"))
+        val oldSummary = post(summary(CHAT, 1))
+        awaitStored("First")
+        goesBy(150)
+        await("the first ones were not removed") { panel().isEmpty() }
+        service.onNotificationRemoved(first)
+        service.onNotificationRemoved(oldSummary)
+
+        post(member(3, title = "Second"))
+        post(summary(CHAT, 1))
+        awaitStored("First", "Second")
+        goesBy(150)
+
+        await("the second ones were not removed") { panel().isEmpty() }
+        assertEquals(setOf("First", "Second"), stored().map { it.title }.toSet())
+    }
+
+    @Test
+    fun aMessageThatArrivesDuringTheWaitStartsItAgain() {
+        setLevel(CHAT, Filtered)
+        connect()
+        post(summary(CHAT, 1))
+        goesBy(100)
+
+        post(member(2))
+        awaitStored("One message")
+        goesBy(100)
+        assertEquals("the wait did not start again", setOf(1, 2), panel())
+        goesBy(50)
+
+        await("they were not removed") { panel().isEmpty() }
+        assertEquals(listOf("One message"), stored().map { it.title })
+    }
+
+    @Test
+    fun aMessageThatCanNotBeStoredStaysAndSoDoesItsSummary() {
+        setLevel(CHAT, Filtered)
+        connect()
+        SytDatabase.open(app).run {
+            openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER no_insert BEFORE INSERT ON filtered_notifications WHEN NEW.title = 'Unlucky' " +
+                    "BEGIN SELECT RAISE(ABORT, 'no'); END",
+            )
+            close()
+        }
+
+        post(member(2, title = "Unlucky"))
+        post(member(3))
+        post(summary(CHAT, 1))
+        await("the failure was not logged") { "could not be stored" in DiagnosticLog.current.readAll() }
+        awaitStored("One message")
+        goesBy(2_000)
+
+        await("the stored one was not removed") { 3 !in panel() }
+        assertEquals(setOf(1, 2), panel())
+    }
+
+    @Test
+    fun aSummaryLeftForItsGroupGoesAtOnceWhenTheLastOfItLeaves() {
+        setLevel(CHAT, Filtered)
+        connect()
+        val ongoing = post(member(1, flags = Notification.FLAG_ONGOING_EVENT))
+        post(summary(CHAT, 2))
+        goesBy(150)
+        assertEquals(setOf(1, 2), panel())
+
+        withdraw(ongoing)
+
+        await("the summary waited again") { panel().isEmpty() }
+    }
+
+    @Test
+    fun aRemovalDoesNotStartTheWaitAgain() {
+        setLevel(CHAT, Filtered)
+        connect()
+        val ongoing = post(member(1, flags = Notification.FLAG_ONGOING_EVENT))
+        post(summary(CHAT, 2))
+        goesBy(100)
+
+        withdraw(ongoing)
+        assertEquals("the summary did not wait", setOf(2), panel())
+        goesBy(50)
+
+        await("the wait started again") { panel().isEmpty() }
+    }
+
+    @Test
+    fun whatIsNotInAGroupLeavesAtOnce() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        post(notification(CHAT, 1))
+
+        await("it waited") { panel().isEmpty() }
+    }
+
+    @Test
+    fun anAppSetToNormalDuringTheWaitKeepsItsGroup() {
+        setLevel(CHAT, Filtered)
+        connect()
+        post(member(2))
+        post(summary(CHAT, 1))
+        awaitStored("One message")
+
+        setLevel(CHAT, Normal)
+        // Once this one goes, the listener has read the new level.
+        setLevel("com.example.later", Ignored)
+        show(notification("com.example.later", 98))
+        await("the levels were not read again") { 98 !in panel() }
+        goesBy(2_000)
+
+        assertEquals(setOf(1, 2), panel())
     }
 
     @Test
@@ -396,6 +553,8 @@ class NotificationServiceTest {
         // Once its summary is gone, the group starts over.
         service.onNotificationRemoved(alone)
         val message = post(member(2))
+        awaitStored("One message")
+        summaryWaitGoesBy()
         await("the message was not removed") { panel().isEmpty() }
         service.onNotificationRemoved(message)
         val second = post(summary(CHAT, 3))
