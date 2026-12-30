@@ -138,7 +138,7 @@ class ReachabilityTest {
                 applied
             }
             val how = if (kind == ChangeKind.Tightening) Applied.Tightening else Applied.Neutral
-            windows = windows - windowsClosedBy(request, after, how, windows).toSet()
+            windows = windows - windowsClosedBy(request, after, how, windows, emptyList()).toSet()
             if (kind == ChangeKind.Tightening) {
                 windows = windows + UndoWindow(step + 1L, request, revertOf(request, current, createdId), now + UNDO_WINDOW)
             }

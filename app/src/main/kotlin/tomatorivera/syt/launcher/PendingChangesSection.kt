@@ -91,8 +91,8 @@ fun PendingChanges(viewModel: ChangesViewModel, topic: ChangeTopic? = null) {
 }
 
 /**
- * What can still be undone, one entry for each thing, with how long is left; only [topic]'s, when given. The undo goes
- * back to the oldest state still open.
+ * What can still be undone, one entry for each thing, with how long is left; only [topic]'s, when given. Which of its
+ * open changes the undo takes back is up to [undoableEntries].
  */
 @Composable
 fun UndoableChanges(viewModel: ChangesViewModel, topic: ChangeTopic? = null) {
@@ -104,7 +104,7 @@ fun UndoableChanges(viewModel: ChangesViewModel, topic: ChangeTopic? = null) {
     val now = countdownNow(viewModel::now, ticking = windows.isNotEmpty())
     val open = windows.filter { it.isOpenAt(now) }
     // A deleted rule is only named by what would bring it back.
-    val names = rules + open.mapNotNull { (it.revert as? RestoreRule)?.rule }
+    val names = rules + open.mapNotNull { (it.revert as? RestoreRule)?.rule ?: (it.revert as? SaveRule)?.rule }
     undoableEntries(open).filter { topic == null || it.request.topic == topic }.forEach { window ->
         val locked = isLocked(window.revert.entity, pending)
         val left = resources.countdownText(Duration.between(now, window.expiresAt))

@@ -64,6 +64,8 @@ private class Store(var current: Restrictions = Restrictions(emptyList())) {
                 createdId = id
                 checkNotNull(before.after(RestoreRule(request.rule.withId(id))))
             }
+            request is CreateManualBlock -> checkNotNull(before.after(request))
+                .also { createdId = it.manualBlocks.last().id }
             else -> checkNotNull(before.after(request))
         }
         pending = pending - pendingReplacedBy(request, pending).toSet()
@@ -73,10 +75,12 @@ private class Store(var current: Restrictions = Restrictions(emptyList())) {
         }
     }
 
+    fun undoDecision(window: UndoWindow): UndoDecision = decideUndo(current, window, pending, now)
+
     fun undo(window: UndoWindow): UndoDecision {
-        val decision = decideUndo(current, window, pending, now, open)
+        val decision = undoDecision(window)
         if (decision == UndoDecision.Apply) {
-            val operation = undoOperation(current, window, open)
+            val operation = undoOperation(current, window)
             current = checkNotNull(current.after(operation))
             windows = windows - window
             windows = windows - windowsClosedBy(operation, current, Applied.TakingBack, windows, pending).toSet()
@@ -338,15 +342,68 @@ class UndoMarginTest {
     }
 
     @Test
-    fun manualBlocksKeepTheOldestEndAndNeverWait() {
+    fun aRuleDeletedInsideItsMarginIsBroughtBackByTheUndoStillOffered() {
+        val store = Store(Restrictions(listOf(allowOnly(1, 10, 12), allowOnly(2, 14, 16))))
+        store.request(SaveRule(allowOnly(1, 10, 12, setOf(instagram, twitter))))
+
+        assertEquals(ChangeDecision.TakeBack, store.request(DeleteRule(1)))
+        val window = checkNotNull(store.offered(ChangedEntity.OfRule(1)))
+
+        assertEquals(UndoDecision.Apply, store.undo(window))
+        assertEquals(allowOnly(1, 10, 12), store.current.rule(1))
+    }
+
+    @Test
+    fun otherDecisionsCountTheDeletedRuleThatAnUndoCanBringBack() {
+        val block = blockDuring(3, 10, 11)
+        val store = Store(Restrictions(listOf(allowOnly(1, 10, 12), allowOnly(2, 14, 16), block)))
+        store.request(SaveRule(allowOnly(1, 10, 12, setOf(instagram, twitter))))
+        store.request(DeleteRule(1))
+
+        // It changes nothing now, but would free 10 to 11 once the first rule is back.
+        assertEquals(ChangeDecision.Delay, store.request(DeleteRule(3)))
+    }
+
+    @Test
+    fun aRuleDeletedAfterAWaitIsNotBroughtBack() {
+        val store = Store(Restrictions(listOf(blockDuring(1, 9, 10))))
+        store.request(SaveRule(blockDuring(1, 9, 12)))
+        val window = store.open.single()
+
+        val closed = windowsClosedBy(DeleteRule(1), Restrictions(emptyList()), Applied.AfterWaiting, listOf(window), emptyList())
+
+        assertEquals(listOf(window), closed)
+    }
+
+    @Test
+    fun manualBlocksUndoTheLatestChangeFirstAndThenTheOneBefore() {
         val from = LocalDateTime.of(2026, 12, 15, 10, 0)
         val store = Store(Restrictions(emptyList(), listOf(ManualBlock(4, setOf(instagram), from, from.plusHours(1)))))
         store.request(ExtendManualBlock(4, from.plusHours(2)))
         store.request(ExtendManualBlock(4, from.plusHours(3)))
 
         store.undo(checkNotNull(store.offered(ChangedEntity.OfManualBlock(4))))
+        assertEquals(from.plusHours(2), store.current.manualBlocks.single().end)
 
+        store.undo(checkNotNull(store.offered(ChangedEntity.OfManualBlock(4))))
         assertEquals(from.plusHours(1), store.current.manualBlocks.single().end)
+        assertEquals(emptyList<UndoWindow>(), store.open)
+    }
+
+    @Test
+    fun aCreatedAndThenExtendedBlockUndoesTheExtensionAndThenTheCreation() {
+        val from = LocalDateTime.of(2026, 12, 15, 10, 0)
+        val store = Store()
+        store.request(CreateManualBlock(setOf(instagram), from, from.plusHours(1)))
+        val id = store.current.manualBlocks.single().id
+        store.minutesLater(5)
+        store.request(ExtendManualBlock(id, from.plusHours(2)))
+
+        store.undo(checkNotNull(store.offered(ChangedEntity.OfManualBlock(id))))
+        assertEquals(from.plusHours(1), store.current.manualBlocks.single().end)
+
+        store.undo(checkNotNull(store.offered(ChangedEntity.OfManualBlock(id))))
+        assertEquals(emptyList<ManualBlock>(), store.current.manualBlocks)
     }
 
     /**
@@ -433,6 +490,11 @@ private class Walk(private val random: Random, private val seed: Int) {
                     } else {
                         assertEquals(previous, store.current) { describe() }
                     }
+                }
+            }
+            store.open.forEach { window ->
+                assertTrue(store.undoDecision(window) != UndoDecision.Missing) {
+                    "offers an undo that can't be done: ${window.request} ${describe()}"
                 }
             }
             assertTrue(store.pending.mapNotNull { it.request.entity }.let { it.size == it.toSet().size }) {

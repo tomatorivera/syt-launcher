@@ -164,9 +164,8 @@ class ConfigChanges(
                 val window = storedUndoWindows().firstOrNull { it.id == id }
                     ?: return@withTransaction Outcome(ChangeResult.Expired, "There is nothing left to undo", isRejection = true)
                 val what = describe(window.request)
-                val open = openUndoWindows()
                 val current = current()
-                val refused = when (decideUndo(current, window, storedPending(), clock.instant(), open)) {
+                val refused = when (decideUndo(current, window, storedPending(), clock.instant())) {
                     UndoDecision.Apply -> null
                     UndoDecision.Expired -> ChangeResult.Expired
                     UndoDecision.Locked -> ChangeResult.Locked
@@ -175,7 +174,7 @@ class ConfigChanges(
                 if (refused != null) {
                     Outcome(refused, "Could not undo $what: $refused", isRejection = true)
                 } else {
-                    val operation = undoOperation(current, window, open)
+                    val operation = undoOperation(current, window)
                     write(operation)
                     changeDao.deleteUndoWindow(id)
                     closeUndoWindows(operation, Applied.TakingBack)

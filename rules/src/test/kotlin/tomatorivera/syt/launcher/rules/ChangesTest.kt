@@ -119,7 +119,10 @@ class ChangesTest {
         assertEquals(UndoDecision.Apply, decideUndo(changed, window, emptyList(), now + Duration.ofSeconds(599)))
         assertEquals(UndoDecision.Expired, decideUndo(changed, window, emptyList(), now + Duration.ofMinutes(10)))
         assertEquals(UndoDecision.Locked, decideUndo(changed, window, listOf(pending(DeleteRule(1))), now))
-        assertEquals(UndoDecision.Missing, decideUndo(Restrictions(emptyList()), window, emptyList(), now))
+        // A deleted rule comes back; a manual block that is gone does not.
+        assertEquals(RestoreRule(work), undoOperation(Restrictions(emptyList()), window))
+        val extended = UndoWindow(2, ExtendManualBlock(4, LocalDateTime.of(2026, 12, 15, 12, 0)), SetManualBlockEnd(4, LocalDateTime.of(2026, 12, 15, 11, 0)), now + UNDO_WINDOW)
+        assertEquals(UndoDecision.Missing, decideUndo(Restrictions(emptyList()), extended, emptyList(), now))
     }
 
     @Test
@@ -236,7 +239,7 @@ class ChangesTest {
     @Test
     fun whatWaitedAndARemovalThatRestrictsTheSameCloseTheWindowsOfWhatTheyChange() {
         val windows = listOf(window(SaveRule(work.copy(slots = listOf(slot(8, 18)))), current))
-        fun closed(operation: Operation, applied: Applied) = windowsClosedBy(operation, current, applied, windows)
+        fun closed(operation: Operation, applied: Applied) = windowsClosedBy(operation, current, applied, windows, emptyList())
 
         assertEquals(windows, closed(SetRuleActive(1, false), Applied.AfterWaiting))
         assertEquals(windows, closed(DeleteRule(1), Applied.Neutral))

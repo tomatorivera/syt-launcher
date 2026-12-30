@@ -158,21 +158,23 @@ enum class Applied {
 }
 
 /**
- * The [windows] that stop making sense once [operation] is applied, leaving the restrictions as [after]. Every window that
- * is kept brings back a state that is no looser than the one in force, so that it never reaches further than it did.
+ * The [windows] that stop making sense once [operation] is applied, leaving the restrictions as [after]. After taking
+ * something back, or a removal, a window is kept only while the state it brings back is looser than the one in force in
+ * something and stricter in nothing.
  *
  * - What waited and loosens ends the windows of what it changes.
  * - Another tightening or an edit that restricts the same keeps them: each one runs until its own time.
  * - A removal that restricts the same leaves nothing to take a change back from. One that tightens keeps the windows that
  *   can still bring something back.
- * - Taking something back ends the windows that it used up, and those of states that are not below the new one.
+ * - Taking something back ends the windows that it used up, and those of states that are stricter than the new one in
+ *   something.
  */
 fun windowsClosedBy(
     operation: Operation,
     after: Restrictions,
     applied: Applied,
     windows: List<UndoWindow>,
-    pending: List<PendingChange> = emptyList(),
+    pending: List<PendingChange>,
 ): List<UndoWindow> {
     // Creating something closes nothing: there was nothing to take back.
     val entity = operation.entity ?: return emptyList()
@@ -193,19 +195,27 @@ fun windowsClosedBy(
 }
 
 /**
- * One window for each thing that can be undone: of those open at once, the one that goes furthest back, which is the
- * first that was opened.
+ * One window for each thing that can be undone. Of those open at once it is the first that was opened, which goes
+ * furthest back. A manual block offers the last one instead: its changes are undone one by one, so that taking back an
+ * extension doesn't remove the whole block.
  */
 fun undoableEntries(open: List<UndoWindow>): List<UndoWindow> =
-    open.groupBy { it.revert.entity }.values.map { same -> same.minBy { it.id } }
+    open.groupBy { it.revert.entity }.map { (entity, same) ->
+        if (entity is ChangedEntity.OfManualBlock) same.maxBy { it.id } else same.minBy { it.id }
+    }
+
+/**
+ * What undoing this can do, whatever happens before: the undo of a rule's edit brings the rule back when it was deleted
+ * since, which only a change that didn't wait leaves possible.
+ */
+private fun Operation.evenIfDeleted(): Operation = if (this is SaveRule) RestoreRule(rule) else this
 
 /** The restrictions as they were for what [revert] brings back, also when that was deleted since. */
-private fun Restrictions.reverted(revert: Operation): Restrictions =
-    after(if (revert is SaveRule && rule(revert.rule.id) == null) RestoreRule(revert.rule) else revert) ?: this
+private fun Restrictions.reverted(revert: Operation): Restrictions = after(revert.evenIfDeleted()) ?: this
 
 /** What can happen to anything but [entity] without waiting for a request. */
 private fun alternativesFor(entity: ChangedEntity?, pending: List<PendingChange>, windows: List<UndoWindow>): List<Operation> =
-    (pending.map { it.request } + windows.map { it.revert }).filter { entity == null || it.entity != entity }
+    (pending.map { it.request } + windows.map { it.revert.evenIfDeleted() }).filter { entity == null || it.entity != entity }
 
 /** How long after a tightening change it can be undone without waiting. */
 val UNDO_WINDOW: Duration = Duration.ofMinutes(10)
@@ -268,27 +278,19 @@ enum class UndoDecision {
 }
 
 /**
- * The operation that undoing [window] applies. It is its revert, except for a rule that was edited and then deleted by a
- * change that can still be undone too ([open]): going back to before the edit brings the rule back.
+ * The operation that undoing [window] applies. It is its revert, except for a rule that was edited and then deleted:
+ * going back to before the edit brings the rule back.
  */
-fun undoOperation(current: Restrictions, window: UndoWindow, open: List<UndoWindow>): Operation {
+fun undoOperation(current: Restrictions, window: UndoWindow): Operation {
     val revert = window.revert
-    val wasDeleted = revert is SaveRule && current.rule(revert.rule.id) == null &&
-        open.any { it.revert is RestoreRule && it.revert.entity == revert.entity }
-    return if (wasDeleted) RestoreRule((revert as SaveRule).rule) else revert
+    return if (revert is SaveRule && current.rule(revert.rule.id) == null) revert.evenIfDeleted() else revert
 }
 
-fun decideUndo(
-    current: Restrictions,
-    window: UndoWindow,
-    pending: List<PendingChange>,
-    now: Instant,
-    open: List<UndoWindow> = emptyList(),
-): UndoDecision =
+fun decideUndo(current: Restrictions, window: UndoWindow, pending: List<PendingChange>, now: Instant): UndoDecision =
     when {
         !window.isOpenAt(now) -> UndoDecision.Expired
         isLocked(window.revert.entity, pending) -> UndoDecision.Locked
-        current.after(undoOperation(current, window, open)) == null -> UndoDecision.Missing
+        current.after(undoOperation(current, window)) == null -> UndoDecision.Missing
         else -> UndoDecision.Apply
     }
 
