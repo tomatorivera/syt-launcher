@@ -46,7 +46,13 @@ fun IconSquare(size: Dp, modifier: Modifier = Modifier, content: @Composable Box
  * arrives. It says nothing to accessibility services: the app's name goes next to it.
  */
 @Composable
-fun AppIcon(packageName: String, activityName: String?, size: Dp, modifier: Modifier = Modifier) {
+fun AppIcon(
+    packageName: String,
+    activityName: String?,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    iconAlpha: Float = 1f,
+) {
     val cache = LocalContext.current.sytApplication.appIcons
     val version by cache.version.collectAsStateWithLifecycle()
     val request = AppIconRequest(packageName, activityName, with(LocalDensity.current) { size.roundToPx() })
@@ -59,6 +65,7 @@ fun AppIcon(packageName: String, activityName: String?, size: Dp, modifier: Modi
                     image,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize().testTag(appIconTag(packageName)),
+                    alpha = iconAlpha,
                     colorFilter = BLACK_AND_WHITE,
                 )
             }

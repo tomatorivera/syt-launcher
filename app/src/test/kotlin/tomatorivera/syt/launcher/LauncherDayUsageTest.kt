@@ -1,13 +1,19 @@
 package tomatorivera.syt.launcher
 
 import android.app.KeyguardManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import java.time.Duration
@@ -15,8 +21,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,6 +34,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import tomatorivera.syt.launcher.data.DayUsageStore
+import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.DayUsage
 
@@ -103,6 +112,33 @@ class LauncherDayUsageTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h360dp")
+    fun whenTheHomePageScrollsTheFavoritesStayApartFromTheTotals() {
+        // More favorites than fit on the screen.
+        val favorites = (1..8).map { InstalledApp("com.example.app$it", "App $it", "com.example.app$it.Main") }
+        app.apps = favorites
+        // No notices, so the totals are what is right above the favorites.
+        Settings.Secure.putString(
+            app.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            ComponentName(app, ControlService::class.java).flattenToString(),
+        )
+        shadowOf(app.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(app.packageName, true)
+        runBlocking { favorites.forEach { app.favoriteRepository.add(it.packageName) } }
+        open()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText(favorites.first().label)).fetchSemanticsNodes().isNotEmpty()
+        }
+        waitForDescription("0 h 0 min de uso hoy")
+
+        val totals = compose.onNodeWithContentDescription("0 h 0 min de uso hoy").getUnclippedBoundsInRoot()
+        val first = compose.onNodeWithText(favorites.first().label).getUnclippedBoundsInRoot()
+
+        // The row is taller than its text, so the gap between the rows is what is measured.
+        assertTrue("${first.top - totals.bottom}", first.top - totals.bottom >= 24.dp)
+    }
+
+    @Test
     fun showsTheUnlocksAndTheTimeInUse() {
         at("11:00")
         screenOff()
@@ -115,6 +151,9 @@ class LauncherDayUsageTest {
 
         waitForDescription("1 h 15 min de uso hoy")
         compose.onNodeWithContentDescription("1 desbloqueo").assertExists()
+        // What is seen next to each icon.
+        compose.onNodeWithText("1 h 15 min", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("1", useUnmergedTree = true).assertExists()
     }
 
     @Test

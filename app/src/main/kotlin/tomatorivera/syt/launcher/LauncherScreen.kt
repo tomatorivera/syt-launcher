@@ -52,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -197,7 +198,8 @@ private fun HomePage(
             )
             belowTime()
         }
-        Column {
+        // Apart from what is above also when the page scrolls.
+        Column(Modifier.padding(top = 24.dp)) {
             favorites.forEach { app -> key(app.packageName) { FavoriteName(app, actions) } }
         }
     }
@@ -226,7 +228,7 @@ private fun FavoriteName(app: InstalledApp, actions: AppActions) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        if (isBlocked) Lock()
+        if (isBlocked) Lock(20.dp)
     }
 }
 
@@ -234,7 +236,14 @@ private fun FavoriteName(app: InstalledApp, actions: AppActions) {
 @Composable
 private fun AppRow(app: InstalledApp, actions: AppActions) {
     AppEntry(app, isFavorite = false, actions) { isBlocked ->
-        AppIcon(app.packageName, app.activityName, 40.dp, Modifier.padding(end = 4.dp).alpha(if (isBlocked) BLOCKED_ICON_ALPHA else 1f))
+        AppIcon(
+            app.packageName,
+            app.activityName,
+            40.dp,
+            Modifier.padding(end = 4.dp),
+            // The icon steps back, not its square.
+            iconAlpha = if (isBlocked) BLOCKED_ICON_ALPHA else 1f,
+        )
         Text(
             text = app.label,
             color = if (isBlocked) SytColors.Blocked else SytColors.Text,
@@ -243,14 +252,14 @@ private fun AppRow(app: InstalledApp, actions: AppActions) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (isBlocked) Lock()
+        if (isBlocked) Lock(18.dp)
     }
 }
 
 /** The row says it is blocked, so the lock says nothing on its own. */
 @Composable
-private fun Lock() {
-    Icon(painterResource(R.drawable.ic_lock), contentDescription = null, Modifier.size(20.dp), tint = SytColors.Blocked)
+private fun Lock(size: Dp) {
+    Icon(painterResource(R.drawable.ic_lock), contentDescription = null, Modifier.size(size), tint = SytColors.Blocked)
 }
 
 /** What the rows of both pages do: open on a tap, their menu on a long press. */
@@ -307,5 +316,7 @@ private fun MenuItem(@DrawableRes icon: Int, text: String, onClick: () -> Unit) 
         text = { Text(text, style = SytType.Body, color = SytColors.Text) },
         leadingIcon = { Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp), tint = SytColors.Secondary) },
         onClick = onClick,
+        modifier = Modifier.heightIn(min = 52.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
     )
 }

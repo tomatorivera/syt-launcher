@@ -25,11 +25,9 @@ class SytBaseTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    // Any activity of the app hosts the content: the release build has no empty one.
-    private fun show(content: @Composable () -> Unit) {
-        ActivityScenario.launch(NotificationLevelsActivity::class.java).onActivity { it.setContent { content() } }
-        compose.waitForIdle()
-    }
+    // In an activity both builds have: the empty one of ui-test-manifest is only in the debug build.
+    private fun show(content: @Composable () -> Unit) =
+        ActivityScenario.launch(NotificationLevelsActivity::class.java).onActivity { it.setContent(content = content) }
 
     @Test
     fun aLineTakesTheHeightOfTheDesignAlsoWhenItIsTheOnlyOne() {
@@ -43,6 +41,7 @@ class SytBaseTest {
     fun everyColorOfTheThemeIsAGrayOrTheBlueOfTheDesignOrTheRedOfErrors() {
         var scheme = ""
         show { SytTheme { scheme = MaterialTheme.colorScheme.toString() } }
+        compose.waitForIdle()
 
         val colors = Regex("""(\w+)=Color\(([\d.]+), ([\d.]+), ([\d.]+),""").findAll(scheme).toList()
         assertTrue(scheme, colors.size > 30)

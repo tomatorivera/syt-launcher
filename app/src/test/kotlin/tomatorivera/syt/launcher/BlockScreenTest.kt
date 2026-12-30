@@ -54,6 +54,9 @@ class BlockScreenTest {
             compose.onNodeWithText("Instagram está bloqueada").assertIsDisplayed()
             compose.onNodeWithContentDescription("Causa: Night, Work").assertIsDisplayed()
             compose.onNodeWithContentDescription("Se libera a las 17:00").assertIsDisplayed()
+            // What is seen next to each icon.
+            compose.onNodeWithText("Night, Work", useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithText("17:00", useUnmergedTree = true).assertIsDisplayed()
         }
     }
 
@@ -61,6 +64,7 @@ class BlockScreenTest {
     fun saysTomorrowWhenTheReleaseIsOnAnotherDay() {
         ActivityScenario.launch<BlockScreenActivity>(intent(LocalDateTime.of(2026, 12, 16, 9, 0))).use {
             compose.onNodeWithContentDescription("Se libera mañana a las 09:00").assertIsDisplayed()
+            compose.onNodeWithText("mañana 09:00", useUnmergedTree = true).assertIsDisplayed()
         }
     }
 
@@ -165,6 +169,12 @@ class BlockScreenTest {
         }
     }
 
+
+    @Test
+    @Config(qualifiers = "notnight")
+    fun theStatusBarIconsStayLightOverTheBlackScreenWithAndroidInLightMode() {
+        ActivityScenario.launch<BlockScreenActivity>(intent(null)).use { it.onActivity(::assertLightIconsInTheBars) }
+    }
 
     private fun assertHomeStarted() {
         val home = shadowOf(app).nextStartedActivity

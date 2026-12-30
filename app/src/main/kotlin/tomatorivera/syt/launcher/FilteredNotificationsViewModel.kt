@@ -130,7 +130,7 @@ class FilteredNotificationsViewModel(
                 isConversation = notification.messages.isNotEmpty(),
                 storedAt = notification.storedAt,
                 app = app,
-                messages = repository.conversationOf(notification),
+                messages = repository.messagesToShow(notification),
             )
         }
     }

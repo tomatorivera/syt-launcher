@@ -17,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.ui.appIconTag
 
 private const val INSTAGRAM = "com.instagram.android"
@@ -39,12 +40,16 @@ class LauncherIconsTest {
     fun allAppsShowTheirIconsAndOneThatCannotBeReadStillShowsItsName() {
         // Only Instagram has an icon to read; Chrome is listed but unknown to the system.
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(INSTAGRAM, "$INSTAGRAM.Main"))
+        // The log says when reading Chrome's icon has failed.
+        DiagnosticLog.current.isVerbose = true
         scenario = ActivityScenario.launch(LauncherActivity::class.java)
         compose.onNodeWithTag(LAUNCHER_PAGER_TAG).performTouchInput { swipeLeft() }
 
         compose.waitUntil(5_000) {
             compose.onAllNodes(hasTestTag(appIconTag(INSTAGRAM)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
+        compose.waitUntil(5_000) { DiagnosticLog.current.readAll().contains("No icon for com.android.chrome") }
+        compose.waitForIdle()
 
         assertTrue(compose.onAllNodes(hasText("chrome")).fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodes(hasText("Tus apps")).fetchSemanticsNodes().isNotEmpty())

@@ -64,6 +64,9 @@ class NotificationRepository(
     private val links = ConcurrentHashMap<String, PendingIntent>()
     private val changing = Mutex()
 
+    // Off the caller's thread, so that the change under way never waits for a busy main thread to let the next one in.
+    private suspend fun oneAtATime(change: suspend () -> Unit) = withContext(Dispatchers.IO) { changing.withLock { change() } }
+
     /** What opens the content of the stored notification [key], if it is still known. */
     fun linkOf(key: String): PendingIntent? = links[key]
 
@@ -72,7 +75,7 @@ class NotificationRepository(
 
     /** Stores [notification] as it is, replacing the one with the same key, and deletes the expired ones. */
     suspend fun saveFiltered(notification: FilteredNotificationEntity, link: PendingIntent? = null) {
-        changing.withLock { replace(notification, link) }
+        oneAtATime { replace(notification, link) }
     }
 
     /**
@@ -84,7 +87,7 @@ class NotificationRepository(
         incoming: List<ConversationMessage>,
         link: PendingIntent? = null,
     ) {
-        changing.withLock { replace(withConversation(notification, incoming), link) }
+        oneAtATime { replace(withConversation(notification, incoming), link) }
     }
 
     private suspend fun replace(notification: FilteredNotificationEntity, link: PendingIntent?) {
@@ -100,7 +103,7 @@ class NotificationRepository(
 
     /** Discards the notifications in [shown], each a key and when it was stored: not one stored again since. */
     suspend fun discardAll(shown: List<Pair<String, Long>>) {
-        changing.withLock {
+        oneAtATime {
             shown.forEach { (key, storedAt) -> dao.deleteFilteredStoredAt(key, storedAt) }
             forgetLinksOfDeleted()
         }
@@ -108,7 +111,7 @@ class NotificationRepository(
 
     /** Deletes what has been kept for longer than the retention chosen. */
     suspend fun purgeExpired() {
-        changing.withLock { deleteExpired() }
+        oneAtATime { deleteExpired() }
     }
 
     private suspend fun withConversation(
@@ -119,7 +122,7 @@ class NotificationRepository(
         val cutoff = cutoff()
         val previous = dao.filtered(notification.key)?.takeIf { it.storedAt > cutoff }
         val messages = mergeConversation(
-            stored = conversationOf(previous),
+            stored = messagesToContinue(previous),
             incoming = incoming,
             plainText = notification.text,
             postedAt = Instant.ofEpochMilli(notification.postedAt),
@@ -128,18 +131,41 @@ class NotificationRepository(
         return notification.copy(text = conversationText(messages), messages = encodeConversation(messages))
     }
 
-    /** The messages of [previous]; none if they can't be read, or the chat would not be updated again until it expired. */
-    fun conversationOf(previous: FilteredNotificationEntity?): List<ConversationMessage> =
+    /**
+     * The messages of the stored [notification], to show them; none if they can't be read. Its row is read again each
+     * time the list changes, so that is logged once.
+     */
+    fun messagesToShow(notification: FilteredNotificationEntity): List<ConversationMessage> =
+        try {
+            decodeConversation(notification.messages)
+        } catch (e: JSONException) {
+            if (unreadable.add(notification.key to notification.storedAt)) {
+                logUnreadable(notification.packageName, e, "showing its text only")
+            }
+            emptyList()
+        }
+
+    // The rows already logged as unreadable, each a key and when it was stored.
+    private val unreadable = ConcurrentHashMap.newKeySet<Pair<String, Long>>()
+
+    /**
+     * The messages of [previous] that a new notification adds to; none if there are none or they can't be read, or the
+     * chat would not be updated again until it expired.
+     */
+    private fun messagesToContinue(previous: FilteredNotificationEntity?): List<ConversationMessage> =
         try {
             decodeConversation(previous?.messages.orEmpty())
         } catch (e: JSONException) {
-            // Without the exception itself: its message can quote the content (RF-64).
-            DiagnosticLog.current.error(
-                LogComponent.Database,
-                "A stored conversation of ${previous?.packageName} could not be read (${e.javaClass.simpleName}), starting it again",
-            )
+            logUnreadable(previous?.packageName, e, "starting it again")
             emptyList()
         }
+
+    // Without the exception itself: its message can quote the content (RF-64).
+    private fun logUnreadable(packageName: String?, e: JSONException, consequence: String) =
+        DiagnosticLog.current.error(
+            LogComponent.Database,
+            "A stored conversation of $packageName could not be read (${e.javaClass.simpleName}), $consequence",
+        )
 
     private suspend fun cutoff(): Long {
         // The first read of the retention goes to disk.
