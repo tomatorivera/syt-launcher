@@ -1,4 +1,4 @@
-![SaveYourTime L: ¿Para qué entrás?](assets/banner.png)
+![SaveYourTime L](assets/banner.png)
 
 [![Última versión](https://img.shields.io/github/v/release/tomatorivera/syt-launcher?label=versi%C3%B3n&labelColor=1a1a1a&color=ededed)](https://github.com/tomatorivera/syt-launcher/releases/latest)
 [![Android 13 o superior](https://img.shields.io/badge/Android-13%2B-ededed?logo=android&logoColor=white&labelColor=1a1a1a)](#instalar)
