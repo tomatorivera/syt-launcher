@@ -287,6 +287,12 @@ Al repetir una prueba se actualizan su resultado y su commit; una prueba nueva s
 - **Resultado:** ✅
 - **Último commit:** `4d4ba31` (29/12/2026, comando).
 
+### N10. Una notificación filtrada no llega a verse
+- **Procedimiento:** con syt dev como única versión que escucha las notificaciones y WhatsApp Business en Filtrada, recibir 3 mensajes separados por unos segundos. Medir con el registro de eventos de Android y mirar la barra de estado.
+- **Esperado:** no aparece el ícono ni se mueven los demás, y los mensajes quedan en las filtradas.
+- **Resultado:** ✅ 3 de 3. El mensaje y el resumen de su grupo salen juntos, unos 380 ms después de enviados (en la 1.1.0 el resumen tardaba 1,25 s). Si otra versión de syt escucha a la vez, los demás íconos se mueven. Sin probar: muchos mensajes de golpe.
+- **Último commit:** `f14d3dd` (30/12/2026, comando y usuario).
+
 ## Diagnóstico, historial y herramientas
 
 ### D1. Asistente de permisos
