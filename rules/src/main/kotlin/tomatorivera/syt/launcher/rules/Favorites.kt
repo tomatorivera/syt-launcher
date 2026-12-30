@@ -14,3 +14,10 @@ fun movedFavorite(favorites: List<String>, packageName: String, offset: Int, sho
     val reordered = visible.toMutableList().apply { add(to, removeAt(from)) }.iterator()
     return favorites.map { if (it in shown) reordered.next() else it }
 }
+
+/**
+ * [favorites] after the user marked [picked] having started from those [shown]: the unmarked ones leave, the newly
+ * marked go at the end, and one that isn't shown, as an uninstalled one, stays where it is.
+ */
+fun pickedFavorites(favorites: List<String>, picked: List<String>, shown: Set<String>): List<String> =
+    favorites.filter { it !in shown || it in picked } + picked.filter { it !in favorites }

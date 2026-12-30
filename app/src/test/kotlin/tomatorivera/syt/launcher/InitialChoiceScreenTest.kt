@@ -17,7 +17,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
@@ -35,6 +37,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowTelephony
 import tomatorivera.syt.launcher.data.InstalledApp
+import tomatorivera.syt.launcher.ui.SEARCH_FIELD_TAG
 import tomatorivera.syt.launcher.rules.NotificationLevel.Filtered
 import tomatorivera.syt.launcher.rules.NotificationLevel.Ignored
 import tomatorivera.syt.launcher.rules.NotificationLevel.Normal
@@ -121,6 +124,23 @@ class InitialChoiceScreenTest {
             listOf(Normal, Normal, Filtered, Normal, Filtered),
             listOf(PHONE, MESSAGES, CLOCK, CHAT, NEWS).map(::level),
         )
+    }
+
+    @Test
+    fun theSearchNarrowsTheAppsAndKeepsWhatIsMarked() {
+        ActivityScenario.launch(InitialChoiceActivity::class.java).use {
+            waitFor("Clock")
+            click("Instagram")
+
+            compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextReplacement("CLÓCK")
+            compose.onNodeWithText("Clock").assertIsOn()
+            compose.onNodeWithText("Instagram").assertDoesNotExist()
+            compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextReplacement("nothing like this")
+            waitFor("No hay resultados.")
+
+            compose.onNodeWithTag(SEARCH_FIELD_TAG).performTextReplacement("")
+            compose.onNodeWithText("Instagram").assertIsOn()
+        }
     }
 
     @Test

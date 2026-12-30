@@ -55,8 +55,8 @@ fun Hint(text: String, modifier: Modifier = Modifier, color: Color = SytColors.T
 
 /** That what it is under or next to is waiting for a change to be applied. */
 @Composable
-fun PendingNote(text: String) {
-    Text(text, color = SytColors.Blue, style = SytType.Small)
+fun PendingNote(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, color = SytColors.Blue, style = SytType.Small)
 }
 
 /** An icon of the design, which the text next to it already names unless it has a [description]. */
@@ -124,12 +124,11 @@ fun StackedIcons(targets: List<Target>, modifier: Modifier = Modifier) {
 private const val MAX_STACKED = 4
 
 @Composable
-fun SytSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun SytSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         modifier = modifier,
-        enabled = enabled,
         colors = SwitchDefaults.colors(
             checkedThumbColor = SytColors.White,
             checkedTrackColor = SytColors.BlueFill,

@@ -70,8 +70,8 @@ class RuleEditorViewModel(
     var saved by mutableStateOf(false)
         private set
 
-    /** Whether the rule has a pending change, so it can't be edited. */
-    var locked by mutableStateOf(false)
+    /** Whether the rule has a pending change, which saving or deleting takes the place of. */
+    var hasPendingChange by mutableStateOf(false)
         private set
 
     /** Visible name of each installed app, to show them instead of their package. */
@@ -84,7 +84,7 @@ class RuleEditorViewModel(
         }
         if (ruleId != Rule.NEW_ID) {
             viewModelScope.launch {
-                changes.pending.collect { pending -> locked = isLocked(ChangedEntity.OfRule(ruleId), pending) }
+                changes.pending.collect { pending -> hasPendingChange = isLocked(ChangedEntity.OfRule(ruleId), pending) }
             }
             viewModelScope.launch {
                 val rule = repository.get(ruleId) ?: return@launch

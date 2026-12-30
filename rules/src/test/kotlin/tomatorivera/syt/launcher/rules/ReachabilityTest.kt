@@ -97,13 +97,18 @@ class ReachabilityTest {
             restorations += alternatives.count { it is RestoreRule && current.rule(it.rule.id) == null }
 
             val loosens = (0 until (1 shl alternatives.size)).any { chosen ->
-                val base = alternatives.filterIndexed { index, _ -> chosen and (1 shl index) != 0 }
-                    .fold(current) { restrictions, alternative -> restrictions.after(alternative) ?: restrictions }
-                base.after(request)?.let { classify(base, it) } == ChangeKind.Loosening
+                val picked = alternatives.filterIndexed { index, _ -> chosen and (1 shl index) != 0 }
+                // Several undos of one thing are open at once, and the order they are done in changes what is left.
+                listOf(picked, picked.asReversed()).any { order ->
+                    val base = order.fold(current) { restrictions, one -> restrictions.after(one) ?: restrictions }
+                    base.after(request)?.let { classify(base, it) } == ChangeKind.Loosening
+                }
             }
 
             val decision = decide(current, request, waiting, windows)
-            assertEquals(loosens, decision == ChangeDecision.Delay, "case $case: $current $request $alternatives")
+            // It waits, unless an open window allows it at once.
+            val waitsOrTakesBack = decision == ChangeDecision.Delay || decision == ChangeDecision.TakeBack
+            assertEquals(loosens, waitsOrTakesBack, "case $case: $current $request $alternatives")
             if (loosens) delayed++
         }
         // Both answers, and each kind of undo, have to come up for the comparison to mean anything.
@@ -132,7 +137,8 @@ class ReachabilityTest {
             } else {
                 applied
             }
-            windows = windows - windowsClosedBy(request, kind, windows).toSet()
+            val how = if (kind == ChangeKind.Tightening) Applied.Tightening else Applied.Neutral
+            windows = windows - windowsClosedBy(request, after, how, windows, emptyList()).toSet()
             if (kind == ChangeKind.Tightening) {
                 windows = windows + UndoWindow(step + 1L, request, revertOf(request, current, createdId), now + UNDO_WINDOW)
             }

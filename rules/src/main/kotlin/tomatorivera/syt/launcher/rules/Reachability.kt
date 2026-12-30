@@ -51,6 +51,26 @@ private fun removalLoosensSomeReachable(
     return classify(worst, after) == ChangeKind.Loosening
 }
 
+/**
+ * Whether going from [from] to [to], which differ only in [entity], unblocks or unasks something on [from] or on anything
+ * reachable from it by any of the [alternatives].
+ */
+internal fun loosens(entity: ChangedEntity, from: Restrictions, to: Restrictions, alternatives: List<Operation>): Boolean =
+    when (entity) {
+        is ChangedEntity.OfRule ->
+            versionsLoosenSomeReachable(from, entity.ruleId, listOf(from.rule(entity.ruleId) to to.rule(entity.ruleId)), alternatives)
+        is ChangedEntity.OfReasonPrompt -> {
+            val prompt = ReasonPrompt(entity.target)
+            prompt in from.reasonPrompts && prompt !in to.reasonPrompts &&
+                removalLoosensSomeReachable(from, RemoveReasonPrompt(entity.target), alternatives)
+        }
+        ChangedEntity.MinReasonLength -> to.minReasonLength < from.minReasonLength
+        is ChangedEntity.OfNotificationLevel -> to.notificationLevelOf(entity.app) < from.notificationLevelOf(entity.app)
+        is ChangedEntity.OfManualBlock -> from.manualBlocks.any { block ->
+            block.id == entity.blockId && to.manualBlocks.none { it.id == block.id && it.end >= block.end }
+        }
+    }
+
 /** The versions one rule can have, a null one meaning that it doesn't exist. */
 private typealias Versions = Set<Rule?>
 
@@ -60,26 +80,44 @@ private fun ruleLoosensSomeReachable(
     ruleId: Long,
     alternatives: List<Operation>,
 ): Boolean {
-    val versions = mutableMapOf<Long, Versions>()
-    current.rules.forEach { versions[it.id] = setOf(it) }
-    // Each pending creation is a rule of its own, which may or may not come to exist.
-    val creations = mutableListOf<Versions>()
-    alternatives.forEach { alternative ->
-        val id = alternative.ruleId() ?: return@forEach
-        if (id == Rule.NEW_ID) {
-            creations += setOf(null, applied(null, alternative))
-        } else {
-            val before = versions[id] ?: setOf(null)
-            versions[id] = before + before.map { applied(it, alternative) }
-        }
-    }
-    val requested = if (ruleId == Rule.NEW_ID) setOf(null) else versions.remove(ruleId) ?: setOf(null)
+    val requested =
+        if (ruleId == Rule.NEW_ID) setOf(null) else reachableVersions(current, alternatives)[ruleId] ?: setOf(null)
     // Only where the request can be made: on a version of its rule that it applies to.
     val changes = requested.mapNotNull { before ->
         val after = Restrictions(listOfNotNull(before)).after(request) ?: return@mapNotNull null
         before to after.rules.singleOrNull()
     }
+    return versionsLoosenSomeReachable(current, ruleId, changes, alternatives)
+}
+
+/** Whether some of the [changes] of the rule [ruleId] unblocks something, whatever the other rules are. */
+private fun versionsLoosenSomeReachable(
+    current: Restrictions,
+    ruleId: Long,
+    changes: List<Pair<Rule?, Rule?>>,
+    alternatives: List<Operation>,
+): Boolean {
+    val versions = reachableVersions(current, alternatives) - ruleId
+    // Each pending creation is a rule of its own, which may or may not come to exist.
+    val creations = alternatives.filter { it.ruleId() == Rule.NEW_ID }.map { setOf(null, applied(null, it)) }
     return someChangeUnblocks(changes, versions.values + creations)
+}
+
+/** Every version each stored rule can have, by any number of the [alternatives] in any order. */
+private fun reachableVersions(current: Restrictions, alternatives: List<Operation>): Map<Long, Versions> {
+    val versions = mutableMapOf<Long, Versions>()
+    current.rules.forEach { versions[it.id] = setOf(it) }
+    do {
+        var grew = false
+        alternatives.forEach { alternative ->
+            val id = alternative.ruleId()?.takeIf { it != Rule.NEW_ID } ?: return@forEach
+            val before = versions[id] ?: setOf(null)
+            val after = before + before.map { applied(it, alternative) }
+            grew = grew || after.size > before.size
+            versions[id] = after
+        }
+    } while (grew)
+    return versions
 }
 
 /** Whether going from the first to the second version of some change unblocks something, whatever the others are. */

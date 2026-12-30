@@ -64,7 +64,7 @@ import tomatorivera.syt.launcher.ui.SytColors
 import tomatorivera.syt.launcher.ui.SytType
 
 /** The pages, from left to right. */
-private enum class LauncherPage { Home, AllApps, Notifications }
+private enum class LauncherPage { Notifications, Home, AllApps }
 
 const val LAUNCHER_PAGER_TAG = "launcher-pager"
 
@@ -83,7 +83,7 @@ fun LauncherScreen(
     onOpenSettings: () -> Unit,
     onOpenNotice: (Notice) -> Unit,
 ) {
-    val pager = rememberPagerState { LauncherPage.entries.size }
+    val pager = rememberPagerState(initialPage = LauncherPage.Home.ordinal) { LauncherPage.entries.size }
     val scope = rememberCoroutineScope()
     // The app whose long press menu is open, by package.
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }

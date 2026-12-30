@@ -14,7 +14,9 @@ import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.data.FavoriteRepository
 import tomatorivera.syt.launcher.data.InstalledApp
 import tomatorivera.syt.launcher.data.favoriteApps
+import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.movedFavorite
+import tomatorivera.syt.launcher.rules.pickedFavorites
 
 /** The installed favorites in Settings, where their order is chosen. */
 class FavoritesViewModel(private val repository: FavoriteRepository, apps: Flow<List<InstalledApp>?>) : ViewModel() {
@@ -27,6 +29,16 @@ class FavoritesViewModel(private val repository: FavoriteRepository, apps: Flow<
     fun move(app: InstalledApp, offset: Int) {
         val shown = favorites.value.map { it.packageName }.toSet()
         viewModelScope.launch { repository.reorder { movedFavorite(it, app.packageName, offset, shown) } }
+    }
+
+    /** The favorites on screen, as the picker takes them. */
+    fun current(): Set<Target.App> = favorites.value.mapTo(linkedSetOf()) { Target.App(it.packageName) }
+
+    /** Takes what the picker returned: the apps marked are the favorites, new ones at the end. */
+    fun onPicked(picked: Set<Target>) {
+        val shown = favorites.value.mapTo(mutableSetOf()) { it.packageName }
+        val marked = picked.filterIsInstance<Target.App>().map { it.packageName }
+        viewModelScope.launch { repository.reorder { pickedFavorites(it, marked, shown) } }
     }
 
     private companion object {

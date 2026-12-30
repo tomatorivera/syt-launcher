@@ -111,4 +111,4 @@ Cambio de configuración que suma restricciones sin reducir ninguna. Se aplica a
 Cambio que afloja y que todavía espera sus 24 horas. Puede cancelarse.
 
 **Margen para deshacer** (`UndoWindow`):
-Los 10 minutos posteriores a un cambio que endurece, en los que se puede volver al estado anterior sin esperar 24 horas.
+Los 10 minutos posteriores a un cambio que endurece, en los que se puede volver al estado anterior sin esperar 24 horas, del todo o en parte. Varios cambios seguidos dejan varios márgenes abiertos, cada uno con su hora.
