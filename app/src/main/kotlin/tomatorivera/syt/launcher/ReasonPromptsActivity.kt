@@ -62,6 +62,10 @@ class ReasonPromptsActivity : ComponentActivity() {
         }
     }
 
+    private val changesViewModel: ChangesViewModel by viewModels {
+        viewModelFactory { initializer { sytApplication.changesViewModel() } }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableSytEdgeToEdge()
@@ -69,6 +73,7 @@ class ReasonPromptsActivity : ComponentActivity() {
             SytTheme {
                 ReasonPromptsScreen(
                     viewModel,
+                    changesViewModel,
                     onPickTargets = { picker.launch(AppPickerActivity.intent(this, it)) },
                     onBack = ::finish,
                 )
@@ -84,9 +89,14 @@ class ReasonPromptsActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ReasonPromptsScreen(viewModel: ReasonPromptsViewModel, onPickTargets: (Set<Target>) -> Unit, onBack: () -> Unit) {
+private fun ReasonPromptsScreen(
+    viewModel: ReasonPromptsViewModel,
+    changesViewModel: ChangesViewModel,
+    onPickTargets: (Set<Target>) -> Unit,
+    onBack: () -> Unit,
+) {
     val targets by viewModel.targets.collectAsState()
-    val locked by viewModel.lockedTargets.collectAsState()
+    val waiting by viewModel.waitingTargets.collectAsState()
     val resources = LocalResources.current
     val loaded = targets.orEmpty()
     SytScreen {
@@ -102,6 +112,7 @@ private fun ReasonPromptsScreen(viewModel: ReasonPromptsViewModel, onPickTargets
             )
         }
         ScreenTitle(stringResource(R.string.settings_reason_prompts), Modifier.padding(top = 12.dp, bottom = 16.dp))
+        TopicChanges(changesViewModel, ChangeTopic.ReasonPrompts)
         if (loaded.isEmpty()) Hint(stringResource(R.string.settings_reason_prompts_empty))
         loaded.forEach { target ->
             val name = resources.targetText(target, viewModel.labels)
@@ -109,16 +120,26 @@ private fun ReasonPromptsScreen(viewModel: ReasonPromptsViewModel, onPickTargets
                 title = name,
                 leading = { TargetIcon(target) },
                 details = {
-                    if (target in locked) PendingNote(stringResource(R.string.settings_rule_pending))
+                    if (target in waiting) PendingNote(stringResource(R.string.settings_rule_pending))
                 },
             ) {
-                SytIconButton(
-                    R.drawable.ic_x,
-                    stringResource(R.string.settings_remove_reason_prompt_of, name),
-                    { viewModel.unmark(target) },
-                    Modifier.toEdge(),
-                    enabled = target !in locked,
-                )
+                // While its removal waits, the button goes back to what is in force.
+                if (target in waiting) {
+                    SytIconButton(
+                        R.drawable.ic_undo_2,
+                        stringResource(R.string.settings_keep_reason_prompt_of, name),
+                        { viewModel.mark(target) },
+                        Modifier.toEdge(),
+                        tint = SytColors.Blue,
+                    )
+                } else {
+                    SytIconButton(
+                        R.drawable.ic_x,
+                        stringResource(R.string.settings_remove_reason_prompt_of, name),
+                        { viewModel.unmark(target) },
+                        Modifier.toEdge(),
+                    )
+                }
             }
         }
         MinLength(viewModel)
@@ -127,9 +148,10 @@ private fun ReasonPromptsScreen(viewModel: ReasonPromptsViewModel, onPickTargets
 
 @Composable
 private fun MinLength(viewModel: ReasonPromptsViewModel) {
-    val locked by viewModel.minLengthLocked.collectAsState()
+    val waiting by viewModel.minLengthWaiting.collectAsState()
     val range = MIN_REASON_LENGTH_RANGE
-    val canSave = !locked && viewModel.hasUnsavedMinLength
+    // With a change waiting, saving the value in force cancels it.
+    val canSave = waiting || viewModel.hasUnsavedMinLength
     fun step(by: Int) {
         val current = viewModel.minLengthText.trim().toIntOrNull() ?: range.first
         viewModel.onMinLengthTextChange((current + by).coerceIn(range).toString())
@@ -139,10 +161,9 @@ private fun MinLength(viewModel: ReasonPromptsViewModel) {
         BasicTextField(
             value = viewModel.minLengthText,
             onValueChange = viewModel::onMinLengthTextChange,
-            enabled = !locked,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            textStyle = numberStyle.copy(color = if (locked) SytColors.Blocked else SytColors.Text),
+            textStyle = numberStyle.copy(color = SytColors.Text),
             cursorBrush = SolidColor(SytColors.Blue),
             modifier = Modifier.weight(1f),
             decorationBox = { field ->
@@ -157,8 +178,8 @@ private fun MinLength(viewModel: ReasonPromptsViewModel) {
             },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StepButton(R.drawable.ic_minus, stringResource(R.string.reason_min_down), !locked) { step(-STEP) }
-            StepButton(R.drawable.ic_plus, stringResource(R.string.reason_min_up), !locked) { step(STEP) }
+            StepButton(R.drawable.ic_minus, stringResource(R.string.reason_min_down)) { step(-STEP) }
+            StepButton(R.drawable.ic_plus, stringResource(R.string.reason_min_up)) { step(STEP) }
         }
     }
     if (viewModel.minLengthRejected) {
@@ -167,7 +188,7 @@ private fun MinLength(viewModel: ReasonPromptsViewModel) {
             color = MaterialTheme.colorScheme.error,
         )
     }
-    if (locked) PendingNote(stringResource(R.string.settings_rule_pending))
+    if (waiting) PendingNote(stringResource(R.string.settings_rule_pending))
     SytButton(
         stringResource(R.string.settings_save_min_reason_length),
         viewModel::saveMinLength,
@@ -178,13 +199,12 @@ private fun MinLength(viewModel: ReasonPromptsViewModel) {
 }
 
 @Composable
-private fun StepButton(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
+private fun StepButton(icon: Int, description: String, onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
-        enabled = enabled,
         modifier = Modifier.size(52.dp).background(SytColors.Surface, RoundedCornerShape(10.dp)),
     ) {
-        SytIcon(icon, tint = if (enabled) SytColors.Text else SytColors.Outline, description = description)
+        SytIcon(icon, tint = SytColors.Text, description = description)
     }
 }
 

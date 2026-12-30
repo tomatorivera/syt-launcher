@@ -1,30 +1,31 @@
 package tomatorivera.syt.launcher
 
-import android.provider.Settings
 import android.app.Activity
 import android.content.Intent
+import android.provider.Settings
 import android.telecom.TelecomManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import java.time.DayOfWeek
@@ -45,8 +46,9 @@ import tomatorivera.syt.launcher.rules.DoNotDisturbRule
 import tomatorivera.syt.launcher.rules.Rule as DomainRule
 import tomatorivera.syt.launcher.rules.ScheduledSlot
 import tomatorivera.syt.launcher.rules.Target
-import tomatorivera.syt.launcher.ui.SEARCH_FIELD_TAG
 import tomatorivera.syt.launcher.rules.TimeSlot
+import tomatorivera.syt.launcher.rules.UNDO_WINDOW
+import tomatorivera.syt.launcher.ui.SEARCH_FIELD_TAG
 
 private val repository get() = ApplicationProvider.getApplicationContext<SytApplication>().ruleRepository
 
@@ -349,11 +351,21 @@ class RulesScreenTest {
         compose.waitUntil(WAIT_MS) { storedRules().single().isActive }
         compose.waitUntil(WAIT_MS) { compose.onAllNodes(aSwitch and isOn()).fetchSemanticsNodes().size == 1 }
 
+        // Past the margin of having turned it on.
+        val app = ApplicationProvider.getApplicationContext<TestSytApplication>()
+        app.clock.set(app.clock.instant() + UNDO_WINDOW)
+        val waits = hasText("Se desactiva en 24 h")
         compose.onAllNodes(aSwitch)[0].performClick()
 
-        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText("Se desactiva en 24 h")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onAllNodes(aSwitch)[0].assertIsOn().assertIsNotEnabled()
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(waits).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(aSwitch)[0].assertIsOn().assertIsEnabled()
         assertEquals(true, storedRules().single().isActive)
+        // Flipping it again keeps it on, which cancels the wait.
+        compose.onAllNodes(aSwitch)[0].performClick()
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(waits).fetchSemanticsNodes().isEmpty() }
+
+        compose.onAllNodes(aSwitch)[0].performClick()
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(waits).fetchSemanticsNodes().isNotEmpty() }
         applyAfterTheWait()
         compose.waitUntil(WAIT_MS) { !storedRules().single().isActive }
         // The rule's switch is off once the list shows the change.

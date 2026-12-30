@@ -41,12 +41,12 @@ class ReasonPromptsViewModel(
 
     private val pendingEntities = changes.pending.map(::lockedEntities)
 
-    /** The marked targets with a pending change, which can't be changed until it is applied or cancelled. */
-    val lockedTargets: StateFlow<Set<Target>> = pendingEntities
+    /** The marked targets with a pending change. */
+    val waitingTargets: StateFlow<Set<Target>> = pendingEntities
         .map { entities -> entities.filterIsInstance<ChangedEntity.OfReasonPrompt>().map { it.target }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
 
-    val minLengthLocked: StateFlow<Boolean> = pendingEntities
+    val minLengthWaiting: StateFlow<Boolean> = pendingEntities
         .map { ChangedEntity.MinReasonLength in it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
@@ -88,6 +88,10 @@ class ReasonPromptsViewModel(
             val requests = (picked - current).map(::AddReasonPrompt) + (current - picked).map(::RemoveReasonPrompt)
             announce(requests.map { changes.submit(it) })
         }
+    }
+
+    fun mark(target: Target) {
+        submit(AddReasonPrompt(target))
     }
 
     fun unmark(target: Target) {

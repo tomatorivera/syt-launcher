@@ -56,10 +56,14 @@ class NotificationLevelsActivity : ComponentActivity() {
         viewModelFactory { initializer { sytApplication.notificationLevelsViewModel() } }
     }
 
+    private val changesViewModel: ChangesViewModel by viewModels {
+        viewModelFactory { initializer { sytApplication.changesViewModel() } }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableSytEdgeToEdge()
-        setContent { SytTheme { NotificationLevelsScreen(viewModel, onBack = ::finish) } }
+        setContent { SytTheme { NotificationLevelsScreen(viewModel, changesViewModel, onBack = ::finish) } }
     }
 
     // In case the alarm for a pending change didn't arrive, or arrives late.
@@ -73,7 +77,11 @@ class NotificationLevelsActivity : ComponentActivity() {
 const val LEVELS_LIST_TAG = "levels_list"
 
 @Composable
-private fun NotificationLevelsScreen(viewModel: NotificationLevelsViewModel, onBack: () -> Unit) {
+private fun NotificationLevelsScreen(
+    viewModel: NotificationLevelsViewModel,
+    changesViewModel: ChangesViewModel,
+    onBack: () -> Unit,
+) {
     val state by viewModel.state.collectAsState()
     val query = viewModel.query
     val apps = remember(state?.apps, query) { state?.apps?.matching(query) { it.label } }
@@ -81,6 +89,7 @@ private fun NotificationLevelsScreen(viewModel: NotificationLevelsViewModel, onB
         item {
             BackBar(onBack)
             ScreenTitle(stringResource(R.string.settings_notifications), Modifier.padding(top = 12.dp, bottom = 14.dp))
+            TopicChanges(changesViewModel, ChangeTopic.Notifications)
             NotificationsSection(viewModel)
             SearchField(
                 query,
@@ -110,7 +119,7 @@ private fun LevelRow(app: AppNotificationLevel, viewModel: NotificationLevelsVie
             TargetIcon(app.app)
             Column {
                 Text(app.label, style = SytType.RowTitle)
-                if (app.isLocked) {
+                if (app.isWaiting) {
                     Text(stringResource(R.string.settings_rule_pending), color = SytColors.Blue, style = SytType.Small)
                 }
             }
@@ -118,7 +127,7 @@ private fun LevelRow(app: AppNotificationLevel, viewModel: NotificationLevelsVie
         Row(Modifier.selectableGroup()) {
             NotificationLevel.entries.forEach { level ->
                 val description = stringResource(R.string.notification_level_of, stringResource(level.label), app.label)
-                LevelButton(level, isSelected = app.level == level, enabled = !app.isLocked, description) {
+                LevelButton(level, isSelected = app.level == level, description) {
                     viewModel.setLevel(app.app, level)
                 }
             }
@@ -127,7 +136,7 @@ private fun LevelRow(app: AppNotificationLevel, viewModel: NotificationLevelsVie
 }
 
 @Composable
-private fun LevelButton(level: NotificationLevel, isSelected: Boolean, enabled: Boolean, description: String, onClick: () -> Unit) {
+private fun LevelButton(level: NotificationLevel, isSelected: Boolean, description: String, onClick: () -> Unit) {
     val tint = when {
         !isSelected -> SytColors.Blocked
         level == NotificationLevel.Normal -> SytColors.Blue
@@ -136,7 +145,7 @@ private fun LevelButton(level: NotificationLevel, isSelected: Boolean, enabled: 
     Box(
         Modifier.size(44.dp)
             .background(if (isSelected) SytColors.Track else Color.Transparent, RoundedCornerShape(10.dp))
-            .selectable(selected = isSelected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {

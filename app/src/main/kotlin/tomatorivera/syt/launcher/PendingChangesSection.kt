@@ -17,9 +17,20 @@ import androidx.lifecycle.repeatOnLifecycle
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.delay
+import tomatorivera.syt.launcher.rules.AddReasonPrompt
+import tomatorivera.syt.launcher.rules.ChangeRequest
+import tomatorivera.syt.launcher.rules.CreateManualBlock
+import tomatorivera.syt.launcher.rules.DeleteRule
+import tomatorivera.syt.launcher.rules.ExtendManualBlock
+import tomatorivera.syt.launcher.rules.RemoveReasonPrompt
 import tomatorivera.syt.launcher.rules.RestoreRule
+import tomatorivera.syt.launcher.rules.SaveRule
+import tomatorivera.syt.launcher.rules.SetMinReasonLength
+import tomatorivera.syt.launcher.rules.SetNotificationLevel
+import tomatorivera.syt.launcher.rules.SetRuleActive
 import tomatorivera.syt.launcher.rules.entity
 import tomatorivera.syt.launcher.rules.isLocked
+import tomatorivera.syt.launcher.rules.undoableEntries
 import tomatorivera.syt.launcher.ui.Hint
 import tomatorivera.syt.launcher.ui.ItemRow
 import tomatorivera.syt.launcher.ui.SytColors
@@ -28,10 +39,29 @@ import tomatorivera.syt.launcher.ui.SytIconButton
 import tomatorivera.syt.launcher.ui.rememberTimeFormatter
 import tomatorivera.syt.launcher.ui.toEdge
 
-/** The changes waiting to be applied, each with how long is left and a way to cancel it. */
+/** What a change is about: each one has a screen, which shows its own changes. */
+enum class ChangeTopic { Rules, ManualBlock, ReasonPrompts, Notifications }
+
+private val ChangeRequest.topic: ChangeTopic
+    get() = when (this) {
+        is SaveRule, is DeleteRule, is SetRuleActive -> ChangeTopic.Rules
+        is CreateManualBlock, is ExtendManualBlock -> ChangeTopic.ManualBlock
+        is AddReasonPrompt, is RemoveReasonPrompt, is SetMinReasonLength -> ChangeTopic.ReasonPrompts
+        is SetNotificationLevel -> ChangeTopic.Notifications
+    }
+
+/** Both sections, as the screen of one [topic] shows them above its own content. */
 @Composable
-fun PendingChanges(viewModel: ChangesViewModel) {
-    val pending by viewModel.pending.collectAsState()
+fun TopicChanges(viewModel: ChangesViewModel, topic: ChangeTopic) {
+    PendingChanges(viewModel, topic)
+    UndoableChanges(viewModel, topic)
+}
+
+/** The changes waiting to be applied, each with how long is left and a way to cancel it; only [topic]'s, when given. */
+@Composable
+fun PendingChanges(viewModel: ChangesViewModel, topic: ChangeTopic? = null) {
+    val all by viewModel.pending.collectAsState()
+    val pending = all.filter { topic == null || it.request.topic == topic }
     val rules by viewModel.rules.collectAsState()
     val resources = LocalResources.current
     val time = rememberTimeFormatter()
@@ -56,19 +86,23 @@ fun PendingChanges(viewModel: ChangesViewModel) {
     }
 }
 
-/** The tightening changes still inside their window, each with how long is left to undo it. */
+/**
+ * What can still be undone, one entry for each thing, with how long is left; only [topic]'s, when given. The undo goes
+ * back to the oldest state still open.
+ */
 @Composable
-fun UndoableChanges(viewModel: ChangesViewModel) {
+fun UndoableChanges(viewModel: ChangesViewModel, topic: ChangeTopic? = null) {
     val windows by viewModel.undoWindows.collectAsState()
     val pending by viewModel.pending.collectAsState()
     val rules by viewModel.rules.collectAsState()
     val resources = LocalResources.current
     val time = rememberTimeFormatter()
     val now = countdownNow(viewModel::now, ticking = windows.isNotEmpty())
-    windows.filter { it.isOpenAt(now) }.forEach { window ->
+    val open = windows.filter { it.isOpenAt(now) }
+    // A deleted rule is only named by what would bring it back.
+    val names = rules + open.mapNotNull { (it.revert as? RestoreRule)?.rule }
+    undoableEntries(open).filter { topic == null || it.request.topic == topic }.forEach { window ->
         val locked = isLocked(window.revert.entity, pending)
-        // A deleted rule is only named by what would bring it back.
-        val names = rules + listOfNotNull((window.revert as? RestoreRule)?.rule)
         val left = resources.countdownText(Duration.between(now, window.expiresAt))
         ItemRow(
             title = resources.changeText(window.request, names, viewModel.labels, time),

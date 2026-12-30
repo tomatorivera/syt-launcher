@@ -24,6 +24,7 @@ import tomatorivera.syt.launcher.data.storedName
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.rules.AddReasonPrompt
+import tomatorivera.syt.launcher.rules.Applied
 import tomatorivera.syt.launcher.rules.ChangeDecision
 import tomatorivera.syt.launcher.rules.ChangeKind
 import tomatorivera.syt.launcher.rules.ChangeRequest
@@ -50,7 +51,9 @@ import tomatorivera.syt.launcher.rules.UndoWindow
 import tomatorivera.syt.launcher.rules.after
 import tomatorivera.syt.launcher.rules.decide
 import tomatorivera.syt.launcher.rules.decideUndo
+import tomatorivera.syt.launcher.rules.pendingReplacedBy
 import tomatorivera.syt.launcher.rules.revertOf
+import tomatorivera.syt.launcher.rules.undoOperation
 import tomatorivera.syt.launcher.rules.windowsClosedBy
 
 /** What happened to a request. */
@@ -63,10 +66,13 @@ sealed interface ChangeResult {
     /** It loosens, so it applies at [dueAt]. */
     data class Delayed(val dueAt: Instant) : ChangeResult
 
+    /** It asked for what is in force, so the change that was waiting is no more. */
+    data object Cancelled : ChangeResult
+
     /** The window to undo it has passed. */
     data object Expired : ChangeResult
 
-    /** What it changes has a pending change. */
+    /** What it would undo has a pending change. */
     data object Locked : ChangeResult
 
     /** What it changes no longer exists. */
@@ -78,7 +84,8 @@ private val CHANGE_CONTEXT = Dispatchers.Default + NonCancellable
 
 /**
  * The single point through which the user's changes to the configuration go: the screens never write it themselves.
- * The domain [decide]s; a change that loosens is stored as pending for [delay] and the others are written at once.
+ * The domain [decide]s; a change that loosens is stored as pending for [delay], in the place of any other of the same
+ * thing, and the others are written at once.
  * Each step happens in one transaction, so a process that dies leaves either all of it or none. After a change,
  * [onChanged] sets the alarm again, even if the screen that asked is closed meanwhile.
  */
@@ -120,7 +127,7 @@ class ConfigChanges(
         val result = lock.withLock { tell(database.withTransaction { decideAndWrite(request) }) }
         when (result) {
             ChangeResult.Applied, is ChangeResult.Undoable -> onChanged(appliedReason(request))
-            is ChangeResult.Delayed -> onChanged(RescheduleReason.PendingChangesUpdated)
+            is ChangeResult.Delayed, ChangeResult.Cancelled -> onChanged(RescheduleReason.PendingChangesUpdated)
             ChangeResult.Locked, ChangeResult.Missing, ChangeResult.Expired -> Unit
         }
         result
@@ -157,7 +164,9 @@ class ConfigChanges(
                 val window = storedUndoWindows().firstOrNull { it.id == id }
                     ?: return@withTransaction Outcome(ChangeResult.Expired, "There is nothing left to undo", isRejection = true)
                 val what = describe(window.request)
-                val refused = when (decideUndo(current(), window, storedPending(), clock.instant())) {
+                val open = openUndoWindows()
+                val current = current()
+                val refused = when (decideUndo(current, window, storedPending(), clock.instant(), open)) {
                     UndoDecision.Apply -> null
                     UndoDecision.Expired -> ChangeResult.Expired
                     UndoDecision.Locked -> ChangeResult.Locked
@@ -166,9 +175,11 @@ class ConfigChanges(
                 if (refused != null) {
                     Outcome(refused, "Could not undo $what: $refused", isRejection = true)
                 } else {
-                    write(window.revert)
+                    val operation = undoOperation(current, window, open)
+                    write(operation)
                     changeDao.deleteUndoWindow(id)
-                    reverted = window.revert
+                    closeUndoWindows(operation, Applied.TakingBack)
+                    reverted = operation
                     Outcome(ChangeResult.Applied, "Undone: $what")
                 }
             }
@@ -187,32 +198,56 @@ class ConfigChanges(
             is SetNotificationLevel, is ClearNotificationLevel -> RescheduleReason.NotificationLevelsChanged
         }
 
-    private suspend fun decideAndWrite(request: ChangeRequest): Outcome =
-        when (val decision = decide(current(), request, storedPending(), openUndoWindows())) {
-            ChangeDecision.Locked ->
-                Outcome(ChangeResult.Locked, "Rejected ${describe(request)}: it has a pending change", isRejection = true)
+    private suspend fun decideAndWrite(request: ChangeRequest): Outcome {
+        val pending = storedPending()
+        val replaced = pendingReplacedBy(request, pending)
+        return when (val decision = decide(current(), request, pending, openUndoWindows())) {
             ChangeDecision.Missing ->
                 Outcome(ChangeResult.Missing, "Rejected ${describe(request)}: it no longer exists", isRejection = true)
+            is ChangeDecision.Keep -> Outcome(
+                ChangeResult.Delayed(decision.waiting.dueAt),
+                "Requested ${describe(request)}: it already waits as pending change ${decision.waiting.id}",
+            )
+            ChangeDecision.CancelPending -> {
+                drop(replaced)
+                Outcome(ChangeResult.Cancelled, "Requested ${describe(request)}: in force, pending change cancelled")
+            }
             ChangeDecision.Delay -> {
+                drop(replaced)
                 val now = clock.instant()
                 val dueAt = now + delay
                 changeDao.insertPending(
                     PendingChangeEntity(0, OperationCodec.encode(request), now.toEpochMilli(), dueAt.toEpochMilli()),
                 )
-                Outcome(ChangeResult.Delayed(dueAt), "Requested ${describe(request)}: loosening, applies at ${local(dueAt)}")
+                val instead = replaced.joinToString("") { ", in the place of pending change ${it.id}" }
+                Outcome(
+                    ChangeResult.Delayed(dueAt),
+                    "Requested ${describe(request)}: loosening, applies at ${local(dueAt)}$instead",
+                )
             }
-            is ChangeDecision.Apply -> apply(request, decision.kind)
+            is ChangeDecision.Apply -> {
+                drop(replaced)
+                val tightens = decision.kind == ChangeKind.Tightening
+                apply(request, if (tightens) Applied.Tightening else Applied.Neutral, kindText(decision.kind))
+            }
+            ChangeDecision.TakeBack -> {
+                drop(replaced)
+                apply(request, Applied.TakingBack, "taking a change back")
+            }
         }
+    }
+
+    private suspend fun drop(pending: List<PendingChange>) = pending.forEach { changeDao.deletePending(it.id) }
 
     /** Writes a change that doesn't wait and, when it tightens, keeps how to undo it. */
-    private suspend fun apply(request: ChangeRequest, kind: ChangeKind): Outcome {
+    private suspend fun apply(request: ChangeRequest, how: Applied, what: String): Outcome {
         val before = current()
         val createdId = write(request)
         // The id of what was just created isn't part of the request.
         val created = createdId?.let { " as $it" }.orEmpty()
-        val message = "Requested ${describe(request)}: ${kindText(kind)}, applied$created"
-        closeUndoWindows(request, kind)
-        if (kind != ChangeKind.Tightening) return Outcome(ChangeResult.Applied, message)
+        val message = "Requested ${describe(request)}: $what, applied$created"
+        closeUndoWindows(request, how)
+        if (how != Applied.Tightening) return Outcome(ChangeResult.Applied, message)
         val revert = revertOf(request, before, createdId)
         val expiresAt = clock.instant() + UNDO_WINDOW
         changeDao.insertUndoWindow(
@@ -221,8 +256,9 @@ class ConfigChanges(
         return Outcome(ChangeResult.Undoable(expiresAt), message)
     }
 
-    private suspend fun closeUndoWindows(request: ChangeRequest, kind: ChangeKind) {
-        windowsClosedBy(request, kind, storedUndoWindows()).forEach { changeDao.deleteUndoWindow(it.id) }
+    private suspend fun closeUndoWindows(operation: Operation, how: Applied) {
+        windowsClosedBy(operation, current(), how, openUndoWindows(), storedPending())
+            .forEach { changeDao.deleteUndoWindow(it.id) }
     }
 
     /** Drops a pending change: what it would have changed stays as it is. */
@@ -262,8 +298,7 @@ class ConfigChanges(
             Outcome(ChangeResult.Missing, "Discarded $what: it no longer exists", isRejection = true)
         } else {
             write(change.request)
-            // It waited because it loosens.
-            closeUndoWindows(change.request, ChangeKind.Loosening)
+            closeUndoWindows(change.request, Applied.AfterWaiting)
             Outcome(ChangeResult.Applied, "Applied $what")
         }
         changeDao.deletePending(change.id)

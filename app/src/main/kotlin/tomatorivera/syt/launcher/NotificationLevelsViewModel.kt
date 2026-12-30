@@ -23,8 +23,8 @@ import tomatorivera.syt.launcher.rules.SetNotificationLevel
 import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.lockedEntities
 
-/** An app with where its notifications go; [isLocked] while a change of it is waiting. */
-data class AppNotificationLevel(val app: Target.App, val label: String, val level: NotificationLevel, val isLocked: Boolean)
+/** An app with where its notifications go; [isWaiting] while a change of it is waiting. */
+data class AppNotificationLevel(val app: Target.App, val label: String, val level: NotificationLevel, val isWaiting: Boolean)
 
 /**
  * What both screens show about the levels. [apps] are all of them; [changed], those whose level isn't the default one
@@ -74,14 +74,14 @@ class NotificationLevelsViewModel(
                         app = it,
                         label = labels[it] ?: it.packageName,
                         level = levels.of(it),
-                        isLocked = ChangedEntity.OfNotificationLevel(it) in locked,
+                        isWaiting = ChangedEntity.OfNotificationLevel(it) in locked,
                     )
                 }
                 .sortedWith(compareBy<AppNotificationLevel> { it.level }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.label })
             NotificationLevelsState(
                 isInitialChoiceMade = levels.isInitialChoiceMade,
                 apps = all,
-                changed = all.filter { it.level != levels.default || it.isLocked },
+                changed = all.filter { it.level != levels.default || it.isWaiting },
             )
         }
             .flowOn(Dispatchers.Default)

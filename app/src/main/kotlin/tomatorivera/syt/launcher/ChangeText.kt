@@ -74,6 +74,7 @@ fun Context.announceChanges(results: List<ChangeResult>, zone: ZoneId) {
         ChangeResult.Locked in results -> getString(R.string.change_locked)
         ChangeResult.Missing in results -> getString(R.string.change_missing)
         ChangeResult.Expired in results -> getString(R.string.change_expired)
+        ChangeResult.Cancelled in results -> getString(R.string.change_cancelled)
         delayed != null -> {
             val due = LocalDateTime.ofInstant(delayed.dueAt, zone)
             getString(R.string.change_delayed, due.format(DATE_FORMAT), due.format(timeFormatter()))

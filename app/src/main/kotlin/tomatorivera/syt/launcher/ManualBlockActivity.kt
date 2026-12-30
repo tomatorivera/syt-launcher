@@ -146,6 +146,7 @@ private fun ManualBlockScreen(
         BackBar(onBack)
         val title = if (viewModel.isExtension) R.string.manual_block_extend_title else R.string.manual_block_title
         ScreenTitle(stringResource(title), Modifier.padding(top = 12.dp))
+        TopicChanges(changesViewModel, ChangeTopic.ManualBlock)
         if (!viewModel.isExtension) BlocksInProgress(blocksViewModel, changesViewModel, onExtend)
 
         // The apps of a block in progress can't change, only how long it lasts.

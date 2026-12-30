@@ -73,6 +73,7 @@ import tomatorivera.syt.launcher.rules.RuleType
 import tomatorivera.syt.launcher.rules.ScheduledSlot
 import tomatorivera.syt.launcher.rules.TimeSlot
 import tomatorivera.syt.launcher.ui.BackBar
+import tomatorivera.syt.launcher.ui.PendingNote
 import tomatorivera.syt.launcher.ui.Hint
 import tomatorivera.syt.launcher.ui.SectionLabel
 import tomatorivera.syt.launcher.ui.SytButton
@@ -138,19 +139,14 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
             viewModel.errors.forEach { error ->
                 Text(errorText(error), Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.error)
             }
-            if (viewModel.locked) {
-                Text(
-                    stringResource(R.string.editor_pending_change),
-                    Modifier.padding(bottom = 8.dp),
-                    color = MaterialTheme.colorScheme.error,
-                )
+            if (viewModel.hasPendingChange) {
+                PendingNote(stringResource(R.string.editor_pending_change), Modifier.padding(bottom = 8.dp))
             }
             SytButton(
                 stringResource(R.string.editor_save),
                 viewModel::save,
                 icon = R.drawable.ic_check,
                 kind = SytButtonKind.Accent,
-                enabled = !viewModel.locked,
             )
         },
     ) {
@@ -161,7 +157,6 @@ private fun RuleEditorScreen(viewModel: RuleEditorViewModel, onPickApps: () -> U
                     stringResource(R.string.settings_delete_rule),
                     { deleting = true },
                     iconSize = 22.dp,
-                    enabled = !viewModel.locked,
                 )
             }
         }

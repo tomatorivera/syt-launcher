@@ -1,9 +1,9 @@
 package tomatorivera.syt.launcher
 
-import androidx.compose.ui.test.assertIsEnabled
 import android.app.Activity
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -26,6 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import tomatorivera.syt.launcher.rules.Target
+import tomatorivera.syt.launcher.rules.UNDO_WINDOW
 
 private const val WAIT_MS = 10_000L
 
@@ -67,12 +68,19 @@ class ReasonPromptSettingsTest {
 
         runBlocking { app.reasonRepository.unmark(Target.Domain("youtube.com")) }
         compose.waitUntil(WAIT_MS) { nodes("Sitio: youtube.com").isEmpty() }
+        // Past the margin of having marked it, or it would go at once.
+        val app = ApplicationProvider.getApplicationContext<TestSytApplication>()
+        app.clock.set(app.clock.instant() + UNDO_WINDOW)
         compose.onNodeWithContentDescription("Quitar Instagram").performScrollTo().performClick()
 
         // Removing it waits: it keeps asking until then.
         compose.waitUntil(WAIT_MS) { nodes("Tiene un cambio pendiente").isNotEmpty() }
-        compose.onNodeWithContentDescription("Quitar Instagram").performScrollTo().assertIsNotEnabled()
         assertEquals(listOf<Target>(Target.App("com.instagram.android")), markedTargets())
+        // The row goes back to what is in force, which cancels the wait; asking again waits again.
+        compose.onNodeWithContentDescription("Mantener el pedido de razón de Instagram").performScrollTo().performClick()
+        compose.waitUntil(WAIT_MS) { nodes("Tiene un cambio pendiente").isEmpty() }
+        compose.onNodeWithContentDescription("Quitar Instagram").performScrollTo().performClick()
+        compose.waitUntil(WAIT_MS) { nodes("Tiene un cambio pendiente").isNotEmpty() }
 
         applyAfterTheWait()
 
@@ -114,9 +122,15 @@ class ReasonPromptSettingsTest {
 
         // Lowering it waits.
         compose.waitUntil(WAIT_MS) { nodes("Tiene un cambio pendiente").isNotEmpty() }
-        compose.onNodeWithText("Guardar mínimo").performScrollTo().assertIsNotEnabled()
         assertEquals(50, minLength())
+        // Saving the value in force cancels it.
+        compose.onNodeWithText("Guardar mínimo").performScrollTo().assertIsEnabled().performClick()
+        compose.waitUntil(WAIT_MS) { nodes("Tiene un cambio pendiente").isEmpty() }
 
+        compose.onNodeWithText("50").performScrollTo().performTextClearance()
+        compose.onNodeWithText("Mínimo de caracteres").performTextInput("20")
+        compose.onNodeWithText("Guardar mínimo").performScrollTo().performClick()
+        compose.waitUntil(WAIT_MS) { nodes("Tiene un cambio pendiente").isNotEmpty() }
         applyAfterTheWait()
         compose.waitUntil(WAIT_MS) { minLength() == 20 }
     }

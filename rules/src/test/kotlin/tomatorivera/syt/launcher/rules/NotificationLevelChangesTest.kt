@@ -64,10 +64,11 @@ class NotificationLevelChangesTest {
     }
 
     @Test
-    fun anAppWithAPendingLevelIsLockedButNotTheOthers() {
+    fun aPendingLevelIsCancelledByTheLevelInForceAndOnlyForItsApp() {
         val pending = listOf(PendingChange(1, SetNotificationLevel(instagram, Normal), now, now.plusSeconds(86_400)))
 
-        assertEquals(ChangeDecision.Locked, decide(at(Ignored), SetNotificationLevel(instagram, Filtered), pending))
+        assertEquals(ChangeDecision.CancelPending, decide(at(Ignored), SetNotificationLevel(instagram, Ignored), pending))
+        assertEquals(ChangeDecision.Delay, decide(at(Ignored), SetNotificationLevel(instagram, Filtered), pending))
         assertEquals(
             ChangeDecision.Apply(ChangeKind.Tightening),
             decide(at(Ignored), SetNotificationLevel(twitter, Ignored), pending),

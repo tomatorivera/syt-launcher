@@ -132,30 +132,88 @@ private fun Rule.withActive(active: Boolean): Rule =
 /** A change that loosens and waits until [dueAt] to be applied. */
 data class PendingChange(val id: Long, val request: ChangeRequest, val requestedAt: Instant, val dueAt: Instant)
 
-/** What has a change waiting: nothing else can be done to it until that is applied or cancelled. */
+/** What has a change waiting: its undos wait until that is applied or cancelled. */
 fun lockedEntities(pending: List<PendingChange>): Set<ChangedEntity> = pending.mapNotNullTo(mutableSetOf()) { it.request.entity }
 
 /** Whether [entity] is one of the [lockedEntities]. What doesn't exist yet (null) never is. */
 fun isLocked(entity: ChangedEntity?, pending: List<PendingChange>): Boolean = entity != null && entity in lockedEntities(pending)
 
-/**
- * The [windows] that stop making sense once [request] is applied, [kind] being what it did to the restrictions (a change
- * that had to wait loosens). They are those of what it changes, unless it changed no restriction: a tightening change
- * gets its own window in their place, undoing past a change that waited would take that one back too, and a removal
- * leaves nothing to take an older change back from.
- */
-fun windowsClosedBy(request: ChangeRequest, kind: ChangeKind, windows: List<UndoWindow>): List<UndoWindow> {
-    val removes = request is DeleteRule || request is RemoveReasonPrompt
-    if (kind == ChangeKind.Neutral && !removes) return emptyList()
-    return windows.filter { it.revert.entity == request.entity }
+/** The changes waiting that [request] takes the place of: those of what it changes. */
+fun pendingReplacedBy(request: ChangeRequest, pending: List<PendingChange>): List<PendingChange> =
+    request.entity?.let { entity -> pending.filter { it.request.entity == entity } }.orEmpty()
+
+/** How an operation came to be applied, which says what it does to the windows of what it changes. */
+enum class Applied {
+    /** A pending change, after its wait: it loosened. */
+    AfterWaiting,
+
+    /** A request that tightened; it gets a window of its own. */
+    Tightening,
+
+    /** A request that restricts the same. */
+    Neutral,
+
+    /** An undo, or a request that an open window allowed. */
+    TakingBack,
 }
+
+/**
+ * The [windows] that stop making sense once [operation] is applied, leaving the restrictions as [after]. Every window that
+ * is kept brings back a state that is no looser than the one in force, so that it never reaches further than it did.
+ *
+ * - What waited and loosens ends the windows of what it changes.
+ * - Another tightening or an edit that restricts the same keeps them: each one runs until its own time.
+ * - A removal that restricts the same leaves nothing to take a change back from. One that tightens keeps the windows that
+ *   can still bring something back.
+ * - Taking something back ends the windows that it used up, and those of states that are not below the new one.
+ */
+fun windowsClosedBy(
+    operation: Operation,
+    after: Restrictions,
+    applied: Applied,
+    windows: List<UndoWindow>,
+    pending: List<PendingChange> = emptyList(),
+): List<UndoWindow> {
+    // Creating something closes nothing: there was nothing to take back.
+    val entity = operation.entity ?: return emptyList()
+    val own = windows.filter { it.revert.entity == entity }
+    val removes = operation is DeleteRule || operation is RemoveReasonPrompt
+    return when {
+        applied == Applied.AfterWaiting || removes && applied == Applied.Neutral -> own
+        applied == Applied.TakingBack || removes -> {
+            val alternatives = alternativesFor(entity, pending, windows)
+            own.filterNot { window ->
+                val before = after.reverted(window.revert)
+                !loosens(entity, from = before, to = after, alternatives) &&
+                    loosens(entity, from = after, to = before, alternatives)
+            }
+        }
+        else -> emptyList()
+    }
+}
+
+/**
+ * One window for each thing that can be undone: of those open at once, the one that goes furthest back, which is the
+ * first that was opened.
+ */
+fun undoableEntries(open: List<UndoWindow>): List<UndoWindow> =
+    open.groupBy { it.revert.entity }.values.map { same -> same.minBy { it.id } }
+
+/** The restrictions as they were for what [revert] brings back, also when that was deleted since. */
+private fun Restrictions.reverted(revert: Operation): Restrictions =
+    after(if (revert is SaveRule && rule(revert.rule.id) == null) RestoreRule(revert.rule) else revert) ?: this
+
+/** What can happen to anything but [entity] without waiting for a request. */
+private fun alternativesFor(entity: ChangedEntity?, pending: List<PendingChange>, windows: List<UndoWindow>): List<Operation> =
+    (pending.map { it.request } + windows.map { it.revert }).filter { entity == null || it.entity != entity }
 
 /** How long after a tightening change it can be undone without waiting. */
 val UNDO_WINDOW: Duration = Duration.ofMinutes(10)
 
 /**
  * A tightening change that can still be undone: [revert] brings what [request] changed back to how it was right before
- * it. Another tightening change of the same entity replaces it, so only the last one can be undone.
+ * it. Further changes of the same thing don't replace it or lengthen it, so several can be open at once; its id grows with
+ * each one.
  */
 data class UndoWindow(val id: Long, val request: ChangeRequest, val revert: Operation, val expiresAt: Instant) {
     fun isOpenAt(now: Instant): Boolean = now < expiresAt
@@ -209,32 +267,59 @@ enum class UndoDecision {
     Missing,
 }
 
-fun decideUndo(current: Restrictions, window: UndoWindow, pending: List<PendingChange>, now: Instant): UndoDecision =
+/**
+ * The operation that undoing [window] applies. It is its revert, except for a rule that was edited and then deleted by a
+ * change that can still be undone too ([open]): going back to before the edit brings the rule back.
+ */
+fun undoOperation(current: Restrictions, window: UndoWindow, open: List<UndoWindow>): Operation {
+    val revert = window.revert
+    val wasDeleted = revert is SaveRule && current.rule(revert.rule.id) == null &&
+        open.any { it.revert is RestoreRule && it.revert.entity == revert.entity }
+    return if (wasDeleted) RestoreRule((revert as SaveRule).rule) else revert
+}
+
+fun decideUndo(
+    current: Restrictions,
+    window: UndoWindow,
+    pending: List<PendingChange>,
+    now: Instant,
+    open: List<UndoWindow> = emptyList(),
+): UndoDecision =
     when {
         !window.isOpenAt(now) -> UndoDecision.Expired
         isLocked(window.revert.entity, pending) -> UndoDecision.Locked
-        current.after(window.revert) == null -> UndoDecision.Missing
+        current.after(undoOperation(current, window, open)) == null -> UndoDecision.Missing
         else -> UndoDecision.Apply
     }
 
 /** What to do with a request. */
 sealed interface ChangeDecision {
-    /** What it changes already has a change waiting; nothing can be done until it is applied or cancelled. */
-    data object Locked : ChangeDecision
-
     /** What it changes no longer exists. */
     data object Missing : ChangeDecision
 
-    /** It loosens: it waits. */
+    /** It asks for what is in force while a change of it waits: that change is cancelled. */
+    data object CancelPending : ChangeDecision
+
+    /** It is what already waits, which keeps its time. */
+    data class Keep(val waiting: PendingChange) : ChangeDecision
+
+    /** It loosens: it waits, in the place of any other change of the same thing. */
     data object Delay : ChangeDecision
 
     /** It applies at once; [kind] is never [ChangeKind.Loosening]. */
     data class Apply(val kind: ChangeKind) : ChangeDecision
+
+    /** It loosens what is in force, but an open window allows it: it applies at once and gets no window of its own. */
+    data object TakeBack : ChangeDecision
 }
 
 /**
  * Decides what to do with [request] on [current], knowing what is still [pending] and what can still be undone
- * ([undoable], only open windows). Creating or extending a manual block always tightens.
+ * ([undoable], only open windows). Creating or extending a manual block always tightens. A change waiting for the same
+ * thing doesn't stand in the way: the request takes its place ([pendingReplacedBy]).
+ *
+ * What would loosen still applies at once if it leaves that thing no looser than it was right before a change whose window
+ * is open.
  */
 fun decide(
     current: Restrictions,
@@ -244,17 +329,30 @@ fun decide(
 ): ChangeDecision {
     val after = current.after(request) ?: return ChangeDecision.Missing
     val entity = request.entity
-    if (isLocked(entity, pending)) return ChangeDecision.Locked
+    val replaced = pendingReplacedBy(request, pending)
+    if (replaced.isNotEmpty()) {
+        replaced.firstOrNull { it.request == request }?.let { return ChangeDecision.Keep(it) }
+        if (isSame(entity, current, after)) return ChangeDecision.CancelPending
+    }
     if (request is CreateManualBlock || request is ExtendManualBlock) return ChangeDecision.Apply(ChangeKind.Tightening)
     // The undo of the same entity goes away or stays as it is with this request, so it is not a way around it.
-    val alternatives = pending.map { it.request } +
-        undoable.map { it.revert }.filter { entity == null || it.entity != entity }
-    if (loosensSomeReachable(current, request, alternatives)) return ChangeDecision.Delay
-    return when (val kind = classify(current, after)) {
-        ChangeKind.Loosening -> ChangeDecision.Delay
-        else -> ChangeDecision.Apply(kind)
+    val alternatives = alternativesFor(entity, pending, undoable)
+    if (!loosensSomeReachable(current, request, alternatives)) {
+        val kind = classify(current, after)
+        if (kind != ChangeKind.Loosening) return ChangeDecision.Apply(kind)
     }
+    val allowed = entity != null && undoable.filter { it.revert.entity == entity }
+        .any { !loosens(entity, from = current.reverted(it.revert), to = after, alternatives) }
+    return if (allowed) ChangeDecision.TakeBack else ChangeDecision.Delay
 }
+
+/** Whether [entity] is in [after] as it is in [current]. */
+private fun isSame(entity: ChangedEntity?, current: Restrictions, after: Restrictions): Boolean =
+    if (entity is ChangedEntity.OfNotificationLevel) {
+        current.notificationLevelOf(entity.app) == after.notificationLevelOf(entity.app)
+    } else {
+        current == after
+    }
 
 /**
  * The first instant after [now] at which the control service has something to do: a slot or a manual block starts or

@@ -5,11 +5,12 @@ import android.content.Intent
 import android.database.sqlite.SQLiteException
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -26,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,12 +40,13 @@ import tomatorivera.syt.launcher.data.SytDatabase
 import tomatorivera.syt.launcher.data.UndoWindowEntity
 import tomatorivera.syt.launcher.diagnostics.DiagnosticLog
 import tomatorivera.syt.launcher.rules.Access
-import tomatorivera.syt.launcher.rules.BlockDuringRule
-import tomatorivera.syt.launcher.rules.ManualBlock
-import tomatorivera.syt.launcher.rules.ExtendManualBlock
-import tomatorivera.syt.launcher.rules.CreateManualBlock
 import tomatorivera.syt.launcher.rules.AllowOnlyRule
+import tomatorivera.syt.launcher.rules.BlockDuringRule
+import tomatorivera.syt.launcher.rules.ChangeRequest
+import tomatorivera.syt.launcher.rules.CreateManualBlock
 import tomatorivera.syt.launcher.rules.DeleteRule
+import tomatorivera.syt.launcher.rules.ExtendManualBlock
+import tomatorivera.syt.launcher.rules.ManualBlock
 import tomatorivera.syt.launcher.rules.PendingChange
 import tomatorivera.syt.launcher.rules.Restrictions
 import tomatorivera.syt.launcher.rules.Rule as DomainRule
@@ -54,6 +57,7 @@ import tomatorivera.syt.launcher.rules.Target
 import tomatorivera.syt.launcher.rules.TimeSlot
 import tomatorivera.syt.launcher.rules.UndoWindow
 import tomatorivera.syt.launcher.rules.evaluate
+import tomatorivera.syt.launcher.rules.undoableEntries
 
 private const val WAIT_MS = 10_000L
 private val INSTAGRAM = Target.App("com.instagram.android")
@@ -162,12 +166,44 @@ class ConfigChangesTest {
     }
 
     @Test
-    fun aRuleWithAPendingChangeRejectsAnotherOne() {
+    fun aChangeOfARuleWithAPendingOneTakesItsPlaceAndTheValueInForceCancelsIt() {
         val id = storeRule()
         submit(DeleteRule(id))
+        val rule = rules().single() as BlockDuringRule
 
-        assertEquals(ChangeResult.Locked, submit(SaveRule(rules().single().let { it as BlockDuringRule }.copy(name = "Other"))))
-        assertEquals("Day", rules().single().name)
+        app.clock.set(app.clock.instant() + Duration.ofHours(1))
+        val dueAt = app.clock.instant() + app.changeDelay
+        assertEquals(ChangeResult.Delayed(dueAt), submit(SetRuleActive(id, false)))
+        assertEquals(listOf<ChangeRequest>(SetRuleActive(id, false)), pending().map { it.request })
+
+        assertEquals(ChangeResult.Cancelled, submit(SaveRule(rule)))
+        assertEquals(emptyList<PendingChange>(), pending())
+        assertEquals(listOf<DomainRule>(rule), rules())
+    }
+
+    @Test
+    fun aTighteningChangeTakesThePlaceOfThePendingOneAtOnce() {
+        val id = storeRule()
+        val rule = rules().single() as BlockDuringRule
+        submit(DeleteRule(id))
+        val wider = rule.copy(targets = rule.targets + Target.Domain("youtube.com"))
+
+        assertTrue(submit(SaveRule(wider)) is ChangeResult.Undoable)
+
+        assertEquals(emptyList<PendingChange>(), pending())
+        assertEquals(listOf<DomainRule>(wider), rules())
+    }
+
+    @Test
+    fun aPendingChangeIsNotReplacedWhenTheNewOneCannotBeWritten() {
+        val id = storeRule()
+        submit(DeleteRule(id))
+        val before = pending()
+        failOn("INSERT ON pending_changes")
+
+        assertThrows(SQLiteException::class.java) { submit(SetRuleActive(id, false)) }
+
+        assertEquals(before, pending())
     }
 
     @Test
@@ -345,7 +381,8 @@ class ConfigChangesTest {
 class UndoWindowTest {
     private fun windows() = runBlocking { app.configChanges.undoWindows.first() }
 
-    private fun undo() = runBlocking { app.configChanges.undo(windows().single().id) }
+    // The one offered: of several open for one thing, the oldest.
+    private fun undo() = runBlocking { app.configChanges.undo(undoableEntries(windows()).single().id) }
 
     private fun blocks() = runBlocking { app.manualBlockRepository.manualBlocks.first() }
 
@@ -377,22 +414,26 @@ class UndoWindowTest {
     }
 
     @Test
-    fun onlyTheLastTighteningOfARuleIsUndone() {
-        createRule()
-        val wider = (rules().single() as BlockDuringRule).copy(targets = setOf(INSTAGRAM, Target.App("com.twitter.android")))
+    fun severalTighteningChangesOfARuleAreUndoneAtOnceBackToTheOldestOneOpen() {
+        val id = storeRule()
+        val rule = rules().single() as BlockDuringRule
+        val wider = rule.copy(targets = rule.targets + Target.App("com.twitter.android"))
         submit(SaveRule(wider))
-        val widest = wider.copy(targets = wider.targets + Target.Domain("youtube.com"))
-        submit(SaveRule(widest))
+        submit(SaveRule(wider.copy(targets = wider.targets + Target.Domain("youtube.com"))))
+        assertEquals(2, windows().size)
 
         undo()
 
-        assertEquals(wider, rules().single())
+        assertEquals(listOf<DomainRule>(rule), rules())
+        assertEquals(listOf(id), rules().map { it.id })
         assertEquals(0, windows().size)
     }
 
     @Test
     fun aRuleWithAPendingChangeCannotBeUndoneUntilItIsCancelled() {
-        val id = createRule()
+        val id = storeRule()
+        val rule = rules().single() as BlockDuringRule
+        submit(SaveRule(rule.copy(targets = rule.targets + Target.Domain("youtube.com"))))
         submit(DeleteRule(id))
 
         assertEquals(ChangeResult.Locked, undo())
@@ -445,12 +486,13 @@ class UndoWindowTest {
         submit(CreateManualBlock(setOf(INSTAGRAM), start, start.plusHours(1)))
         val second = blocks().single().id
         assertEquals(false, id == second)
-        submit(ExtendManualBlock(second, start.plusHours(3)))
+        app.clock.set(expiry)
+        submit(ExtendManualBlock(second, start.plusHours(2)))
         undo()
         assertEquals(start.plusHours(1), blocks().single().end)
 
         submit(ExtendManualBlock(second, start.plusHours(3)))
-        app.clock.set(expiry)
+        app.clock.set(expiry + Duration.ofMinutes(10))
         assertEquals(ChangeResult.Expired, undo())
         assertEquals(start.plusHours(3), blocks().single().end)
     }
@@ -642,15 +684,20 @@ class PendingChangesScreenTest {
     }
 
     @Test
-    fun aRuleWithAPendingChangeCannotBeEdited() {
+    fun theEditorOfARuleWithAPendingChangeWorksAndSavingItAsItIsCancelsTheWait() {
         val id = storeRule()
         submit(DeleteRule(id))
         val editor = Intent(app, RuleEditorActivity::class.java).putExtra(RuleEditorActivity.EXTRA_RULE_ID, id)
 
         ActivityScenario.launch<RuleEditorActivity>(editor).use {
-            waitFor("Esta regla tiene un cambio pendiente. Cancelalo en Configuración o esperá a que se aplique para editarla.")
-            compose.onNodeWithText("Guardar").performScrollTo().assertIsNotEnabled()
+            waitFor("Esta regla tiene un cambio en espera. Guardarla como está lo cancela; otro cambio lo reemplaza.")
+            compose.onNodeWithText("Guardar").performScrollTo().assertIsEnabled().performClick()
+            awaitUntil("the pending change to be cancelled") {
+                shadowOf(Looper.getMainLooper()).idle()
+                pending().isEmpty()
+            }
         }
+        assertEquals(listOf(id), rules().map { it.id })
     }
 
     @Test
