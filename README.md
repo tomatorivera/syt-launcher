@@ -1,8 +1,8 @@
 # SaveYourTime L
 
-Un launcher para Android que ayuda a usar menos el celular por impulso, sobre todo el scroll al despertar y antes de dormir. Bloquea apps y sitios en los horarios que elijas, o te pregunta para qué querés entrar.
+Un launcher para Android que ayuda a usar menos el celular por impulso, sobre todo el scroll al despertar y antes de dormir. Bloquea apps y sitios en los horarios que elijas, o te pregunta para qué querés entrar. Visibiliza aquellos malos hábitos que llevamos a cabo de manera automática y agrega fricción a los mismos, en fin, conceptos que leí en libros.
 
-*An Android 13+ launcher that helps you cut down on impulsive scrolling: it blocks apps and sites on a schedule, or asks why you want to open them. No Internet permission. The app and its docs are in Spanish.*
+*An Android 13+ launcher that helps you cut down on impulsive scrolling: it blocks apps and sites on a schedule, or asks why you want to open them. No Internet permission. The app and its docs are in Spanish. Make the bad habits you do on autopilot visible and add friction to them—basically, concepts I've read in books.*
 
 ## Qué hace
 
@@ -38,7 +38,7 @@ La app no se actualiza sola: para pasar a una versión nueva, se instala el APK 
 
 ## Antes de usarla
 
-- Se probó en un solo celular, un moto g52 con Android 13. En otros puede fallar.
+- Al ser un launcher desarrollado para uso personal, se probó en un solo celular, un moto g52 con Android 13. En otros puede fallar.
 - Un bloqueo no se puede saltear desde la app: es a propósito. Teléfono, Mensajes y Ajustes nunca se bloquean.
 - Siempre se puede desactivar el servicio desde los Ajustes de Android o desinstalar la app.
 - Los sitios se controlan solo en Chrome. Los otros navegadores se pueden bloquear como apps.
