@@ -7,6 +7,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -34,7 +36,7 @@ import tomatorivera.syt.launcher.rules.Target
 /** The test clock is at Tuesday 2026-12-15, so the current week is 14/12 to 20/12. */
 @RunWith(RobolectricTestRunner::class)
 // Tall enough for the whole list: a lazy list only composes what fits on the screen.
-@Config(application = TestSytApplication::class, qualifiers = "w400dp-h1600dp")
+@Config(application = TestSytApplication::class, qualifiers = "es-rAR-w400dp-h1600dp")
 class HistoryTest {
     @get:Rule
     val compose = createEmptyComposeRule()
@@ -61,7 +63,7 @@ class HistoryTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty() }
 
     private fun waitForNextWeek() =
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Siguiente") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription("Siguiente") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
 
     private fun click(text: String) {
         compose.onNodeWithText(text).performClick()
@@ -96,9 +98,9 @@ class HistoryTest {
 
         history {
             waitFor("answer a friend")
-            compose.onNodeWithText("14/12/2026 – 20/12/2026").assertIsDisplayed()
-            compose.onNodeWithText("lun 14/12 00:00 · Instagram").assertIsDisplayed()
-            compose.onNodeWithText("dom 20/12 23:59 · Sitio: youtube.com").assertIsDisplayed()
+            compose.onNodeWithText("14 dic a 20 dic").assertIsDisplayed()
+            compose.onNodeWithText("Instagram, ayer 00:00").assertIsDisplayed()
+            compose.onNodeWithText("Sitio: youtube.com, 20 dic, 23:59").assertIsDisplayed()
             compose.onNodeWithText("look up a recipe").assertIsDisplayed()
             compose.onNodeWithText("from the week before").assertDoesNotExist()
             compose.onNodeWithText("from the week after").assertDoesNotExist()
@@ -137,18 +139,18 @@ class HistoryTest {
 
         history {
             waitFor("answer a friend")
-            compose.onNodeWithText("Siguiente").assertIsNotEnabled()
+            compose.onNodeWithContentDescription("Siguiente").assertIsNotEnabled()
 
-            click("Anterior")
+            compose.onNodeWithContentDescription("Anterior").performClick()
             waitFor("from the week before")
-            compose.onNodeWithText("7/12/2026 – 13/12/2026").assertIsDisplayed()
+            compose.onNodeWithText("7 dic a 13 dic").assertIsDisplayed()
             compose.onNodeWithText("answer a friend").assertDoesNotExist()
             compose.onNodeWithText("Instagram").assertDoesNotExist()
             assertCounts(0, 0, 1, 0, 0, 0, 0)
 
-            click("Siguiente")
+            compose.onNodeWithContentDescription("Siguiente").performClick()
             waitFor("answer a friend")
-            compose.onNodeWithText("Siguiente").assertIsNotEnabled()
+            compose.onNodeWithContentDescription("Siguiente").assertIsNotEnabled()
         }
     }
 
@@ -162,8 +164,8 @@ class HistoryTest {
             waitFor("answer a friend")
             click("Instagram")
 
-            click("Anterior")
-            waitFor("7/12/2026 – 13/12/2026")
+            compose.onNodeWithContentDescription("Anterior").performClick()
+            waitFor("7 dic a 13 dic")
             compose.onNodeWithText("Instagram").assertIsSelected()
             compose.onNodeWithText("from the week before").assertDoesNotExist()
             compose.onNodeWithText("No hay razones en esta semana.").assertIsDisplayed()
@@ -174,23 +176,23 @@ class HistoryTest {
     @Test
     fun theNextWeekOpensWhenItStartsWithTheScreenOpen() {
         history {
-            waitFor("14/12/2026 – 20/12/2026")
-            compose.onNodeWithText("Siguiente").assertIsNotEnabled()
+            waitFor("14 dic a 20 dic")
+            compose.onNodeWithContentDescription("Siguiente").assertIsNotEnabled()
 
             app.clock.set(Instant.parse("2026-12-21T00:00:00Z"))
             app.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
             shadowOf(Looper.getMainLooper()).idle()
 
             waitForNextWeek()
-            click("Siguiente")
-            waitFor("21/12/2026 – 27/12/2026")
+            compose.onNodeWithContentDescription("Siguiente").performClick()
+            waitFor("21 dic a 27 dic")
         }
     }
 
     @Test
     fun theNextWeekIsThereWhenTheScreenIsShownAgain() {
         ActivityScenario.launch(HistoryActivity::class.java).use { scenario ->
-            waitFor("14/12/2026 – 20/12/2026")
+            waitFor("14 dic a 20 dic")
             scenario.moveToState(Lifecycle.State.CREATED)
             app.clock.set(Instant.parse("2026-12-21T00:00:00Z"))
 
@@ -215,7 +217,7 @@ class HistoryTest {
 
         history {
             waitFor("answer a friend")
-            compose.onNodeWithText("mar 15/12 09:00 · com.example.gone").assertIsDisplayed()
+            compose.onNodeWithText("com.example.gone, hoy 09:00").assertIsDisplayed()
             compose.onNodeWithText("com.example.gone").assertIsDisplayed()
         }
     }
@@ -223,11 +225,22 @@ class HistoryTest {
     @Test
     fun settingsOpensTheHistory() {
         ActivityScenario.launch(SettingsActivity::class.java).use {
-            waitFor("Ver historial")
-            compose.onNodeWithText("Ver historial").performScrollTo().performClick()
+            waitFor("Historial")
+            compose.onNodeWithText("Historial").performScrollTo().performClick()
             compose.waitForIdle()
 
             assertEquals(HistoryActivity::class.java.name, shadowOf(app).nextStartedActivity?.component?.className)
+        }
+    }
+
+    @Test
+    fun aReasonOfTodayOrYesterdaySaysSo() {
+        reason(instagram, "answer a friend", day = 15, hour = 9)
+        reason(instagram, "look up a recipe", day = 14, hour = 21)
+
+        history {
+            waitFor("Instagram, hoy 09:00")
+            compose.onNodeWithText("Instagram, ayer 21:00").assertIsDisplayed()
         }
     }
 }

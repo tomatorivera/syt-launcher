@@ -25,6 +25,9 @@ abstract class BlockedAttemptDao {
     @Query("SELECT kind, value, at FROM blocked_attempts WHERE at >= :from AND at < :until")
     abstract fun observeTimes(from: String, until: String): Flow<List<BlockedAttemptTimeRow>>
 
+    @Query("SELECT COUNT(*) FROM blocked_attempts WHERE at >= :from AND at < :until")
+    abstract fun observeCount(from: String, until: String): Flow<Int>
+
     @Transaction
     open suspend fun save(
         attempt: BlockedAttemptEntity,

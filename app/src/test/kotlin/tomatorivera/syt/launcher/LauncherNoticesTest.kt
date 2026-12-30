@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -39,6 +40,8 @@ class LauncherNoticesTest {
     private val app = ApplicationProvider.getApplicationContext<TestSytApplication>()
     private var scenario: ActivityScenario<LauncherActivity>? = null
 
+    // The title over the report: the button that generates it says the same.
+    private val reportTitle = hasText("Reporte") and !hasClickAction()
     private val crashNotice = "La app se cerró sola. Ver reporte"
     private val serviceNotice = "Bloqueo apagado. Activar el servicio"
     private val batteryNotice = "Control en riesgo. Revisar batería"
@@ -161,8 +164,8 @@ class LauncherNoticesTest {
         assertEquals(DiagnosticsActivity::class.java.name, intent.component?.className)
 
         ActivityScenario.launch<DiagnosticsActivity>(intent).use {
-            compose.waitUntil(5_000) { compose.onAllNodes(hasText("Reporte")).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Reporte").assertIsDisplayed()
+            compose.waitUntil(5_000) { compose.onAllNodes(reportTitle).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(reportTitle).assertIsDisplayed()
             assertTrue(compose.onAllNodes(hasText("java.lang.RuntimeException: boom", substring = true))
                 .fetchSemanticsNodes().isNotEmpty())
         }
@@ -187,7 +190,7 @@ class LauncherNoticesTest {
             val intent = Intent(app, DiagnosticsActivity::class.java).putExtra(DiagnosticsActivity.EXTRA_SHOW_REPORT, true)
             diagnostics.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, intent) }
 
-            compose.waitUntil(5_000) { compose.onAllNodes(hasText("Reporte")).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(5_000) { compose.onAllNodes(reportTitle).fetchSemanticsNodes().isNotEmpty() }
         }
     }
 }

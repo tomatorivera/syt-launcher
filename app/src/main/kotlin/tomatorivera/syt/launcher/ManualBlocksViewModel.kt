@@ -46,3 +46,6 @@ class ManualBlocksViewModel(
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+/** What [ManualBlocksViewModel] is made of, for the screens that use it. */
+fun SytApplication.manualBlocksViewModel() = ManualBlocksViewModel(manualBlockRepository, installedApps, clock)

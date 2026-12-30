@@ -61,6 +61,9 @@ class ReasonPromptsViewModel(
     /** What is in the minimum length field. */
     val minLengthText: String get() = minLengthDraft ?: storedMinLength?.toString().orEmpty()
 
+    /** Whether the field has something that saving would change or reject. */
+    val hasUnsavedMinLength: Boolean get() = minLengthDraft != null && minLengthDraft != storedMinLength?.toString()
+
     /** Whether the last value the user tried to save was not accepted. */
     var minLengthRejected by mutableStateOf(false)
         private set
@@ -123,3 +126,11 @@ class ReasonPromptsViewModel(
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+/** What [ReasonPromptsViewModel] is made of, for the screens that use it. */
+fun SytApplication.reasonPromptsViewModel() = ReasonPromptsViewModel(
+    reasonRepository,
+    installedApps,
+    configChanges,
+    announce = { announceChanges(it, clock.zone) },
+)

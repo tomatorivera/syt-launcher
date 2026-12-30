@@ -1,12 +1,15 @@
 package tomatorivera.syt.launcher
 
+import androidx.compose.ui.test.assertIsEnabled
 import android.app.Activity
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -30,7 +33,7 @@ private const val WAIT_MS = 10_000L
 @Config(application = TestSytApplication::class)
 class ReasonPromptSettingsTest {
     @get:Rule
-    val compose = createAndroidComposeRule<SettingsActivity>()
+    val compose = createAndroidComposeRule<ReasonPromptsActivity>()
 
     private val app get() = ApplicationProvider.getApplicationContext<SytApplication>()
 
@@ -42,9 +45,9 @@ class ReasonPromptSettingsTest {
 
     @Test
     fun marksAnAppAndASiteAndRemovesOne() {
-        val pick = hasText("Elegir apps y sitios que piden razón")
-        // It waits for the stored targets: the picker opens with them marked.
-        compose.waitUntil(WAIT_MS) { compose.onAllNodes(pick and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        // Enabled once the targets are read.
+        val pick = hasContentDescription("Elegir apps y sitios que piden razón") and isEnabled()
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(pick).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(pick).performScrollTo().performClick()
         val pickerIntent = shadowOf(compose.activity).nextStartedActivityForResult.intent
         assertEquals(AppPickerActivity::class.java.name, pickerIntent.component?.className)
@@ -64,11 +67,11 @@ class ReasonPromptSettingsTest {
 
         runBlocking { app.reasonRepository.unmark(Target.Domain("youtube.com")) }
         compose.waitUntil(WAIT_MS) { nodes("Sitio: youtube.com").isEmpty() }
-        compose.onNodeWithText("Quitar").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Quitar Instagram").performScrollTo().performClick()
 
         // Removing it waits: it keeps asking until then.
-        compose.waitUntil(WAIT_MS) { nodes("Dejar de pedir razón para Instagram").isNotEmpty() }
-        compose.onNodeWithText("Quitar").performScrollTo().assertIsNotEnabled()
+        compose.waitUntil(WAIT_MS) { nodes("Tiene un cambio pendiente").isNotEmpty() }
+        compose.onNodeWithContentDescription("Quitar Instagram").performScrollTo().assertIsNotEnabled()
         assertEquals(listOf<Target>(Target.App("com.instagram.android")), markedTargets())
 
         applyAfterTheWait()
@@ -110,7 +113,7 @@ class ReasonPromptSettingsTest {
         compose.onNodeWithText("Guardar mínimo").performScrollTo().performClick()
 
         // Lowering it waits.
-        compose.waitUntil(WAIT_MS) { nodes("Cambiar el mínimo de la razón a 20 caracteres").isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { nodes("Tiene un cambio pendiente").isNotEmpty() }
         compose.onNodeWithText("Guardar mínimo").performScrollTo().assertIsNotEnabled()
         assertEquals(50, minLength())
 
@@ -129,7 +132,7 @@ class ReasonPromptSettingsTest {
     fun theMinimumFieldShowsTheOneInForceWhileALowerOneWaits() {
         saveMinimum(current = "50", typed = "20")
 
-        compose.waitUntil(WAIT_MS) { nodes("Cambiar el mínimo de la razón a 20 caracteres").isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { nodes("Tiene un cambio pendiente").isNotEmpty() }
         compose.waitUntil(WAIT_MS) { nodes("50").isNotEmpty() && nodes("20").isEmpty() }
     }
 
@@ -141,5 +144,31 @@ class ReasonPromptSettingsTest {
         runBlocking { app.configChanges.undo(app.configChanges.undoWindows.first().single().id) }
 
         compose.waitUntil(WAIT_MS) { nodes("50").isNotEmpty() && nodes("80").isEmpty() }
+    }
+
+    private fun saveButton() = compose.onNodeWithText("Guardar mínimo").performScrollTo()
+
+    @Test
+    fun theMinimumCanOnlyBeSavedWhileItDiffersFromTheOneInForce() {
+        compose.waitUntil(WAIT_MS) { nodes("50").isNotEmpty() }
+        saveButton().assertIsNotEnabled()
+
+        compose.onNodeWithContentDescription("Subir el mínimo").performScrollTo().performClick()
+        saveButton().assertIsEnabled()
+        compose.onNodeWithContentDescription("Bajar el mínimo").performScrollTo().performClick()
+        saveButton().assertIsNotEnabled()
+    }
+
+    @Test
+    fun theButtonsMoveTheMinimumByFive() {
+        compose.waitUntil(WAIT_MS) { nodes("50").isNotEmpty() }
+
+        compose.onNodeWithContentDescription("Subir el mínimo").performScrollTo().performClick()
+        compose.onNodeWithText("55").assertExists()
+        compose.onNodeWithContentDescription("Bajar el mínimo").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Bajar el mínimo").performScrollTo().performClick()
+
+        compose.onNodeWithText("45").assertExists()
+        assertEquals(50, minLength())
     }
 }

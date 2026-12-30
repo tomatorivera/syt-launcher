@@ -1,5 +1,6 @@
 package tomatorivera.syt.launcher
 
+import androidx.compose.ui.test.hasContentDescription
 import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.ComponentName
@@ -75,6 +76,9 @@ class PermissionWizardTest {
     private fun waitFor(text: String) =
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
+    private fun waitForStep(progress: String) =
+        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription(progress)).fetchSemanticsNodes().isNotEmpty() }
+
     private fun click(text: String) {
         compose.onNodeWithText(text).performScrollTo().performClick()
         compose.waitForIdle()
@@ -109,6 +113,7 @@ class PermissionWizardTest {
     fun goesThroughEveryMissingPermissionSkippingAsAsked() {
         wizard {
             waitFor(service)
+            waitForStep("Paso 1 de 5")
             click("Configuración restringida")
             assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, startedAction())
             click("Abrir ajuste")
@@ -116,6 +121,7 @@ class PermissionWizardTest {
 
             click("Saltear")
             waitFor(battery)
+            waitForStep("Paso 2 de 5")
             click("Saltear")
             waitFor(homeScreen)
             click("Abrir ajuste")

@@ -33,3 +33,6 @@ class FavoritesViewModel(private val repository: FavoriteRepository, apps: Flow<
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+/** What [FavoritesViewModel] is made of, for the screens that use it. */
+fun SytApplication.favoritesViewModel() = FavoritesViewModel(favoriteRepository, appListCache.apps)

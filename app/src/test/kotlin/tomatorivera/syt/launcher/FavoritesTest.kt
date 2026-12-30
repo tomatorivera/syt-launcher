@@ -120,7 +120,7 @@ class FavoritesTest {
     @Test
     fun theOrderChosenInSettingsIsStoredAndShownOnTheHomePage() {
         add("com.instagram.android", "com.twitter.android", "com.android.chrome")
-        ActivityScenario.launch(SettingsActivity::class.java).use {
+        ActivityScenario.launch(FavoritesActivity::class.java).use {
             compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription("Subir chrome")).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithContentDescription("Subir Instagram").assertIsNotEnabled()
             compose.onNodeWithContentDescription("Bajar chrome").assertIsNotEnabled()

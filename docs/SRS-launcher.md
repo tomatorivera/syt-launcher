@@ -61,6 +61,7 @@ Los términos del proyecto (objetivo, regla, franja, razón, ingreso, cambio que
 | RF-02 | El launcher tiene tres pantallas navegables por deslizamiento horizontal: **Principal → Todas las apps → Notificaciones filtradas**. |
 | RF-03 | El botón de inicio de Android siempre vuelve a la pantalla Principal. |
 | RF-04 | Existe una pantalla de **Configuración**, accesible desde la pantalla Principal mediante un gesto deliberado (ej. pulsación larga sobre la hora). Mientras no exista el launcher (fase 1), se abre desde el ícono de la app. |
+| RF-90 | La Configuración muestra arriba los avisos y los cambios pendientes o que se pueden deshacer, y debajo una fila por tema con su estado. Reglas, bloqueo manual, pedido de razón, favoritas, fondo, niveles de notificación, historial y diagnóstico tienen cada uno su pantalla. |
 
 ### 3.2 Fondo de pantalla
 
@@ -200,7 +201,7 @@ bloqueado = regla "No molestar" con DND activo
 | ID | Requisito |
 |---|---|
 | RF-48 | Pantalla (dentro de Configuración) con el historial de razones, filtrable por objetivo y por semana. |
-| RF-49 | Muestra la cantidad de intentos de usar objetivos bloqueados por día. Los intentos se registran desde la fase 1 y se conservan sin límite de tiempo. |
+| RF-49 | Muestra la cantidad de intentos de usar objetivos bloqueados por día. Los intentos se registran desde la fase 1 y se conservan sin límite de tiempo. También muestra los intentos de la semana de cada objetivo, y tocar uno filtra por él. |
 
 ### 3.11 Protección contra autoboicot
 
@@ -249,7 +250,7 @@ Objetivo: que el usuario, sin conocimientos de Android, pueda reportar cualquier
 | ID | Requisito |
 |---|---|
 | RF-69 | Botón **"Generar reporte"** que arma un único texto con: versión de la app y fecha de compilación, modelo del dispositivo, versión de Android, estado de permisos y servicios, configuración resumida (reglas, sin datos personales), último crash (si existe) y las últimas N líneas del log. |
-| RF-70 | El reporte se puede **copiar al portapapeles** (para pegarlo en el chat) o **compartir como archivo** `.txt` mediante el menú de compartir de Android. Esto no requiere permiso de Internet. |
+| RF-70 | El reporte se puede **copiar al portapapeles** (para pegarlo en el chat) o **compartir como archivo** `.txt` mediante el menú de compartir de Android. Esto no requiere permiso de Internet. Un ícono en Diagnóstico lo arma, si hace falta, y lo comparte. |
 | RF-71 | Opción para incluir en el reporte el log completo en vez de las últimas líneas. |
 | RF-72 | Botón para borrar el log. |
 

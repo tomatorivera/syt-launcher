@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
@@ -22,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import tomatorivera.syt.launcher.diagnostics.LogComponent
 import tomatorivera.syt.launcher.diagnostics.LogEntry
 import tomatorivera.syt.launcher.diagnostics.LogLevel
+import tomatorivera.syt.launcher.ui.SectionLabel
 
 /** The log of the Diagnostics screen: its filters and one item of the list for each entry. */
 fun LazyListScope.logViewer(viewModel: DiagnosticsViewModel) {
@@ -35,11 +35,7 @@ fun LazyListScope.logViewer(viewModel: DiagnosticsViewModel) {
 @Composable
 private fun LogFilters(viewModel: DiagnosticsViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(R.string.diagnostics_log),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(top = 12.dp),
-        )
+        SectionLabel(stringResource(R.string.diagnostics_log))
         Chips(
             all = stringResource(R.string.diagnostics_all_levels),
             options = LogLevel.entries,

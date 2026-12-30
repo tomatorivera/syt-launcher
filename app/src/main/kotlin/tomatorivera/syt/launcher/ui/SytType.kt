@@ -14,6 +14,19 @@ object SytType {
     /** The one thing a full screen says. */
     val Hero = style(40.sp, 44.sp, FontWeight.Bold, (-1.4).sp)
 
+    /** The name of a screen. */
+    val Title = style(32.sp, 38.sp, FontWeight.Bold, (-0.8).sp)
+
+    /** A number that is the point of its screen. */
+    val Number = style(56.sp, 64.sp, FontWeight.Bold, (-2).sp)
+
+    /** The name of a step of the permission wizard, and what it says of it. */
+    val StepTitle = style(36.sp, 40.sp, FontWeight.Bold, (-1.2).sp)
+    val StepBody = style(17.sp, 25.sp)
+
+    /** The name of an item of a list. */
+    val RowTitle = style(17.sp, 22.sp, FontWeight.Medium)
+
     /** A question. */
     val Question = style(34.sp, 38.sp, FontWeight.Bold, (-1.1).sp)
 

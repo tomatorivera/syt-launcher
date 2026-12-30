@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
@@ -17,6 +16,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.io.File
+import tomatorivera.syt.launcher.ui.enableSytEdgeToEdge
 import java.time.Clock
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -76,7 +76,7 @@ class DiagnosticsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableSytEdgeToEdge()
         // Not when recreated: the report was asked for once, and the view model keeps it.
         if (savedInstanceState == null) showReportIfAsked(intent)
         lifecycleScope.launch {
@@ -98,6 +98,7 @@ class DiagnosticsActivity : ComponentActivity() {
                     onOpenAppInfo = { openSystemSettings(appInfoIntent(this)) },
                     onOpenWizard = { startActivity(Intent(this, PermissionWizardActivity::class.java)) },
                     onCopy = ::copyReport,
+                    onBack = ::finish,
                 )
             }
         }

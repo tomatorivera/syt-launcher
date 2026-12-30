@@ -65,9 +65,22 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".RuleEditorActivity" android:exported="false" />
-        <activity android:name=".AppPickerActivity" android:exported="false" />
+        <activity android:name=".RulesActivity" android:exported="false" />
+        <activity
+            android:name=".RuleEditorActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".AppPickerActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ManualBlockActivity" android:exported="false" />
+        <activity
+            android:name=".ReasonPromptsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".FavoritesActivity" android:exported="false" />
+        <activity android:name=".WallpaperActivity" android:exported="false" />
         <activity android:name=".HistoryActivity" android:exported="false" />
         <activity android:name=".NotificationLevelsActivity" android:exported="false" />
         <activity android:name=".InitialChoiceActivity" android:exported="false" />

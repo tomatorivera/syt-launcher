@@ -92,3 +92,12 @@ fun Context.openSystemSettings(intent: Intent) {
         Toast.makeText(this, R.string.settings_open_failed, Toast.LENGTH_LONG).show()
     }
 }
+
+/** The icon that goes with each permission. */
+val SystemPermission.icon: Int
+    get() = when (this) {
+        SystemPermission.Accessibility -> R.drawable.ic_shield
+        SystemPermission.Battery -> R.drawable.ic_battery_full
+        SystemPermission.HomeScreen -> R.drawable.ic_house
+        SystemPermission.Notifications -> R.drawable.ic_bell
+    }

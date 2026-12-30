@@ -14,6 +14,22 @@ fun ScheduledSlot.summary(resources: Resources, time: DateTimeFormatter): String
         daysSummary(days, resources),
     )
 
+/**
+ * The slot of an "Permitir solo en" rule, told apart from the ones that block: "Solo de 7:00 a 8:00 PM". The days are
+ * left out when it is every day.
+ */
+fun ScheduledSlot.allowOnlySummary(resources: Resources, time: DateTimeFormatter): String {
+    val end = slot.end.format(time)
+    var start = slot.start.format(time)
+    // "AM" or "PM" is said once when both ends share it.
+    HALVES.firstOrNull { start.endsWith(it) && end.endsWith(it) }?.let { start = start.removeSuffix(it) }
+    val times = resources.getString(R.string.slot_allow_only, start, end)
+    if (days == ScheduledSlot.EVERY_DAY) return times
+    return resources.getString(R.string.slot_allow_only_days, times, daysSummary(days, resources))
+}
+
+private val HALVES = listOf(" AM", " PM")
+
 /** "todos los días", or its days in week order with each run of three or more written as "lun a vie". */
 private fun daysSummary(days: Set<DayOfWeek>, resources: Resources): String {
     if (days == ScheduledSlot.EVERY_DAY) return resources.getString(R.string.slot_every_day)

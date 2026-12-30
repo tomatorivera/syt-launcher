@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -70,6 +71,12 @@ class DiagnosticsTest {
     private fun waitForState(permission: SystemPermission, state: String) =
         compose.waitUntil(5_000) { compose.onAllNodes(inEntry(permission, state)).fetchSemanticsNodes().isNotEmpty() }
 
+    /** An active permission shows a check, which says so to accessibility services. */
+    private fun waitForActive(permission: SystemPermission) {
+        val active = hasContentDescription("Activo") and hasAnyAncestor(hasTestTag(permissionTag(permission)))
+        compose.waitUntil(5_000) { compose.onAllNodes(active, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun waitFor(text: String) =
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
@@ -94,16 +101,16 @@ class DiagnosticsTest {
             assertEquals("package:${app.packageName}", appInfo.dataString)
             assertEquals(
                 Settings.ACTION_ACCESSIBILITY_SETTINGS,
-                clickAndGetIntent(SystemPermission.Accessibility, "Abrir ajuste").action,
+                clickAndGetIntent(SystemPermission.Accessibility, "Activar").action,
             )
-            val battery = clickAndGetIntent(SystemPermission.Battery, "Abrir ajuste")
+            val battery = clickAndGetIntent(SystemPermission.Battery, "Activar")
             assertEquals(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, battery.action)
             assertEquals("package:${app.packageName}", battery.dataString)
-            assertEquals(Settings.ACTION_HOME_SETTINGS, clickAndGetIntent(SystemPermission.HomeScreen, "Abrir ajuste").action)
-            compose.onNode(inEntry(SystemPermission.Notifications, "Abrir ajuste")).performScrollTo()
+            assertEquals(Settings.ACTION_HOME_SETTINGS, clickAndGetIntent(SystemPermission.HomeScreen, "Activar").action)
+            compose.onNode(inEntry(SystemPermission.Notifications, "Activar")).performScrollTo()
             assertEquals(
                 Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS,
-                clickAndGetIntent(SystemPermission.Notifications, "Abrir ajuste").action,
+                clickAndGetIntent(SystemPermission.Notifications, "Activar").action,
             )
         }
     }
@@ -129,12 +136,26 @@ class DiagnosticsTest {
         Robolectric.setupService(NotificationService::class.java).onListenerConnected()
 
         diagnostics {
-            SystemPermission.entries.forEach { waitForState(it, "Activo") }
+            SystemPermission.entries.forEach { waitForActive(it) }
             // Android has no dialog to take the exclusion back, only the list.
             assertEquals(
                 Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
-                clickAndGetIntent(SystemPermission.Battery, "Abrir ajuste").action,
+                clickAndGetIntent(SystemPermission.Battery, "Exclusión de la optimización de batería").action,
             )
+        }
+    }
+
+    @Test
+    fun onlyAPermissionThatIsNotActiveSaysWhatItIsFor() {
+        excludeFromBatteryOptimizations(true)
+
+        diagnostics {
+            waitForActive(SystemPermission.Battery)
+
+            compose.onNode(inEntry(SystemPermission.Battery, app.getString(SystemPermission.Battery.purpose)))
+                .assertDoesNotExist()
+            compose.onNode(inEntry(SystemPermission.HomeScreen, app.getString(SystemPermission.HomeScreen.purpose)))
+                .assertExists()
         }
     }
 
@@ -147,7 +168,7 @@ class DiagnosticsTest {
             becomeHomeScreen()
             moveToState(Lifecycle.State.RESUMED)
 
-            waitForState(SystemPermission.HomeScreen, "Activo")
+            waitForActive(SystemPermission.HomeScreen)
         }
     }
 
@@ -219,7 +240,7 @@ class DiagnosticsTest {
 
             Robolectric.setupService(ControlService::class.java).onServiceConnected()
 
-            waitForState(SystemPermission.Accessibility, "Activo")
+            waitForActive(SystemPermission.Accessibility)
         }
     }
 
@@ -232,7 +253,7 @@ class DiagnosticsTest {
 
             Robolectric.setupService(NotificationService::class.java).onListenerConnected()
 
-            waitForState(SystemPermission.Notifications, "Activo")
+            waitForActive(SystemPermission.Notifications)
         }
     }
 
@@ -248,8 +269,8 @@ class DiagnosticsTest {
     @Test
     fun settingsOpensDiagnostics() {
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
-            waitFor("Abrir diagnóstico")
-            compose.onNodeWithText("Abrir diagnóstico").performScrollTo().performClick()
+            waitFor("Diagnóstico")
+            compose.onNodeWithText("Diagnóstico").performScrollTo().performClick()
             compose.waitForIdle()
 
             var intent: Intent? = null

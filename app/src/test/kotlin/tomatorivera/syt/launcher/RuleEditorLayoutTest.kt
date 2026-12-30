@@ -2,6 +2,10 @@ package tomatorivera.syt.launcher
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -29,9 +33,11 @@ class RuleEditorLayoutTest {
         Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "12")
 
         ActivityScenario.launch<RuleEditorActivity>(Intent(app, RuleEditorActivity::class.java)).use {
-            compose.onNodeWithText("Quitar").performScrollTo()
+            fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
 
-            assertEquals(1, compose.onNodeWithText("Quitar", useUnmergedTree = true).lineCount())
+            // The default slot, whose hours take the most room, on one line and with its button to remove it whole.
+            assertEquals(top("10:00 PM"), top("11:59 PM"))
+            compose.onNodeWithContentDescription("Quitar").performScrollTo().assertIsDisplayed().assertWidthIsAtLeast(40.dp)
         }
     }
 }
