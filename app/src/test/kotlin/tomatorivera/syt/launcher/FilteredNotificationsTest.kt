@@ -52,7 +52,7 @@ import tomatorivera.syt.launcher.rules.ConversationMessage
 private const val INSTAGRAM = "com.instagram.android"
 private const val X = "com.twitter.android"
 
-/** The third page of the launcher. The clock of [TestSytApplication] starts at 10:00 on 2026-12-15, in UTC. */
+/** The first page of the launcher, left of the home page. The clock of [TestSytApplication] starts at 10:00 on 2026-12-15, in UTC. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestSytApplication::class, qualifiers = "w400dp-h1600dp")
 class FilteredNotificationsTest {

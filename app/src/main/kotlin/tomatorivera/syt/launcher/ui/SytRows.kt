@@ -124,12 +124,11 @@ fun StackedIcons(targets: List<Target>, modifier: Modifier = Modifier) {
 private const val MAX_STACKED = 4
 
 @Composable
-fun SytSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun SytSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         modifier = modifier,
-        enabled = enabled,
         colors = SwitchDefaults.colors(
             checkedThumbColor = SytColors.White,
             checkedTrackColor = SytColors.BlueFill,
