@@ -338,6 +338,19 @@ class NotificationServiceTest {
     }
 
     @Test
+    fun theLogSaysHowLongEachOneStayedInThePanel() {
+        setLevel(CHAT, Filtered)
+        connect()
+
+        post(summary(CHAT, 1))
+        summaryWaitGoesBy()
+
+        await("how long it stayed was not logged") {
+            Regex("level filtered, group summary: stored and removed after \\d+ ms").containsMatchIn(DiagnosticLog.current.readAll())
+        }
+    }
+
+    @Test
     fun aGroupSummaryIsRemovedAfterItsGroupAndNotStored() {
         setLevel(CHAT, Filtered)
         connect()

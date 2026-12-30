@@ -3,6 +3,7 @@ package tomatorivera.syt.launcher
 import android.app.Notification
 import android.database.sqlite.SQLiteException
 import android.os.BadParcelableException
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +47,9 @@ class NotificationService : NotificationListenerService() {
     // The groups that had something besides their summary, and the pending looks at summaries, both by group key.
     private val groupsWithMembers = mutableSetOf<String>()
     private val summaryChecks = mutableMapOf<String, Job>()
+
+    // When each summary arrived, by group key, to log how long it stayed in the panel.
+    private val summaryArrivals = mutableMapOf<String, Long>()
 
     // In the order they arrived, so an update is never stored before what it replaces.
     private val order = Mutex()
@@ -92,6 +96,7 @@ class NotificationService : NotificationListenerService() {
         if (sbn.isGroupSummary) {
             // The group starts over: a later summary on its own is all the app sent.
             groupsWithMembers -= group
+            summaryArrivals -= group
         } else if (sbn.isGroup && panel().any { it.groupKey == group && it.isGroupSummary }) {
             checkSummaryLater(group)
         }
@@ -104,6 +109,7 @@ class NotificationService : NotificationListenerService() {
         levels = NotificationLevels()
         groupsWithMembers.clear()
         summaryChecks.clear()
+        summaryArrivals.clear()
     }
 
     private fun levelOf(posted: StatusBarNotification): NotificationLevel =
@@ -112,7 +118,9 @@ class NotificationService : NotificationListenerService() {
     private fun handle(posted: StatusBarNotification) {
         val level = levelOf(posted)
         if (level == NotificationLevel.Normal) return
+        val arrivedAt = SystemClock.uptimeMillis()
         if (posted.isGroupSummary) {
+            summaryArrivals[posted.groupKey] = arrivedAt
             checkSummaryLater(posted.groupKey)
             return
         }
@@ -123,7 +131,7 @@ class NotificationService : NotificationListenerService() {
             return
         }
         connection?.launch {
-            order.withLock { carryOut(action, posted, level) }
+            order.withLock { carryOut(action, posted, level, arrivedAt) }
         }
     }
 
@@ -148,18 +156,24 @@ class NotificationService : NotificationListenerService() {
         if (action == NotificationAction.Keep) {
             log.debug(LogComponent.Notifications, "${describe(summary, level)}: left, it can't be removed yet")
         } else {
-            carryOut(action, summary, level)
+            carryOut(action, summary, level, summaryArrivals[group] ?: SystemClock.uptimeMillis())
         }
     }
 
-    private suspend fun carryOut(action: NotificationAction, posted: StatusBarNotification, level: NotificationLevel) {
+    private suspend fun carryOut(
+        action: NotificationAction,
+        posted: StatusBarNotification,
+        level: NotificationLevel,
+        arrivedAt: Long,
+    ) {
         val what = describe(posted, level)
         val isStored = action == NotificationAction.SaveAndRemove
         // Left in the panel if it can't be stored, so it isn't lost.
         if (isStored && !store(posted, what)) return
         try {
             cancelNotification(posted.key)
-            log.info(LogComponent.Notifications, "$what: ${if (isStored) "stored and removed" else "removed"}")
+            val done = if (isStored) "stored and removed" else "removed"
+            log.info(LogComponent.Notifications, "$what: $done after ${SystemClock.uptimeMillis() - arrivedAt} ms")
         } catch (e: SecurityException) {
             log.error(LogComponent.Notifications, "$what: not removed, access lost", e)
         }
@@ -174,8 +188,10 @@ class NotificationService : NotificationListenerService() {
             emptyList()
         }
 
-    private fun describe(posted: StatusBarNotification, level: NotificationLevel): String =
-        "Notification of ${posted.packageName}, level ${level.storedName}"
+    private fun describe(posted: StatusBarNotification, level: NotificationLevel): String {
+        val summary = if (posted.isGroupSummary) ", group summary" else ""
+        return "Notification of ${posted.packageName}, level ${level.storedName}$summary"
+    }
 
     private suspend fun purgeExpired() {
         try {
