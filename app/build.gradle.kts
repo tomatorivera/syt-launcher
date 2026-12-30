@@ -31,8 +31,8 @@ android {
         applicationId = "tomatorivera.syt.launcher"
         minSdk = 33
         targetSdk = 33
-        versionCode = 5
-        versionName = "1.1.1"
+        versionCode = 6
+        versionName = "1.1.2"
     }
 
     // La versión diaria se firma con la clave de release, que llega por variables de entorno

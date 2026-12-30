@@ -5,4 +5,4 @@ Cada merge a `main` corre los tests, compila la app diaria firmada y la publica 
 ## Consequences
 
 - Todas las versiones diarias deben firmarse con la misma clave. La clave va en los secretos de GitHub, con una copia fuera del repo: si se pierde, hay que desinstalar la app y se pierden las reglas y el historial.
-- El repo es privado, así que para bajar el APK desde el celular hay que iniciar sesión en GitHub.
+- El repo es público: cualquiera puede bajar el APK de los Releases.
