@@ -68,6 +68,10 @@
         <item quantity="one">Aplicado; podés deshacerlo durante %1$d minuto</item>
         <item quantity="other">Aplicado; podés deshacerlo durante %1$d minutos</item>
     </plurals>
+    <plurals name="change_applied_undoable_cancelling_wait">
+        <item quantity="one">Aplicado y se canceló el cambio en espera; podés deshacerlo durante %1$d minuto</item>
+        <item quantity="other">Aplicado y se canceló el cambio en espera; podés deshacerlo durante %1$d minutos</item>
+    </plurals>
     <string name="change_cancelled">Se canceló el cambio en espera.</string>
     <string name="change_expired">No se pudo: ya pasó el margen para deshacer.</string>
     <string name="settings_undo_change">Deshacer</string>
@@ -76,6 +80,7 @@
     <string name="undo_locked">Cancelá primero el cambio pendiente.</string>
     <string name="change_unknown_rule">borrada</string>
     <string name="change_applied">Aplicado</string>
+    <string name="change_applied_cancelling_wait">Aplicado; se canceló el cambio en espera.</string>
     <string name="change_delayed">Queda pendiente: se aplica el %1$s a las %2$s</string>
     <string name="change_locked">No se pudo: ya tiene un cambio pendiente.</string>
     <string name="change_missing">No se pudo: ya no existe.</string>

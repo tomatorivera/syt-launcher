@@ -60,8 +60,11 @@ import tomatorivera.syt.launcher.rules.windowsClosedBy
 sealed interface ChangeResult {
     data object Applied : ChangeResult
 
-    /** It tightens, and can be undone until [expiresAt]. */
-    data class Undoable(val expiresAt: Instant) : ChangeResult
+    /** Like [Applied], in the place of a change that was waiting, which is no more. */
+    data object AppliedCancellingWait : ChangeResult
+
+    /** It tightens, and can be undone until [expiresAt]; [cancelledWait] when a change was waiting in its place. */
+    data class Undoable(val expiresAt: Instant, val cancelledWait: Boolean = false) : ChangeResult
 
     /** It loosens, so it applies at [dueAt]. */
     data class Delayed(val dueAt: Instant) : ChangeResult
@@ -126,7 +129,8 @@ class ConfigChanges(
         applyDue()
         val result = lock.withLock { tell(database.withTransaction { decideAndWrite(request) }) }
         when (result) {
-            ChangeResult.Applied, is ChangeResult.Undoable -> onChanged(appliedReason(request))
+            ChangeResult.Applied, ChangeResult.AppliedCancellingWait, is ChangeResult.Undoable ->
+                onChanged(appliedReason(request))
             is ChangeResult.Delayed, ChangeResult.Cancelled -> onChanged(RescheduleReason.PendingChangesUpdated)
             ChangeResult.Locked, ChangeResult.Missing, ChangeResult.Expired -> Unit
         }
@@ -227,11 +231,12 @@ class ConfigChanges(
             is ChangeDecision.Apply -> {
                 drop(replaced)
                 val tightens = decision.kind == ChangeKind.Tightening
-                apply(request, if (tightens) Applied.Tightening else Applied.Neutral, kindText(decision.kind))
+                val how = if (tightens) Applied.Tightening else Applied.Neutral
+                apply(request, how, kindText(decision.kind), cancelledWait = replaced.isNotEmpty())
             }
             ChangeDecision.TakeBack -> {
                 drop(replaced)
-                apply(request, Applied.TakingBack, "taking a change back")
+                apply(request, Applied.TakingBack, "taking a change back", cancelledWait = replaced.isNotEmpty())
             }
         }
     }
@@ -239,20 +244,23 @@ class ConfigChanges(
     private suspend fun drop(pending: List<PendingChange>) = pending.forEach { changeDao.deletePending(it.id) }
 
     /** Writes a change that doesn't wait and, when it tightens, keeps how to undo it. */
-    private suspend fun apply(request: ChangeRequest, how: Applied, what: String): Outcome {
+    private suspend fun apply(request: ChangeRequest, how: Applied, what: String, cancelledWait: Boolean): Outcome {
         val before = current()
         val createdId = write(request)
         // The id of what was just created isn't part of the request.
         val created = createdId?.let { " as $it" }.orEmpty()
         val message = "Requested ${describe(request)}: $what, applied$created"
         closeUndoWindows(request, how)
-        if (how != Applied.Tightening) return Outcome(ChangeResult.Applied, message)
+        if (how != Applied.Tightening) {
+            val result = if (cancelledWait) ChangeResult.AppliedCancellingWait else ChangeResult.Applied
+            return Outcome(result, message)
+        }
         val revert = revertOf(request, before, createdId)
         val expiresAt = clock.instant() + UNDO_WINDOW
         changeDao.insertUndoWindow(
             UndoWindowEntity(0, OperationCodec.encode(request), OperationCodec.encode(revert), expiresAt.toEpochMilli()),
         )
-        return Outcome(ChangeResult.Undoable(expiresAt), message)
+        return Outcome(ChangeResult.Undoable(expiresAt, cancelledWait), message)
     }
 
     private suspend fun closeUndoWindows(operation: Operation, how: Applied) {

@@ -784,6 +784,24 @@ class PendingChangesScreenTest {
     }
 
     @Test
+    fun replacingAWaitingChangeAtOnceSaysThatTheWaitWasCancelled() {
+        val id = storeRule()
+        val rule = rules().single() as BlockDuringRule
+        submit(DeleteRule(id))
+
+        app.announceChanges(listOf(submit(SaveRule(rule.copy(name = "Job")))), app.clock.zone)
+        assertEquals("Aplicado; se canceló el cambio en espera.", ShadowToast.getTextOfLatestToast())
+
+        submit(DeleteRule(id))
+        val wider = rule.copy(targets = rule.targets + Target.Domain("youtube.com"))
+        app.announceChanges(listOf(submit(SaveRule(wider))), app.clock.zone)
+        assertEquals(
+            "Aplicado y se canceló el cambio en espera; podés deshacerlo durante 10 minutos",
+            ShadowToast.getTextOfLatestToast(),
+        )
+    }
+
+    @Test
     fun aNewRestrictionSaysItCanBeUndone() {
         val results = listOf(submit(SaveRule(allDay())))
 
