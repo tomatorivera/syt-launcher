@@ -41,7 +41,7 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 - The orchestrator posts the findings as a PR comment (`gh pr comment`), with its own triage: what must be fixed before merge and what is accepted as is, with the reason. The orchestrator sets that criterion, not the implementer.
 - The orchestrator sends the must-fix items to the implementer that wrote the code (never a new agent). The implementer fixes them on the same branch, pushes, and replies to the review comment with what it fixed.
 - The orchestrator checks the implementer's report.
-- CI must be green: every PR runs `.github/workflows/ci.yml`, with the unit tests, the integration tests (see [Tests](#tests)) and lint.
+- CI must be green: every PR against `dev` that changes more than documentation runs `.github/workflows/ci.yml`, with the unit tests, the integration tests (see [Tests](#tests)) and lint.
 
 ## 4b. Checks on the phone and merge
 
@@ -70,4 +70,4 @@ spec (issue) → tickets (issues) → implementation (one branch + PR per spec, 
 | On device, by command | The phone tester agent (for the orchestrator), with `./build.sh`, `adb` and the scripts | Phone only; not in CI |
 | On device, manual | The user: only what needs the screen | Phone only; not in CI |
 
-CI runs `./gradlew test` on every PR, so both unit and integration tests must run without a phone or emulator.
+CI runs `./gradlew test` on every PR against `dev` that changes more than documentation, and the release runs it again before publishing, so both unit and integration tests must run without a phone or emulator.
