@@ -4,6 +4,8 @@ Un launcher para Android que ayuda a usar menos el celular por impulso, sobre to
 
 *An Android 13+ launcher that helps you cut down on impulsive scrolling: it blocks apps and sites on a schedule, or asks why you want to open them. No Internet permission. The app and its docs are in Spanish. Make the bad habits you do on autopilot visible and add friction to them—basically, concepts I've read in books.*
 
+> **Esto es un SIDE PROJECT.** No tengo sólidos conocimientos en desarrollo para Android, pero la app me resultó útil y quería compartirla. Cualquier buen samaritano está invitado a colaborar.
+
 ## Qué hace
 
 - **Bloquea por reglas:** en ciertos horarios, siempre salvo en ciertos horarios, o mientras No molestar está activo.
