@@ -572,17 +572,15 @@ class NotificationServiceTest {
         setLevel(NEWS, Ignored)
         connect()
         failStoringUnlucky()
-        shadowOf(Looper.getMainLooper()).idle()
-        setLevel(NEWS, Filtered)
-        // The new levels wait in the main looper, ahead of the end of the store that starts now.
-        awaitUntil("the new levels did not arrive") { !shadowOf(Looper.getMainLooper()).isIdle }
-
-        post(notification(CHAT, 1))
+        // The stores go one by one: with these ahead, the ignored one still waits its turn when the new level arrives.
+        val ahead = 101..130
+        ahead.forEach { post(notification(CHAT, it)) }
         post(notification(NEWS, 2, title = "Unlucky"))
-        awaitTheFailure()
-        goesBy(GROUP_WAIT_MS * 10)
 
-        await("the stored one was not removed") { 1 !in panel() }
+        setLevel(NEWS, Filtered)
+        awaitTheFailure()
+
+        await("the stored ones were not removed") { panel().none { it in ahead } }
         assertEquals(setOf(2), panel())
     }
 
