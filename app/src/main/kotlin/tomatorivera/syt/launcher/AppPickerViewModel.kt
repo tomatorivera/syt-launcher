@@ -16,7 +16,7 @@ import tomatorivera.syt.launcher.data.launcherApps
 import tomatorivera.syt.launcher.data.selectableApps
 import tomatorivera.syt.launcher.rules.DomainParse
 import tomatorivera.syt.launcher.rules.Target
-import tomatorivera.syt.launcher.rules.matching
+import tomatorivera.syt.launcher.rules.SearchIndex
 import tomatorivera.syt.launcher.rules.parseDomain
 
 /**
@@ -42,8 +42,10 @@ class AppPickerViewModel(
     var query by mutableStateOf("")
         private set
 
+    private val appIndex by derivedStateOf { apps?.let { list -> SearchIndex(list) { it.label } } }
+
     /** The apps the search leaves; `null` while loading. */
-    val shownApps: List<InstalledApp>? by derivedStateOf { apps?.matching(query) { it.label } }
+    val shownApps: List<InstalledApp>? by derivedStateOf { appIndex?.matching(query) }
 
     /** The site the query names, when it is one that isn't chosen yet: it is offered before anything else. */
     val offeredSite: Target.Domain? by derivedStateOf { typedSite()?.takeIf { it !in selected } }
@@ -53,7 +55,8 @@ class AppPickerViewModel(
         val sites = selected.filterIsInstance<Target.Domain>().sortedBy { it.name }
         // A pasted address also finds its site.
         val typed = typedSite()
-        sites.filter { it == typed || listOf(it).matching(query) { site -> site.name }.isNotEmpty() }
+        val named = SearchIndex(sites) { it.name }.matching(query)
+        sites.filter { it == typed || it in named }
     }
 
     init {

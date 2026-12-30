@@ -6,7 +6,9 @@ import org.junit.jupiter.api.Test
 class SearchTest {
     private val names = listOf("Cámara", "Instagram", "WhatsApp", "Niño Ñandú")
 
-    private fun search(query: String) = names.matching(query) { it }
+    private val index = SearchIndex(names) { it }
+
+    private fun search(query: String) = index.matching(query)
 
     @Test
     fun aBlankQueryKeepsEverythingInItsOrder() {
@@ -23,8 +25,20 @@ class SearchTest {
 
     @Test
     fun anyPartOfTheNameMatchesAndTheEndsOfTheQueryAreTrimmed() {
-        assertEquals(listOf("Instagram", "WhatsApp"), search("a").filter { it != "Cámara" && it != "Niño Ñandú" })
+        assertEquals(names, search("a"))
+        assertEquals(listOf("Instagram", "WhatsApp"), search("s"))
         assertEquals(listOf("Instagram"), search("  gram "))
         assertEquals(emptyList<String>(), search("telegram"))
+    }
+
+    @Test
+    fun theNamesAreReadOnceHoweverMuchIsTyped() {
+        var reads = 0
+        val counted = SearchIndex(names) { reads++; it }
+
+        counted.matching("c")
+        counted.matching("ca")
+
+        assertEquals(names.size, reads)
     }
 }

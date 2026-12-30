@@ -23,7 +23,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import tomatorivera.syt.launcher.rules.NotificationLevel
-import tomatorivera.syt.launcher.rules.matching
+import tomatorivera.syt.launcher.rules.SearchIndex
 import tomatorivera.syt.launcher.ui.Hint
 import tomatorivera.syt.launcher.ui.ItemRow
 import tomatorivera.syt.launcher.ui.ScreenTitle
@@ -69,7 +69,8 @@ private fun InitialChoiceScreen(viewModel: InitialChoiceViewModel, onMade: () ->
     LaunchedEffect(isMade) { if (isMade) onMade() }
     val all = choice?.apps
     val query = viewModel.query
-    val apps = remember(all, query) { all?.matching(query) { it.label } }
+    val index = remember(all) { all?.let { apps -> SearchIndex(apps) { it.label } } }
+    val apps = remember(index, query) { index?.matching(query) }
     SytLazyScreen(
         bottom = all?.let {
             {

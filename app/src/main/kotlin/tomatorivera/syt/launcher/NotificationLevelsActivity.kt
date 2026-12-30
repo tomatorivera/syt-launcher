@@ -38,7 +38,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.launch
 import tomatorivera.syt.launcher.rules.NotificationLevel
-import tomatorivera.syt.launcher.rules.matching
+import tomatorivera.syt.launcher.rules.SearchIndex
 import tomatorivera.syt.launcher.ui.BackBar
 import tomatorivera.syt.launcher.ui.Hint
 import tomatorivera.syt.launcher.ui.ScreenTitle
@@ -84,7 +84,8 @@ private fun NotificationLevelsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val query = viewModel.query
-    val apps = remember(state?.apps, query) { state?.apps?.matching(query) { it.label } }
+    val index = remember(state?.apps) { state?.apps?.let { apps -> SearchIndex(apps) { it.label } } }
+    val apps = remember(index, query) { index?.matching(query) }
     SytLazyScreen(Modifier.testTag(LEVELS_LIST_TAG)) {
         item {
             BackBar(onBack)
